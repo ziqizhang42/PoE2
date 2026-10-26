@@ -11,6 +11,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
 import type { AuthService } from "../auth/service.js";
 import { readDatabaseConfig } from "../config/database.js";
+import { trustProxyHop } from "../config/server.js";
 import { createDatabaseClient } from "../db/client.js";
 import { games, ratingEvents, users } from "../db/schema.js";
 import { createHistoryService } from "../game/history-service.js";
@@ -54,7 +55,7 @@ const sessionService: AuthService = {
   logout: async () => {},
 };
 
-const app = buildApp({ trustProxy: 1 });
+const app = buildApp({ trustProxy: trustProxyHop });
 const playerRepository = createPlayerRepository(database.db);
 app.register(playersPlugin, {
   repository: playerRepository,

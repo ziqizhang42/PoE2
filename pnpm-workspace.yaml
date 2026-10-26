@@ -23,3 +23,14 @@ publicHoistPattern:
 
 allowBuilds:
   esbuild: true
+
+# Security fixes in transitive dependencies that their parents' pins don't reach
+# yet. Drop each one once the parent's own release picks up the fix.
+overrides:
+  # oxfmt pins tinypool 2.1.0 (GHSA-5gmw-xhrv-c9v3); 2.2.0 is API-compatible.
+  oxfmt>tinypool: 2.2.0
+  # drizzle-kit's @esbuild-kit loader pins esbuild ~0.18 (GHSA-67mh-4wv8-2f99);
+  # use the esbuild that drizzle-kit itself depends on.
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
+  # jsdom allows ^8.9.0, but pnpm keeps 8.9.0 in vitest's peer-resolved copy.
+  jsdom>undici: 8.12.3

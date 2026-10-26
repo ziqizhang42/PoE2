@@ -15,6 +15,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { AuthService, CreatedAuthSession } from "../auth/service.js";
+import { trustProxyHop } from "../config/server.js";
 import { authPlugin } from "./auth.js";
 
 const USER: AuthUser = {
@@ -62,7 +63,7 @@ function buildTestApp(
     readonly onRegistered?: (user: AuthUser) => void;
     readonly sessionCookieName?: string;
     readonly secureCookies?: boolean;
-    readonly trustProxy?: false | number;
+    readonly trustProxy?: false | typeof trustProxyHop;
   } = {},
 ): FastifyInstance {
   const instance = Fastify({ trustProxy: options.trustProxy ?? false });
@@ -516,7 +517,7 @@ describe("auth per-username rate limiting", () => {
 
 describe("auth rate limiting behind a trusted proxy", () => {
   it("gives two forwarded clients independent buckets", async () => {
-    const instance = buildTestApp(buildService(), { trustProxy: 1 });
+    const instance = buildTestApp(buildService(), { trustProxy: trustProxyHop });
     app = instance;
 
     for (let index = 0; index < 10; index += 1) {
@@ -547,7 +548,7 @@ describe("auth rate limiting behind a trusted proxy", () => {
   });
 
   it("keeps one forwarded client in a single bucket across register and login", async () => {
-    const instance = buildTestApp(buildService(), { trustProxy: 1 });
+    const instance = buildTestApp(buildService(), { trustProxy: trustProxyHop });
     app = instance;
 
     for (let index = 0; index < 5; index += 1) {
@@ -581,7 +582,7 @@ describe("auth rate limiting behind a trusted proxy", () => {
   });
 
   it("ignores an address the client injected ahead of the trusted hop", async () => {
-    const instance = buildTestApp(buildService(), { trustProxy: 1 });
+    const instance = buildTestApp(buildService(), { trustProxy: trustProxyHop });
     app = instance;
 
     // The proxy appends the real peer, so a client-supplied entry always sits

@@ -127,7 +127,7 @@ For subsystem boundaries, start at:
 
 Set overrides in the environment of the Compose command. If the frontend port changes, its WebSocket origin in `compose.yaml` changes with it.
 
-Vite proxies `/api`, `/api/ws`, `/health`, and `/ready` to the backend. It appends the client address, and the Compose backend trusts exactly one positional proxy hop. That is safe only while the published backend port remains loopback-only: a client connecting directly is itself the trusted hop and can forge forwarding headers. Production uses Caddy as the sole positional hop and does not publish the backend port.
+Vite proxies `/api`, `/api/ws`, `/health`, and `/ready` to the backend. It appends the client address, and the Compose backend trusts exactly one positional proxy hop, and only when it connects from a loopback or private address. That is safe only while the published backend port remains loopback-only: a client connecting directly from such an address, which includes anything reaching the published port through Docker, is itself the trusted hop and can forge forwarding headers. Production uses Caddy as the sole positional hop and does not publish the backend port.
 
 WebSocket upgrades carry cookies but are not protected by the browser's same-origin policy. `WEBSOCKET_ALLOWED_ORIGINS` is therefore an explicit origin allowlist; wildcards are rejected and production requires a value.
 

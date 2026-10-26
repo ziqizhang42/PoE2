@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readServerConfig } from "./server.js";
+import { readServerConfig, trustProxyHop } from "./server.js";
 
 describe("readServerConfig", () => {
   it("defaults to 0.0.0.0:3000 and trusts no proxy for an empty environment", () => {
@@ -38,7 +38,9 @@ describe("readServerConfig", () => {
   });
 
   it("trusts exactly one hop when TRUST_PROXY_HOPS is 1", () => {
-    expect(readServerConfig({ TRUST_PROXY_HOPS: "1" }).instance).toEqual({ trustProxy: 1 });
+    expect(readServerConfig({ TRUST_PROXY_HOPS: "1" }).instance).toEqual({
+      trustProxy: trustProxyHop,
+    });
   });
 
   it.each(["2", "-1", "1.5", "true", "", "yes"])(
@@ -52,5 +54,30 @@ describe("readServerConfig", () => {
     for (const hops of ["0", "1"]) {
       expect(readServerConfig({ TRUST_PROXY_HOPS: hops }).instance.trustProxy).not.toBe(true);
     }
+  });
+});
+
+describe("trustProxyHop", () => {
+  it.each([
+    "127.0.0.1",
+    "10.1.2.3",
+    "172.18.0.4",
+    "192.168.1.20",
+    "::1",
+    "fd00::4",
+    "::ffff:172.18.0.4",
+  ])("trusts the connecting hop from the proxy address %s", (address) => {
+    expect(trustProxyHop(address, 0)).toBe(true);
+  });
+
+  it.each(["203.0.113.7", "172.32.0.1", "2001:db8::1", "::ffff:203.0.113.7", "not-an-address"])(
+    "does not trust the connecting hop from %s",
+    (address) => {
+      expect(trustProxyHop(address, 0)).toBe(false);
+    },
+  );
+
+  it("never trusts past the connecting hop", () => {
+    expect(trustProxyHop("172.18.0.4", 1)).toBe(false);
   });
 });

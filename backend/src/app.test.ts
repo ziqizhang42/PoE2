@@ -3,6 +3,7 @@ import type { FastifyServerOptions } from "fastify";
 import { describe, expect, it } from "vitest";
 
 import { buildApp } from "./app.js";
+import { trustProxyHop } from "./config/server.js";
 
 const PROXY_ADDRESS = "172.18.0.4";
 
@@ -10,6 +11,7 @@ const PROXY_ADDRESS = "172.18.0.4";
 async function resolveClientIp(
   options: FastifyServerOptions,
   forwardedFor: string | undefined,
+  remoteAddress = PROXY_ADDRESS,
 ): Promise<string> {
   const app = buildApp(options);
   app.get("/client-ip", (request) => request.ip);
@@ -18,7 +20,7 @@ async function resolveClientIp(
     const response = await app.inject({
       method: "GET",
       url: "/client-ip",
-      remoteAddress: PROXY_ADDRESS,
+      remoteAddress,
       ...(forwardedFor === undefined ? {} : { headers: { "x-forwarded-for": forwardedFor } }),
     });
 
@@ -57,31 +59,44 @@ describe("client address resolution", () => {
   });
 
   it("uses the address the single trusted hop appended", async () => {
-    await expect(resolveClientIp({ trustProxy: 1 }, "203.0.113.7")).resolves.toBe("203.0.113.7");
-  });
-
-  it("ignores an address the client injected ahead of the trusted hop", async () => {
-    await expect(resolveClientIp({ trustProxy: 1 }, "10.0.0.1, 203.0.113.7")).resolves.toBe(
+    await expect(resolveClientIp({ trustProxy: trustProxyHop }, "203.0.113.7")).resolves.toBe(
       "203.0.113.7",
     );
   });
 
+  it("ignores an address the client injected ahead of the trusted hop", async () => {
+    await expect(
+      resolveClientIp({ trustProxy: trustProxyHop }, "10.0.0.1, 203.0.113.7"),
+    ).resolves.toBe("203.0.113.7");
+  });
+
   it("still resolves the socket address when a trusted hop sends no header", async () => {
-    await expect(resolveClientIp({ trustProxy: 1 }, undefined)).resolves.toBe(PROXY_ADDRESS);
+    await expect(resolveClientIp({ trustProxy: trustProxyHop }, undefined)).resolves.toBe(
+      PROXY_ADDRESS,
+    );
   });
 
   it("never walks past one hop, however long the chain claims to be", async () => {
     await expect(
-      resolveClientIp({ trustProxy: 1 }, "10.0.0.1, 10.0.0.2, 10.0.0.3, 203.0.113.7"),
+      resolveClientIp({ trustProxy: trustProxyHop }, "10.0.0.1, 10.0.0.2, 10.0.0.3, 203.0.113.7"),
     ).resolves.toBe("203.0.113.7");
   });
 
-  it("trusts a forwarded address from anything that opens the socket directly", async () => {
-    // Pinning a known limitation rather than a guarantee. The hop count is
-    // positional, so hop 0 is trusted whoever it is: a caller that reaches this
-    // process without going through the proxy picks its own `request.ip`. The
-    // containment for that is the loopback-only published port, not this
-    // setting. See the trusted-proxy notes in docs/dev.md.
-    await expect(resolveClientIp({ trustProxy: 1 }, "9.9.9.9")).resolves.toBe("9.9.9.9");
+  it("trusts a forwarded address from anything private that opens the socket directly", async () => {
+    // Pinning a known limitation rather than a guarantee. The hop is
+    // positional, so hop 0 is trusted whoever it is on a loopback or private
+    // address: a caller there that reaches this process without going through
+    // the proxy picks its own `request.ip`. The containment for that is the
+    // loopback-only published port, not this setting. See the trusted-proxy
+    // notes in docs/dev.md.
+    await expect(resolveClientIp({ trustProxy: trustProxyHop }, "9.9.9.9")).resolves.toBe(
+      "9.9.9.9",
+    );
+  });
+
+  it("ignores forwarding headers from a public address that opens the socket directly", async () => {
+    await expect(
+      resolveClientIp({ trustProxy: trustProxyHop }, "9.9.9.9", "198.51.100.20"),
+    ).resolves.toBe("198.51.100.20");
   });
 });
