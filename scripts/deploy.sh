@@ -75,6 +75,29 @@ else
   compose build --pull
 fi
 
+# The db image tag pins only the major version (postgres:18). Minor releases are
+# drop-in bug and security fixes, so every deploy takes the newest one; a major
+# upgrade needs a planned pg_upgrade or dump and restore, and only happens by
+# editing compose.prod.yaml. A changed image restarts the database at the
+# switch, after the backup below.
+step "Checking for a PostgreSQL update"
+db_image=$(compose config --images db 2>/dev/null) || db_image=""
+if [ -z "$db_image" ]; then
+  echo "WARNING: could not tell which image the db service uses; skipping." >&2
+elif compose pull --quiet db; then
+  db_container=$(compose ps --quiet db)
+  db_running=""
+  [ -z "$db_container" ] || db_running=$(docker inspect --format '{{.Image}}' "$db_container")
+  db_latest=$(docker image inspect --format '{{.Id}}' "$db_image")
+  if [ -n "$db_running" ] && [ "$db_running" != "$db_latest" ]; then
+    echo "A newer $db_image is available; the database restarts during the switch."
+  else
+    echo "$db_image is current."
+  fi
+else
+  echo "WARNING: could not pull $db_image; keeping the current one." >&2
+fi
+
 step "Backing up the database"
 backup_dir=$(setting BACKUP_DIR)
 backup_dir=${backup_dir:-$HOME/poe2-backups}

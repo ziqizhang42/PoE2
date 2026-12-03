@@ -133,10 +133,11 @@ The script:
 
 1. refuses to run if tracked files were edited or commits were made on the server;
 2. fetches and checks out `origin/main`;
-3. builds images tagged with the commit while the old stack stays online;
-4. takes and verifies a database dump;
-5. sets `APP_VERSION` in `.env.prod`, reconciles the stack, and waits for health checks; and
-6. checks `https://DOMAIN/ready` and prints the command to roll back.
+3. builds images tagged with the commit while the old stack stays online, pulling the newest Node and Caddy base images;
+4. pulls the newest PostgreSQL image within the pinned major version;
+5. takes and verifies a database dump;
+6. sets `APP_VERSION` in `.env.prod`, reconciles the stack, and waits for health checks, restarting the database only if its image changed; and
+7. checks `https://DOMAIN/ready` and prints the command to roll back.
 
 It also refuses to run when `COMPOSE_FILE` no longer matches the files the running stack was started with, because switching modes changes who owns ports 80 and 443. Rerun with `ALLOW_COMPOSE_CHANGE=1` only when the switch is intended.
 
@@ -210,7 +211,7 @@ docker system df
 
 The Compose logging policy retains five 10 MB files per container. Add external uptime monitoring for `/ready` and alerts for host disk, memory, load, and backup failures. A database volume is not a backup, and container restart policies are not monitoring.
 
-Upgrade Node, Caddy, and PostgreSQL patch releases through a normal reviewed release. Never automatically advance the PostgreSQL major image tag: a major upgrade requires a tested `pg_upgrade` or dump/restore plan.
+Every deploy picks up Node, Caddy, and PostgreSQL patch releases: the Node and Caddy base images through `build --pull`, and the newest `postgres:18` image before the pre-deploy dump. PostgreSQL minor releases need no dump or restore, but read their release notes now and then for the rare one that asks for a follow-up step such as a reindex. The major version changes only by editing the `postgres:18` tag in `compose.prod.yaml`, and a major upgrade requires a tested `pg_upgrade` or dump/restore plan. Never point that tag at `latest`.
 
 ## Scaling boundary
 
