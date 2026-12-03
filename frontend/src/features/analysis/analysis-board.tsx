@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 
 import {
+  BOARD_SIZE,
+  CELL_COUNT,
   formatSquare,
   isGameOver,
   sideToMove,
@@ -73,7 +75,7 @@ export function AnalysisBoard({
     >
       <div
         role="grid"
-        aria-label={`Analysis board, 7 by 7. ${String(game.moves.length)} of 49 squares played.${
+        aria-label={`Analysis board, ${String(BOARD_SIZE)} by ${String(BOARD_SIZE)}. ${String(game.moves.length)} of ${String(CELL_COUNT)} squares played.${
           finished ? " The board is full." : ` Player ${String(player)} to move.`
         }`}
         aria-readonly={finished}

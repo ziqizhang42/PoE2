@@ -16,9 +16,9 @@ export function Demonstration() {
 
   return (
     <section className={CARD} aria-labelledby="demo-title">
-      <p className={EYEBROW}>A demonstration, not a live game</p>
+      <p className={EYEBROW}>Sample game</p>
       <h2 id="demo-title" className="mb-3 font-display text-lg font-semibold tracking-tight">
-        One recorded game, scored as it goes
+        Watch a full game, scored move by move
       </h2>
 
       <DemoBoard frame={frame} />

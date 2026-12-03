@@ -68,7 +68,7 @@ describe("App routing", () => {
 
     renderApp(runtime, "/");
 
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Seven by seven.");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Place a piece.");
     expect(screen.queryByRole("link", { name: "Sign in to play" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Enter the lobby" })).not.toBeInTheDocument();
   });
@@ -121,7 +121,7 @@ describe("App routing", () => {
 
     renderApp(runtime, "/tournaments");
 
-    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Seven by seven.");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Place a piece.");
     expect(window.location.pathname).toBe("/");
   });
 });

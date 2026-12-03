@@ -22,11 +22,11 @@ export function LandingPage() {
         <div>
           <p className={EYEBROW}>Powers of Exponent 2</p>
           <h1 className={HERO}>
-            Seven by seven.
+            Place a piece.
             <br />
-            Forty-nine placements.
+            Grow a line.
             <br />
-            Decided by <span className="num">½</span>.
+            Double its worth.
           </h1>
           <p className={LEDE}>
             Every straight run of your pieces is worth <span className="num">2ⁿ⁻¹</span>, in four

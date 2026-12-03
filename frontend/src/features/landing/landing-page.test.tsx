@@ -22,7 +22,7 @@ function visitor(reducedMotion = false): TestRuntime {
 }
 
 function demo(): HTMLElement {
-  return screen.getByRole("region", { name: /One recorded game/ });
+  return screen.getByRole("region", { name: /Watch a full game/ });
 }
 
 function tick(runtime: TestRuntime): void {
@@ -38,11 +38,11 @@ describe("the landing page's demonstration", () => {
     runtime = visitor();
   });
 
-  it("says it is a demonstration rather than letting it look like a game", async () => {
+  it("labels it a sample game rather than letting it look like a live one", async () => {
     renderApp(runtime, "/");
     await screen.findByRole("link", { name: "Sign in to play" });
 
-    expect(within(demo()).getByText("A demonstration, not a live game")).toBeInTheDocument();
+    expect(within(demo()).getByText("Sample game")).toBeInTheDocument();
   });
 
   it("names nobody, because the record names nobody", async () => {

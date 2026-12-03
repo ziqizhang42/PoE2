@@ -1,7 +1,14 @@
 import { useMemo } from "react";
 
 import type { GameSnapshot } from "@poe2/protocol";
-import { formatSquare, squareIndex, type Player, type Square } from "@poe2/rules";
+import {
+  BOARD_SIZE,
+  CELL_COUNT,
+  formatSquare,
+  squareIndex,
+  type Player,
+  type Square,
+} from "@poe2/rules";
 
 import { BoardFrame } from "../../board/board-frame.tsx";
 import {
@@ -31,7 +38,7 @@ type BoardProps = {
 const NO_GAINS: ReadonlyMap<number, number> = new Map();
 const NO_MARKS: readonly never[] = [];
 
-/** Interactive 7x7 grid with roving focus and non-authoritative pending outlines. */
+/** Interactive board grid with roving focus and non-authoritative pending outlines. */
 export function Board({ game, seat, gate, pendingSquare, onPlay }: BoardProps) {
   const board = game.board;
   const lastMove = game.moves.at(-1) ?? null;
@@ -66,7 +73,7 @@ export function Board({ game, seat, gate, pendingSquare, onPlay }: BoardProps) {
     >
       <div
         role="grid"
-        aria-label={`Game board, 7 by 7. ${game.moves.length} of 49 squares played.`}
+        aria-label={`Game board, ${String(BOARD_SIZE)} by ${String(BOARD_SIZE)}. ${String(game.moves.length)} of ${String(CELL_COUNT)} squares played.`}
         aria-readonly={!gate.allowed}
         ref={focus.gridRef}
         onKeyDown={focus.onKeyDown}
