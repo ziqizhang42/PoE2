@@ -94,9 +94,10 @@ describe("useCommandRunner", () => {
   });
 
   it("accepts a new command once the previous one has settled", async () => {
-    const second = vi.fn(
-      async (): Promise<LiveCommandResult> => ({ ok: true, requestId: REQUEST_ID }),
-    );
+    const second = vi.fn(async (): Promise<LiveCommandResult> => ({
+      ok: true,
+      requestId: REQUEST_ID,
+    }));
     const { result } = renderHook(() => useCommandRunner(describeCommandFailure));
 
     act(() => {
