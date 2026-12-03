@@ -7,8 +7,8 @@ settings:
 catalogs:
   engine:
     '@poe2/engine-wasm':
-      specifier: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.2.0/poe2-engine-wasm-0.2.0.tgz
-      version: 0.2.0
+      specifier: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.3.2/poe2-engine-wasm-0.3.2.tgz
+      version: 0.3.2
 
 overrides:
   oxfmt>tinypool: 2.2.0
@@ -82,7 +82,7 @@ importers:
     dependencies:
       '@poe2/engine-wasm':
         specifier: catalog:engine
-        version: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.2.0/poe2-engine-wasm-0.2.0.tgz
+        version: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.3.2/poe2-engine-wasm-0.3.2.tgz
       '@poe2/protocol':
         specifier: workspace:*
         version: link:../packages/protocol
@@ -856,9 +856,9 @@ packages:
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
-  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.2.0/poe2-engine-wasm-0.2.0.tgz':
-    resolution: {integrity: sha512-S7kdNtQUBo/I7iV31MKoEBPaqoXjUUC9qiTE56YQwrKbNPTT6ZAybuFzkzDF08v/T4opARIsuoVt/eVE5d80Jw==, tarball: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.2.0/poe2-engine-wasm-0.2.0.tgz}
-    version: 0.2.0
+  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.3.2/poe2-engine-wasm-0.3.2.tgz':
+    resolution: {integrity: sha512-AGAZUWYhl2H6KONlfxzMQ9kUG01hjGM/nzb2vXpeS2h5POwnyUbLdwezYtyhpk2FeVTWUgw1EooLL6Iihql4cg==, tarball: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.3.2/poe2-engine-wasm-0.3.2.tgz}
+    version: 0.3.2
 
   '@rolldown/binding-android-arm-eabi@1.2.15':
     resolution: {integrity: sha512-aLcgK9gIJ3YRvrrtfSBbRa27F5WrpiTaPulnFpsHPxpUHgFlSgnU4854MHwoRGEBhfRJDWCS2WQ7lIjskE9Olw==}
@@ -2659,7 +2659,7 @@ snapshots:
 
   '@pinojs/redact@0.4.0': {}
 
-  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.2.0/poe2-engine-wasm-0.2.0.tgz': {}
+  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.3.2/poe2-engine-wasm-0.3.2.tgz': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.15':
     optional: true

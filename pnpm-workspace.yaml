@@ -8,7 +8,7 @@ packages:
 # tag, host, or filename from the version number.
 catalogs:
   engine:
-    "@poe2/engine-wasm": https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.2.0/poe2-engine-wasm-0.2.0.tgz
+    "@poe2/engine-wasm": https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.3.2/poe2-engine-wasm-0.3.2.tgz
 
 engineStrict: true
 storeDir: /pnpm/store
