@@ -56,9 +56,11 @@ describe("public player page", () => {
     renderApp(runtime, "/player/Player_One");
 
     expect(await screen.findByText("Higher than 88% of rated players.")).toBeInTheDocument();
-    expect(screen.getByText("1642")).toHaveStyle({
-      color: "color-mix(in oklab, var(--tier-7), var(--tier-8) 16%)",
-    });
+    // jsdom cannot compute color-mix() over custom properties, so check the
+    // declared colour rather than the computed one toHaveStyle compares.
+    expect(screen.getByText("1642").style.color).toBe(
+      "color-mix(in oklab, var(--tier-7), var(--tier-8) 16%)",
+    );
   });
 
   it("says an unranked player is unranked rather than giving them a share", async () => {
