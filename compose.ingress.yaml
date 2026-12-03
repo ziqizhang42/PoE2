@@ -1,0 +1,22 @@
+# Ingress mode: run behind a shared reverse proxy on this host instead of
+# owning ports 80/443. Select it in .env.prod:
+#
+#   COMPOSE_FILE=compose.prod.yaml:compose.ingress.yaml
+#
+# The front proxy terminates TLS and forwards plain HTTP to http://poe2-web
+# over the external `poe2-ingress` network, which it owns. See docs/deploy.md.
+services:
+  caddy:
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.ingress", "--adapter", "caddyfile"]
+    ports: !reset []
+    networks:
+      edge:
+      private:
+      poe2-ingress:
+        aliases:
+          - poe2-web
+
+networks:
+  poe2-ingress:
+    name: poe2-ingress
+    external: true

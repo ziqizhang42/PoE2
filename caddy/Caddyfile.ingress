@@ -1,0 +1,18 @@
+# Ingress mode, selected by compose.ingress.yaml: a shared front proxy on this
+# host owns ports 80/443, terminates TLS, and forwards plain HTTP to this
+# container over the external `poe2-ingress` Docker network. See docs/deploy.md.
+{
+	admin localhost:2019
+
+	servers {
+		# The front proxy connects from a Docker network address. Accept its
+		# X-Forwarded-For only from private ranges, and walk it right to left
+		# so a client cannot pick its own address by prepending entries.
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
+}
+
+http://{$DOMAIN} {
+	import site.caddy
+}

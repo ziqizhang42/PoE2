@@ -1,0 +1,9 @@
+# Standalone mode: this Caddy owns ports 80/443 and obtains TLS certificates
+# for {$DOMAIN} itself. See docs/deploy.md.
+{
+	admin localhost:2019
+}
+
+{$DOMAIN} {
+	import site.caddy
+}

@@ -1,0 +1,53 @@
+# Site configuration shared by both deployment modes. Imported inside the site
+# block of Caddyfile (standalone) and Caddyfile.ingress (behind a front proxy).
+
+log {
+	output stdout
+	format json
+}
+
+encode zstd gzip
+
+header {
+	-X-Powered-By
+	-Server
+	Permissions-Policy "camera=(), geolocation=(), microphone=()"
+	Referrer-Policy "strict-origin-when-cross-origin"
+	Strict-Transport-Security "max-age=31536000"
+	X-Content-Type-Options "nosniff"
+	X-Frame-Options "DENY"
+}
+
+handle /api/* {
+	header Cache-Control "no-store"
+	reverse_proxy backend:3000 {
+		# The backend trusts exactly one hop and reads the last X-Forwarded-For
+		# entry. Send only the resolved client address: behind a front proxy,
+		# Caddy would otherwise append the front proxy's address and every
+		# visitor would share one rate-limit bucket. Standalone, with no trusted
+		# proxies, {client_ip} is simply the connecting address.
+		header_up X-Forwarded-For {client_ip}
+		stream_close_delay 5m
+	}
+}
+
+handle /health {
+	reverse_proxy backend:3000
+}
+
+handle /ready {
+	reverse_proxy backend:3000
+}
+
+handle /assets/* {
+	root * /srv
+	header Cache-Control "public, max-age=31536000, immutable"
+	file_server
+}
+
+handle {
+	root * /srv
+	header Cache-Control "no-cache"
+	try_files {path} /index.html
+	file_server
+}
