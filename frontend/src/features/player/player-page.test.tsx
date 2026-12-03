@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PlayerRequestError } from "../../players/errors.ts";
 import { playerGamesKey, playerProfileKey } from "../../players/queries.ts";
@@ -87,6 +87,41 @@ describe("public player page", () => {
 
     const sentence = "Rating over 1 rated game: now 1560, up from 1500. Highest 1560, lowest 1500.";
     expect(await screen.findByRole("img", { name: sentence })).toBeInTheDocument();
+  });
+
+  it("narrows the chart to the chosen range, measured from when it was chosen", async () => {
+    runtime.playersClient.fetchProfile.mockResolvedValue({
+      ...profileFixture(),
+      rating: { value: 1560, deviation: 70, percentile: 60 },
+      ratingHistory: [
+        { at: "2026-08-01T10:00:00.000Z", rating: 1500 },
+        { at: "2026-08-05T10:00:00.000Z", rating: 1520 },
+        { at: "2026-08-15T10:00:00.000Z", rating: 1540 },
+        { at: "2026-08-18T10:00:00.000Z", rating: 1560 },
+      ],
+    });
+
+    renderApp(runtime, "/player/Player_One");
+
+    expect(
+      await screen.findByRole("img", {
+        name: "Rating over 3 rated games: now 1560, up from 1500. Highest 1560, lowest 1500.",
+      }),
+    ).toBeInTheDocument();
+
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-08-20T12:00:00.000Z"));
+    try {
+      await userEvent.selectOptions(screen.getByLabelText("Range shown"), "1w");
+    } finally {
+      now.mockRestore();
+    }
+
+    // The week starts 13 August; the window opens from the rating before it.
+    expect(
+      screen.getByRole("img", {
+        name: "Rating over 2 rated games: now 1560, up from 1520. Highest 1560, lowest 1520.",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("says there is nothing to draw rather than drawing an empty picture", async () => {

@@ -100,6 +100,9 @@ export function LobbyPage() {
       return;
     }
 
+    // The live list can already hold the new game when the create reply sets
+    // awaitingCreate, so this must react to both; it runs once per creation.
+    // oxlint-disable-next-line react/set-state-in-effect
     setAwaitingCreate(null);
     void navigate(gamePath(opened.id));
   }, [awaitingCreate, liveGames, navigate, viewerId]);

@@ -40,16 +40,21 @@ export function RatingChart({
   readonly deviation: number;
   readonly children?: ReactNode;
 }) {
-  const [rangeId, setRangeId] = useState<RatingRangeId>("all");
+  // "all" has no time boundary; a dated range keeps the instant it was chosen,
+  // so every point is measured against one boundary.
+  const [selection, setSelection] = useState<{ readonly id: RatingRangeId; readonly at: number }>({
+    id: "all",
+    at: 0,
+  });
+  const rangeId = selection.id;
   const [cursor, setCursor] = useState<number | null>(null);
   const plot = useRef<SVGSVGElement>(null);
   const selectId = useId();
 
   const range = RATING_RANGES.find((candidate) => candidate.id === rangeId) ?? RATING_RANGES[3];
-  // Use one instant for every point at the range boundary.
   const windowed = useMemo(
-    () => (range === undefined ? history : pointsInRange(history, range, Date.now())),
-    [history, range],
+    () => (range === undefined ? history : pointsInRange(history, range, selection.at)),
+    [history, range, selection.at],
   );
   const shape = useMemo(() => ratingHistoryShape(windowed), [windowed]);
 
@@ -75,7 +80,7 @@ export function RatingChart({
             value={rangeId}
             onChange={(event) => {
               setCursor(null);
-              setRangeId(event.target.value as RatingRangeId);
+              setSelection({ id: event.target.value as RatingRangeId, at: Date.now() });
             }}
             className="rounded-sm border border-line bg-sunken px-2 py-1 text-xs text-ink-2"
           >

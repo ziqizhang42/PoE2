@@ -46,27 +46,31 @@ export function usePlyPlayback(options: PlyPlaybackOptions): PlyPlayback {
   const opensAtEnd = options.start === "end" || reducedMotion;
 
   const [ply, setPly] = useState(() => (opensAtEnd ? last : 0));
-  const [playing, setPlaying] = useState(() => options.autoplay && !reducedMotion && !opensAtEnd);
+  const [playing, setPlaying] = useState(
+    () => options.autoplay && !reducedMotion && !opensAtEnd && last > 0,
+  );
 
-  // Cleanup leaves no timer after pause, completion, or unmount.
+  // The tick that reaches the end also stops playback, so nothing has to
+  // correct `playing` after a render. Any ply change reschedules, so `ply` is
+  // current when the timer fires. Cleanup leaves no timer after pause,
+  // completion, or unmount.
   useEffect(() => {
-    if (!playing) {
-      return;
-    }
-
-    if (ply >= last) {
-      setPlaying(false);
+    if (!playing || ply >= last) {
       return;
     }
 
     return clock.schedule(() => {
-      setPly((current) => Math.min(current + 1, last));
+      const next = ply + 1;
+      setPly(next);
+      if (next >= last) {
+        setPlaying(false);
+      }
     }, PLY_INTERVAL_MS);
   }, [clock, playing, ply, last]);
 
   const play = useCallback(() => {
     setPly((current) => (current >= last ? 0 : current));
-    setPlaying(true);
+    setPlaying(last > 0);
   }, [last]);
 
   const pause = useCallback(() => {
@@ -75,8 +79,8 @@ export function usePlyPlayback(options: PlyPlaybackOptions): PlyPlayback {
 
   const replay = useCallback(() => {
     setPly(0);
-    setPlaying(true);
-  }, []);
+    setPlaying(last > 0);
+  }, [last]);
 
   const seek = useCallback(
     (target: number) => {
@@ -91,7 +95,8 @@ export function usePlyPlayback(options: PlyPlaybackOptions): PlyPlayback {
     frame: frameAt(script, ply),
     ply,
     finalPly: last,
-    playing,
+    // Also false if the moves shrink to or below the current ply mid-play.
+    playing: playing && ply < last,
     finished: ply === last,
     play,
     pause,

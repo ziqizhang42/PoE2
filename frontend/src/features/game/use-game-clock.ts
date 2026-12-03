@@ -38,11 +38,14 @@ export function useGameClock(
         ? game.clock.stoppedAt
         : `${game.status}:${String(game.revision)}`;
 
-  useEffect(() => {
-    const nextReceivedAtMs = receivedAtMs ?? clock.now();
-    setAnchor(anchorFor(game, nextReceivedAtMs));
+  // A new snapshot re-anchors the interpolation during render, so no frame
+  // shows the new clock values measured from the old anchor.
+  const [anchoredTo, setAnchoredTo] = useState({ game, receivedAtMs });
+  if (anchoredTo.game !== game || anchoredTo.receivedAtMs !== receivedAtMs) {
+    setAnchoredTo({ game, receivedAtMs });
+    setAnchor(anchorFor(game, receivedAtMs ?? clock.now()));
     setVisualNow(clock.now());
-  }, [clock, game, receivedAtMs, snapshotMarker]);
+  }
 
   useEffect(() => {
     if (!active) {
@@ -94,7 +97,9 @@ export function useGameClock(
       }
     }
     if (newlyLow.length > 0) {
-      // One live-region update exposes every simultaneous crossing.
+      // One live-region update exposes every simultaneous crossing. Like the
+      // other announcements here, this fires once per crossing, not per tick.
+      // oxlint-disable-next-line react/set-state-in-effect
       setAnnouncement(
         newlyLow
           .map((player) => `Player ${String(player)} has 30 seconds or less remaining.`)

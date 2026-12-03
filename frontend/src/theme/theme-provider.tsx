@@ -30,7 +30,7 @@ export function ThemeProvider({ children, storage, system, root }: ThemeProvider
   useEffect(() => systemTheme.subscribe(setPrefersDark), [systemTheme]);
 
   useEffect(() => {
-    (root ?? document.documentElement).dataset["theme"] = theme;
+    (root ?? document.documentElement).setAttribute("data-theme", theme);
   }, [root, theme]);
 
   const setTheme = useCallback(

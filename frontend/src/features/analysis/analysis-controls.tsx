@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { formatSquare, type Square } from "@poe2/rules";
 
@@ -23,24 +23,27 @@ export function AnalysisControls({
   readonly onRedo: () => void;
   readonly onReset: () => void;
 }) {
-  const [copyState, setCopyState] = useState<CopyState>("idle");
-
-  useEffect(() => {
-    setCopyState("idle");
-  }, [sharePath]);
+  // A copy result belongs to the link it copied, so moving to another position
+  // shows "idle" again without a render that still says "copied".
+  const [copied, setCopied] = useState<{ readonly path: string; readonly state: CopyState }>({
+    path: sharePath,
+    state: "idle",
+  });
+  const copyState = copied.path === sharePath ? copied.state : "idle";
 
   const copy = async (): Promise<void> => {
+    const path = sharePath;
     const clipboard = navigator.clipboard;
     if (clipboard === undefined) {
-      setCopyState("failed");
+      setCopied({ path, state: "failed" });
       return;
     }
 
     try {
-      await clipboard.writeText(new URL(sharePath, window.location.origin).href);
-      setCopyState("copied");
+      await clipboard.writeText(new URL(path, window.location.origin).href);
+      setCopied({ path, state: "copied" });
     } catch {
-      setCopyState("failed");
+      setCopied({ path, state: "failed" });
     }
   };
 

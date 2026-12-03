@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { LiveCommandResult } from "../live/client.ts";
 import { UNEXPECTED_FAILURE, type FailedCommand } from "./command-failure.ts";
@@ -23,7 +23,10 @@ export function useCommandRunner(describe: (result: FailedCommand) => string): C
   const mounted = useRef(true);
   const describeRef = useRef(describe);
 
-  describeRef.current = describe;
+  // Commands start from event handlers, which run after layout effects.
+  useLayoutEffect(() => {
+    describeRef.current = describe;
+  }, [describe]);
 
   useEffect(() => {
     mounted.current = true;

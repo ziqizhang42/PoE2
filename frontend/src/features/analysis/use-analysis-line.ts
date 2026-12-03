@@ -37,14 +37,14 @@ export function useAnalysisLine(): AnalysisLineControl {
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
-  const initial = useRef(readAnalysisUrl(location.search));
+  const [initial] = useState(() => readAnalysisUrl(location.search));
   const handledSearch = useRef(location.search);
   const [navigationSource] = useState(() => crypto.randomUUID());
   const [line, setLine] = useState<AnalysisLine>(() =>
-    analysisLine(initial.current.ok ? initial.current.moves : []),
+    analysisLine(initial.ok ? initial.moves : []),
   );
   const [urlError, setUrlError] = useState<string | null>(() =>
-    initial.current.ok ? null : initial.current.message,
+    initial.ok ? null : initial.message,
   );
 
   // Handle links to another analysis position while this route remains mounted.

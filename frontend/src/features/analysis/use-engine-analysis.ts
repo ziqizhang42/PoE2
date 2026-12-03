@@ -54,13 +54,19 @@ export function useEngineAnalysis(
   const [state, setState] = useState<EngineAnalysisState>(IDLE_STATE);
   const stateRef = useRef(state);
   const activeRef = useRef<ActiveAnalysis | null>(null);
-  const reportsByPosition = useRef(new Map<string, EngineAnalysisReport>());
+  // State, not a ref: render reads it to build `evaluations`.
+  const [reportsByPosition, setReportsByPosition] = useState<
+    ReadonlyMap<string, EngineAnalysisReport>
+  >(() => new Map());
 
   const remember = useCallback((key: string, report: EngineAnalysisReport) => {
-    const current = reportsByPosition.current.get(key);
-    if (current === undefined || report.nodes > current.nodes) {
-      reportsByPosition.current.set(key, report);
-    }
+    setReportsByPosition((reports) => {
+      const current = reports.get(key);
+      if (current !== undefined && report.nodes <= current.nodes) {
+        return reports;
+      }
+      return new Map(reports).set(key, report);
+    });
   }, []);
 
   const publish = useCallback((next: EngineAnalysisState) => {
@@ -183,9 +189,9 @@ export function useEngineAnalysis(
 
   const evaluations = encodedMoves.map((_move, ply) => {
     const key = encodedMoves.slice(0, ply).join(",");
-    return reportsByPosition.current.get(key)?.evaluationHalfPoints ?? null;
+    return reportsByPosition.get(key)?.evaluationHalfPoints ?? null;
   });
-  evaluations.push(reportsByPosition.current.get(positionKey)?.evaluationHalfPoints ?? null);
+  evaluations.push(reportsByPosition.get(positionKey)?.evaluationHalfPoints ?? null);
 
   return { state, evaluations, analyze, cancel };
 }

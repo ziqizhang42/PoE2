@@ -44,10 +44,15 @@ export function ReadyCheckPanel({
   const [anchor, setAnchor] = useState(() => receivedAtMs ?? clock.now());
   const [visualNow, setVisualNow] = useState(() => clock.now());
 
-  useEffect(() => {
+  // A new snapshot re-anchors the countdown during render, so no frame shows
+  // the new deadline measured from the old anchor.
+  const snapshotKey = [game.id, check.deadline, check.serverNow, String(receivedAtMs)].join("|");
+  const [anchoredTo, setAnchoredTo] = useState(snapshotKey);
+  if (anchoredTo !== snapshotKey) {
+    setAnchoredTo(snapshotKey);
     setAnchor(receivedAtMs ?? clock.now());
     setVisualNow(clock.now());
-  }, [check.deadline, check.serverNow, clock, game.id, receivedAtMs]);
+  }
 
   useEffect(() => {
     let cancel = () => {};
