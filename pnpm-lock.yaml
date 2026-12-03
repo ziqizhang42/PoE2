@@ -7,8 +7,8 @@ settings:
 catalogs:
   engine:
     '@poe2/engine-wasm':
-      specifier: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.3.2/poe2-engine-wasm-0.3.2.tgz
-      version: 0.3.2
+      specifier: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.4.0/poe2-engine-wasm-0.4.0.tgz
+      version: 0.4.0
 
 overrides:
   '@esbuild-kit/core-utils>esbuild': 0.25.12
@@ -80,7 +80,7 @@ importers:
     dependencies:
       '@poe2/engine-wasm':
         specifier: catalog:engine
-        version: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.3.2/poe2-engine-wasm-0.3.2.tgz
+        version: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.4.0/poe2-engine-wasm-0.4.0.tgz
       '@poe2/protocol':
         specifier: workspace:*
         version: link:../packages/protocol
@@ -848,9 +848,9 @@ packages:
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
-  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.3.2/poe2-engine-wasm-0.3.2.tgz':
-    resolution: {integrity: sha512-AGAZUWYhl2H6KONlfxzMQ9kUG01hjGM/nzb2vXpeS2h5POwnyUbLdwezYtyhpk2FeVTWUgw1EooLL6Iihql4cg==, tarball: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.3.2/poe2-engine-wasm-0.3.2.tgz}
-    version: 0.3.2
+  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.4.0/poe2-engine-wasm-0.4.0.tgz':
+    resolution: {integrity: sha512-zAEEiBkmQ8PyM02xMyiLE+uHY2a6DicNEcxsLjCtmEqv7nNHMT17VQshi53CsKcA1gsF9P0jlg1ZhM4xPUCd+w==, tarball: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.4.0/poe2-engine-wasm-0.4.0.tgz}
+    version: 0.4.0
 
   '@remix-run/route-pattern@0.22.1':
     resolution: {integrity: sha512-czdGJWh09Lapvcqt7Vb09KlrU2PhRJ8xQaI+AItTuD9aDJ5MAgxnS38lnys6Ll+6RJEqPiaUqTwIQhVLwFvv+w==}
@@ -2619,7 +2619,7 @@ snapshots:
 
   '@pinojs/redact@0.4.0': {}
 
-  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.3.2/poe2-engine-wasm-0.3.2.tgz': {}
+  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.4.0/poe2-engine-wasm-0.4.0.tgz': {}
 
   '@remix-run/route-pattern@0.22.1': {}
 
