@@ -19,6 +19,7 @@ export function GameAnalysisPanel({
   rootMoves,
   selectedRank,
   onSelectLine,
+  onPlayLine,
   controls,
 }: {
   readonly state: GameAnalysisState;
@@ -28,6 +29,8 @@ export function GameAnalysisPanel({
   readonly rootMoves?: readonly Square[];
   readonly selectedRank: number;
   readonly onSelectLine: (rank: number) => void;
+  /** Plays a line onto the board through the clicked move. */
+  readonly onPlayLine?: (moves: readonly Square[], through: number) => void;
   readonly controls?: EngineAnalysisCardControls | undefined;
 }) {
   const point = visibleAnalysisPointAt(state, ply);
@@ -64,6 +67,7 @@ export function GameAnalysisPanel({
                 {...(rootMoves === undefined ? {} : { rootMoves })}
                 selectedRank={selectedRank}
                 onSelectLine={onSelectLine}
+                {...(onPlayLine === undefined ? {} : { onPlayLine })}
                 {...(showingActiveProgress ? { nodesPerSecond: state.nodesPerSecond } : {})}
               />
             )}

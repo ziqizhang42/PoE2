@@ -71,6 +71,12 @@ function timedReplay(): GameReplay & { clockHistory: NonNullable<GameReplay["clo
   };
 }
 
+function treeMove(name: string): HTMLElement {
+  return within(screen.getByRole("group", { name: "Explored moves" })).getByRole("button", {
+    name,
+  });
+}
+
 describe("replay screen", () => {
   it("names the screen without naming the game", async () => {
     runtime.gamesClient.fetchReplay.mockResolvedValue(gameReplay(FULL_GAME));
@@ -413,7 +419,7 @@ describe("replay screen", () => {
         expect.stringContaining("engine evaluation −1½") as never,
       );
       expect(
-        screen.getByRole("img", { name: /Engine candidate markers are shown/u }),
+        screen.getByRole("gridcell", { name: /^g7, empty, .*engine candidate rank 1, selected/u }),
       ).toBeVisible();
       expect(screen.queryByRole("button", { name: "Engine evaluation" })).not.toBeInTheDocument();
 
@@ -485,13 +491,135 @@ describe("replay screen", () => {
     }
   });
 
-  it("describes the board for a reader who cannot see it", async () => {
+  it("describes the board for a reader who cannot see it, square by square", async () => {
     runtime.gamesClient.fetchReplay.mockResolvedValue(gameReplay(MIDGAME));
 
     await openReplay();
 
-    expect(screen.getByRole("img", { name: /The board after ply 5/u })).toBeInTheDocument();
-    expect(screen.queryAllByRole("gridcell")).toHaveLength(0);
+    expect(
+      screen.getByRole("grid", { name: /7 by 7\. 5 of 49 squares played\. Player 2 to move/u }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("gridcell")).toHaveLength(CELL_COUNT);
+    expect(screen.getByRole("gridcell", { name: "f4, Player 1, last move" })).toBeInTheDocument();
+  });
+
+  it("explores a line off the game without changing the game", async () => {
+    const user = userEvent.setup();
+    runtime.gamesClient.fetchReplay.mockResolvedValue(gameReplay(MIDGAME));
+
+    await openReplay();
+    fireEvent.keyDown(document, { key: "ArrowLeft" });
+    fireEvent.keyDown(document, { key: "ArrowLeft" });
+    await user.click(screen.getByRole("gridcell", { name: /^g7, empty/u }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Exploring a line off the game, from move 4.",
+    );
+    expect(scrubber()).toHaveValue("4");
+    expect(scrubber()).toHaveAttribute("max", "4");
+    // The game record stops where the line leaves it; the tree holds both.
+    const record = screen.getByRole("region", { name: /Moves/u });
+    expect(within(record).getByText("e4")).toBeInTheDocument();
+    expect(within(record).queryByText("a2")).not.toBeInTheDocument();
+    expect(treeMove("a2, move 4, Player 2")).toBeInTheDocument();
+    expect(treeMove("g7, move 4, Player 2")).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "Delete from here" })).toBeEnabled();
+
+    await user.click(screen.getByRole("button", { name: "Back to the game" }));
+
+    expect(scrubber()).toHaveValue("3");
+    expect(scrubber()).toHaveAttribute("max", String(MIDGAME.length));
+    expect(screen.queryByText(/Exploring a line off the game/u)).not.toBeInTheDocument();
+    // Game moves cannot be deleted or demoted.
+    await user.click(treeMove("a2, move 4, Player 2"));
+    expect(screen.getByRole("button", { name: "Delete from here" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Make main line" })).toBeDisabled();
+  });
+
+  it("keeps the lines explored in a game for the next visit, and can clear them", async () => {
+    const user = userEvent.setup();
+    runtime.gamesClient.fetchReplay.mockResolvedValue(gameReplay(MIDGAME));
+    const view = renderApp(runtime, `/replay/${GAME_ID}`);
+    await screen.findByRole("heading", { level: 1 });
+    fireEvent.keyDown(document, { key: "ArrowLeft" });
+    await user.click(screen.getByRole("gridcell", { name: /^g7, empty/u }));
+    view.unmount();
+
+    await openReplay();
+
+    // The replay still opens on the finished game.
+    expect(scrubber()).toHaveValue(String(MIDGAME.length));
+    expect(treeMove("g7, move 5, Player 1")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    await user.click(
+      within(screen.getByRole("group", { name: "Clear the move tree" })).getByRole("button", {
+        name: "Clear",
+      }),
+    );
+
+    expect(screen.queryByRole("button", { name: /^g7, move 5/u })).not.toBeInTheDocument();
+    expect(treeMove("f4, move 5, Player 1")).toBeInTheDocument();
+  });
+
+  it("plays a clicked engine line into a branch and searches where it ends", async () => {
+    runtime.gamesClient.fetchReplay.mockResolvedValue(gameReplay(MIDGAME));
+    const restoreWorker = installEngineWorkerProbe();
+
+    try {
+      await openReplay();
+      await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(1);
+      });
+      const worker = EngineWorkerProbe.instances[0];
+      const requestId = worker?.posted[0]?.requestId;
+      if (worker === undefined || requestId === undefined) {
+        throw new Error("The engine Worker did not receive an analysis request.");
+      }
+      act(() => {
+        worker.emit({ type: "started", requestId });
+        worker.emit({
+          type: "progress",
+          requestId,
+          update: {
+            ...engineSuccess("g7", -3),
+            principalVariation: ["g7", "b2"],
+            lines: [
+              {
+                rank: 1,
+                move: "g7",
+                equivalentMoves: ["g7"],
+                evaluationHalfPoints: -3,
+                principalVariation: ["g7", "b2"],
+              },
+            ],
+          },
+          elapsedMs: 250,
+        });
+      });
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Play line 1 through b2, move 2 of 2" }),
+      );
+      act(() => {
+        runtime.clock.fire();
+      });
+
+      expect(treeMove("b2, move 7, Player 1")).toHaveAttribute("aria-current", "true");
+      expect(screen.getByRole("status")).toHaveTextContent("from move 6.");
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(2);
+      });
+      expect(EngineWorkerProbe.instances[0]?.terminated).toBe(true);
+      expect(EngineWorkerProbe.instances[1]?.posted[0]?.request.moves).toEqual([
+        ...MIDGAME,
+        "g7",
+        "b2",
+      ]);
+    } finally {
+      restoreWorker();
+    }
   });
 
   it("says a game in play is simply not there, without hinting that it exists", async () => {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
 
 import type { GameReplay } from "@poe2/protocol";
-import { marginHalfPoints, PLAYER_ONE, PLAYER_TWO } from "@poe2/rules";
+import { CELL_COUNT, isGameOver, marginHalfPoints, scoreBoard, sideToMove } from "@poe2/rules";
 
 import { REPLAY_TITLE, useDocumentTitle } from "../../app/document-title.ts";
 import { HOME_PATH, playerPath } from "../../app/routes.ts";
@@ -10,26 +10,36 @@ import { ExponentLadder } from "../../board/exponent-ladder.tsx";
 import { EngineEvaluationStrip } from "../../board/engine-evaluation-strip.tsx";
 import { engineEvaluationValueText } from "../../board/engine-evaluation.ts";
 import { formatHalfPoints } from "../../board/half-points.ts";
-import { ReplayBoard } from "../../board/replay-board.tsx";
+import { frameAt, replayScript } from "../../board/replay-script.ts";
 import { ScorePanel } from "../../board/score-panel.tsx";
 import { Scrubber } from "../../board/scrubber.tsx";
-import { usePlyPlayback } from "../../board/use-ply-playback.ts";
 import { usePlyNavigationKeys } from "../../board/use-ply-navigation-keys.ts";
 import { useGameReplay } from "../../games/queries.ts";
 import { isNotFound } from "../../games/errors.ts";
 import { PagePending } from "../../shell/page-pending.tsx";
 import { PlayerLink } from "../../players/player-link.tsx";
 import { LinkButton } from "../../ui/button.tsx";
-import { CARD, EYEBROW, H_LG, H_XL, NOTE, STACK, TWO_UP } from "../../ui/classes.ts";
+import { CARD, EYEBROW, H_LG, H_XL, HINT, NOTE, STACK, TWO_UP } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
 import { BoardMarksControl } from "../board-marks/board-marks-control.tsx";
-import { useBoardMarks } from "../board-marks/board-marks-context.ts";
+import { AnalysisBoard } from "../analysis/analysis-board.tsx";
+import { AnalysisReadout } from "../analysis/analysis-readout.tsx";
 import { positionAnalysisSettings } from "../analysis/analysis-settings.ts";
 import { useEngineSettings } from "../analysis/engine-settings-context.ts";
-import { candidateLineAt, candidatePlacementGroups } from "../analysis/engine-analysis.ts";
+import {
+  candidateLineAt,
+  candidatePlacementGroups,
+  type EngineAnalysisState,
+  visibleEngineReport,
+} from "../analysis/engine-analysis.ts";
+import { useEngineAnalysis } from "../analysis/use-engine-analysis.ts";
 import { ClockGraph } from "../game/clock-graph.tsx";
 import { clockTraceEnd, replayClockTrace } from "../game/clock-graph-model.ts";
 import { MoveHistory } from "../game/move-history.tsx";
+import { MoveTreeCard } from "../move-tree/move-tree-card.tsx";
+import { browserMoveTreeStorage } from "../move-tree/move-tree-storage.ts";
+import { gameAt, lockedPly, siblingPath } from "../move-tree/move-tree.ts";
+import { useMoveTree } from "../move-tree/use-move-tree.ts";
 import { isDecidedOnPoints } from "../outcome.ts";
 import { formatClock, formatTimeControl } from "../time-control.ts";
 import { evaluationsThrough, visibleAnalysisPointAt } from "./game-analysis.ts";
@@ -62,19 +72,43 @@ export function ReplayPage() {
   return <Replay key={query.data.id} game={query.data} />;
 }
 
+const AWAITING_SEARCH: EngineAnalysisState = {
+  status: "analyzing",
+  progress: null,
+  previous: null,
+  nodesPerSecond: null,
+};
+
 function Replay({ game }: { game: GameReplay }) {
-  const playback = usePlyPlayback({ moves: game.moves, start: "end", autoplay: false });
+  // Lines explored off the game are kept per game in this browser; the game
+  // itself is locked in as the main line, so the record never changes.
+  const [storage] = useState(() => browserMoveTreeStorage({ kind: "game", gameId: game.id }));
+  const explore = useMoveTree({ locked: game.moves, storage });
+  const { tree, cursor, path, following } = explore;
+  const { line, ply } = cursor;
+  const finalPly = line.length;
+  const script = useMemo(() => replayScript(line), [line]);
+  const frame = frameAt(script, ply);
+  const position = useMemo(() => gameAt(path), [path]);
+  const gamePly = lockedPly(tree, path);
+  const onGame = gamePly === path.length;
+  const lineGamePly = lockedPly(tree, line);
+  const gameFinalPly = game.moves.length;
+  const hasAlternatives =
+    siblingPath(tree, path, -1) !== null || siblingPath(tree, path, 1) !== null;
   const clockTrace = useMemo(() => replayClockTrace(game), [game]);
-  const { frame } = playback;
-  const marks = useBoardMarks().chosen;
   const boardFull = isDecidedOnPoints(game.outcome);
-  const finalScores = playback.script.frames[playback.finalPly]?.scores ?? frame.scores;
+  const finalScores = useMemo(() => scoreBoard(gameAt(game.moves).board), [game.moves]);
   const analysis = useGameAnalysis({
     moves: game.moves,
     terminalEvaluationHalfPoints: boardFull ? marginHalfPoints(finalScores) : null,
   });
   const analyzeReplayPosition = analysis.analyzePosition;
   const cancelReplayAnalysis = analysis.cancel;
+  // Positions off the game have no place in the game's analysis.
+  const branchEngine = useEngineAnalysis(path);
+  const analyzeBranch = branchEngine.analyze;
+  const cancelBranch = branchEngine.cancel;
   const { settings, saveSettings } = useEngineSettings();
   const livePositionSettings = useMemo(
     () => positionAnalysisSettings(settings.liveAnalysisTimeMs, settings.candidateCount),
@@ -83,20 +117,36 @@ function Replay({ game }: { game: GameReplay }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [continuousPositionAnalysis, setContinuousPositionAnalysis] = useState(false);
   const [selectedRank, setSelectedRank] = useState(1);
-  const selectedPoint = visibleAnalysisPointAt(analysis.state, playback.ply);
-  const selectedReport = selectedPoint?.kind === "search" ? selectedPoint.report : null;
+  const branchFinished = !onGame && isGameOver(position);
+  const branchState: EngineAnalysisState = branchFinished
+    ? { status: "terminal" }
+    : following && continuousPositionAnalysis
+      ? AWAITING_SEARCH
+      : branchEngine.state;
+  const selectedPoint = onGame ? visibleAnalysisPointAt(analysis.state, ply) : null;
+  const selectedReport = onGame
+    ? selectedPoint?.kind === "search"
+      ? selectedPoint.report
+      : null
+    : visibleEngineReport(branchState);
   const analysisProgress = analysis.state.status === "analyzing" ? analysis.state.progress : null;
-  const hasEngineEvaluations =
-    analysisProgress !== null || analysis.state.points.some((point) => point?.kind === "search");
-  const engineEvaluations = evaluationsThrough(analysis.state.points, playback.finalPly).map(
-    (evaluation, ply) =>
-      ply === analysisProgress?.ply ? analysisProgress.report.evaluationHalfPoints : evaluation,
+  const gameEvaluations = evaluationsThrough(analysis.state.points, gameFinalPly).map(
+    (evaluation, at) =>
+      at === analysisProgress?.ply ? analysisProgress.report.evaluationHalfPoints : evaluation,
   );
+  // Along a branch, the game's evaluations hold up to where it leaves the game.
+  const engineEvaluations = Array.from({ length: finalPly + 1 }, (_unused, at) =>
+    at <= lineGamePly ? (gameEvaluations[at] ?? null) : (branchEngine.evaluations[at] ?? null),
+  );
+  const hasEngineEvaluations =
+    analysisProgress !== null ||
+    analysis.state.points.some((point) => point?.kind === "search") ||
+    branchEngine.evaluations.some((evaluation) => evaluation !== null);
   const visibleSelectedRank =
     selectedReport === null ? selectedRank : candidateLineAt(selectedReport, selectedRank).rank;
   const candidateGroups = candidatePlacementGroups(selectedReport);
-  const rootPlayer = playback.ply % 2 === 0 ? PLAYER_ONE : PLAYER_TWO;
-  const currentPositionIsTerminal = boardFull && playback.ply === playback.finalPly;
+  const rootPlayer = sideToMove(position);
+  const currentPositionIsTerminal = onGame && boardFull && ply === gameFinalPly;
   const engineControls = replayAnalysisCardControls({
     state: analysis.state,
     continuousPositionAnalysis,
@@ -110,39 +160,59 @@ function Replay({ game }: { game: GameReplay }) {
       if (continuousPositionAnalysis) {
         setContinuousPositionAnalysis(false);
         cancelReplayAnalysis();
+        cancelBranch();
       } else {
         setContinuousPositionAnalysis(true);
       }
     },
     onAnalyzeGame() {
       setContinuousPositionAnalysis(false);
+      cancelBranch();
       analysis.analyzeGame(positionAnalysisSettings(settings.gameAnalysisTimeMs));
     },
     onCancel: analysis.cancel,
   });
 
   usePlyNavigationKeys({
-    ply: playback.ply,
-    finalPly: playback.finalPly,
-    onSeek: playback.seek,
+    ply,
+    finalPly,
+    onSeek: explore.seek,
+    branches: { available: hasAlternatives, onSwitch: explore.switchBranch },
   });
 
   useEffect(() => {
-    if (!continuousPositionAnalysis) {
+    // Each search restarts the engine Worker, so a line being played out is
+    // searched only where it ends.
+    if (!continuousPositionAnalysis || following) {
       return;
     }
-    if (currentPositionIsTerminal) {
-      cancelReplayAnalysis();
+    if (onGame) {
+      cancelBranch();
+      if (currentPositionIsTerminal) {
+        cancelReplayAnalysis();
+        return;
+      }
+      analyzeReplayPosition(ply, livePositionSettings);
       return;
     }
-    analyzeReplayPosition(playback.ply, livePositionSettings);
+    cancelReplayAnalysis();
+    if (branchFinished) {
+      cancelBranch();
+      return;
+    }
+    analyzeBranch(livePositionSettings);
   }, [
+    analyzeBranch,
     analyzeReplayPosition,
+    branchFinished,
+    cancelBranch,
     cancelReplayAnalysis,
     continuousPositionAnalysis,
     currentPositionIsTerminal,
-    playback.ply,
+    following,
     livePositionSettings,
+    onGame,
+    ply,
   ]);
 
   const winnerName =
@@ -150,7 +220,7 @@ function Replay({ game }: { game: GameReplay }) {
   const loserName =
     game.outcome.winner === 1 ? game.players.playerTwo.username : game.players.playerOne.username;
 
-  const remaining = remainingAtPly(game, playback.ply, playback.finalPly);
+  const remaining = onGame ? remainingAtPly(game, ply, gameFinalPly) : null;
   const moveTimesMs = game.clockHistory?.moves.map((move) => move.elapsedMs) ?? null;
 
   const finalMargin = boardFull
@@ -196,12 +266,36 @@ function Replay({ game }: { game: GameReplay }) {
             The board at the position being read
           </h2>
 
-          <ReplayBoard
-            frame={frame}
-            showRunValues={marks.runValues}
+          <AnalysisBoard
+            game={position}
             candidateGroups={candidateGroups}
             selectedRank={visibleSelectedRank}
+            onPlay={explore.play}
           />
+          {/* One line under the board, in place of the hint, so entering a
+              branch never moves the squares under the pointer. */}
+          {onGame ? (
+            isGameOver(position) ? null : (
+              <p className={HINT}>
+                Play a move to explore from here. The game itself stays as it was played.
+              </p>
+            )
+          ) : (
+            <p role="status" className={`${HINT} flex flex-wrap items-baseline gap-x-2`}>
+              <span>Exploring a line off the game, from move {gamePly + 1}.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  // To the game's end, then back along it to where the line left.
+                  explore.goTo(game.moves);
+                  explore.seek(gamePly);
+                }}
+                className="cursor-pointer font-semibold text-pen-1-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pen-1"
+              >
+                Back to the game
+              </button>
+            </p>
+          )}
 
           <div
             role="group"
@@ -209,27 +303,23 @@ function Replay({ game }: { game: GameReplay }) {
             className="mt-4 border-t border-line pt-4"
           >
             <Scrubber
-              progression={playback.script.progression}
-              ply={playback.ply}
-              finalPly={playback.finalPly}
-              boardFull={boardFull}
+              progression={script.progression}
+              ply={ply}
+              finalPly={finalPly}
+              boardFull={finalPly === CELL_COUNT}
               completeScoreTimeline
-              onSeek={playback.seek}
+              onSeek={explore.seek}
               {...(hasEngineEvaluations
                 ? {
                     timeline: (
                       <EngineEvaluationStrip
                         evaluations={engineEvaluations}
-                        currentPly={playback.ply}
-                        finalPly={playback.finalPly}
-                        axisFinalPly={playback.finalPly}
+                        currentPly={ply}
+                        finalPly={finalPly}
+                        axisFinalPly={finalPly}
                       />
                     ),
-                    positionValueText: engineEvaluationValueText(
-                      engineEvaluations,
-                      playback.ply,
-                      playback.finalPly,
-                    ),
+                    positionValueText: engineEvaluationValueText(engineEvaluations, ply, finalPly),
                   }
                 : {})}
             />
@@ -240,14 +330,37 @@ function Replay({ game }: { game: GameReplay }) {
       </div>
 
       <div className={STACK}>
-        <GameAnalysisPanel
-          state={analysis.state}
-          ply={playback.ply}
-          rootPlayer={rootPlayer}
-          rootMoves={frame.moves}
-          selectedRank={visibleSelectedRank}
-          onSelectLine={setSelectedRank}
-          controls={engineControls}
+        {onGame ? (
+          <GameAnalysisPanel
+            state={analysis.state}
+            ply={ply}
+            rootPlayer={rootPlayer}
+            rootMoves={path}
+            selectedRank={visibleSelectedRank}
+            onSelectLine={setSelectedRank}
+            onPlayLine={explore.followLine}
+            controls={engineControls}
+          />
+        ) : (
+          <AnalysisReadout
+            state={branchState}
+            rootPlayer={rootPlayer}
+            rootMoves={path}
+            selectedRank={visibleSelectedRank}
+            onSelectLine={setSelectedRank}
+            onPlayLine={explore.followLine}
+            controls={engineControls}
+          />
+        )}
+        <MoveTreeCard
+          tree={tree}
+          path={path}
+          onGoTo={explore.goTo}
+          onRemove={explore.remove}
+          onPromote={explore.promote}
+          onClear={explore.clear}
+          emptyMessage="No moves were played in this game. Play one on the board to explore."
+          clearPrompt="Remove every line you added? The game itself stays."
         />
         <ScorePanel
           titleId="replay-readout-title"
@@ -263,13 +376,13 @@ function Replay({ game }: { game: GameReplay }) {
         />
 
         <MoveHistory
-          moves={frame.moves}
+          moves={game.moves.slice(0, gamePly)}
           {...(moveTimesMs === null ? {} : { moveTimesMs })}
           clockGraph={
             clockTrace === null ? null : (
               <ClockGraph
                 trace={clockTrace}
-                throughPly={playback.ply}
+                throughPly={gamePly}
                 axisEndPly={clockTraceEnd(clockTrace)}
               />
             )
