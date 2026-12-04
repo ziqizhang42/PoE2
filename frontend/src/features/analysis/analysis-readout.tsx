@@ -1,4 +1,6 @@
-import { formatSquare, type Player } from "@poe2/rules";
+import { useEffect, useMemo, useState, type PointerEvent } from "react";
+
+import { formatSquare, type Player, type Square } from "@poe2/rules";
 
 import {
   engineEvaluationToneClass,
@@ -15,16 +17,21 @@ import {
   visibleEngineReport,
 } from "./engine-analysis.ts";
 import { formatNodesPerSecond } from "./engine-search-rate.ts";
+import { LinePreview } from "./line-preview.tsx";
+import { linePreviewPosition } from "./line-preview-model.ts";
 
 export function AnalysisReadout({
   state,
   rootPlayer = 1,
+  rootMoves,
   selectedRank = 1,
   onSelectLine,
   controls,
 }: {
   readonly state: EngineAnalysisState;
   readonly rootPlayer?: Player;
+  /** The analyzed position's moves; with them, hovering a line's move previews its board. */
+  readonly rootMoves?: readonly Square[];
   readonly selectedRank?: number;
   readonly onSelectLine?: (rank: number) => void;
   readonly controls?: EngineAnalysisCardControls | undefined;
@@ -62,6 +69,7 @@ export function AnalysisReadout({
             <EngineReport
               report={report}
               rootPlayer={rootPlayer}
+              {...(rootMoves === undefined ? {} : { rootMoves })}
               selectedRank={selectedRank}
               {...(state.status === "analyzing" ? { nodesPerSecond: state.nodesPerSecond } : {})}
               {...(onSelectLine === undefined ? {} : { onSelectLine })}
@@ -76,18 +84,62 @@ export function AnalysisReadout({
 export function EngineReport({
   report,
   rootPlayer,
+  rootMoves,
   selectedRank,
   nodesPerSecond,
   onSelectLine,
 }: {
   readonly report: EngineAnalysisReport;
   readonly rootPlayer: Player;
+  /** The analyzed position's moves; with them, hovering a line's move previews its board. */
+  readonly rootMoves?: readonly Square[];
   readonly selectedRank: number;
   readonly nodesPerSecond?: number | null;
   readonly onSelectLine?: (rank: number) => void;
 }) {
   const evaluation = formatEngineEvaluation(report.evaluationHalfPoints);
   const selected = candidateLineAt(report, selectedRank);
+  const [hovered, setHovered] = useState<HoveredMove | null>(null);
+
+  const hoveredLine =
+    hovered === null ? null : (report.lines.find((line) => line.rank === hovered.rank) ?? null);
+  const hoveredVariation = hoveredLine === null ? null : variationOf(hoveredLine);
+  const preview = useMemo(
+    () =>
+      rootMoves === undefined || hovered === null || hoveredVariation === null
+        ? null
+        : linePreviewPosition(rootMoves, hoveredVariation, hovered.index),
+    [hovered, hoveredVariation, rootMoves],
+  );
+
+  // A fixed-position preview would drift from its move, so scrolling closes it.
+  useEffect(() => {
+    if (hovered === null) {
+      return undefined;
+    }
+    const close = (): void => {
+      setHovered(null);
+    };
+    window.addEventListener("scroll", close, { capture: true, passive: true });
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, { capture: true });
+      window.removeEventListener("resize", close);
+    };
+  }, [hovered]);
+
+  const previewable = rootMoves !== undefined;
+  const enter =
+    (rank: number, index: number) =>
+    (event: PointerEvent<HTMLSpanElement>): void => {
+      // Touch has no hover; a tap selects the line instead.
+      if (event.pointerType !== "touch") {
+        setHovered({ rank, index, anchor: event.currentTarget });
+      }
+    };
+  const leave = (): void => {
+    setHovered(null);
+  };
 
   return (
     <>
@@ -125,8 +177,7 @@ export function EngineReport({
             const loss = candidateLossHalfPoints(report, line, rootPlayer);
             const standing = formatEngineEvaluation(line.evaluationHalfPoints);
             const cost = line.rank === 1 ? "best line" : `estimated cost ${formatHalfPoints(loss)}`;
-            const principalVariation =
-              line.principalVariation.length === 0 ? [line.move] : line.principalVariation;
+            const principalVariation = variationOf(line);
             const principalVariationLabel = principalVariation.map(formatSquare).join(" ");
             const selectedTone =
               rootPlayer === 1 ? "border-pen-1 bg-pen-1-soft" : "border-pen-2 bg-pen-2-soft";
@@ -163,7 +214,18 @@ export function EngineReport({
                     {principalVariation.map((move, index) => (
                       <span
                         key={`${String(index)}-${formatSquare(move)}`}
-                        className={index === 0 ? "font-semibold text-ink" : "text-ink-2"}
+                        {...(previewable
+                          ? { onPointerEnter: enter(line.rank, index), onPointerLeave: leave }
+                          : {})}
+                        className={`${index === 0 ? "font-semibold text-ink" : "text-ink-2"} ${
+                          previewable
+                            ? `-mx-1 rounded-sm px-1 transition-colors hover:bg-surface hover:text-ink hover:shadow-[inset_0_0_0_1px_var(--line)] ${
+                                hovered?.rank === line.rank && hovered.index === index
+                                  ? "bg-surface text-ink"
+                                  : ""
+                              }`
+                            : ""
+                        }`}
                       >
                         {formatSquare(move)}
                       </span>
@@ -181,8 +243,23 @@ export function EngineReport({
       <p className="mt-2 text-xs text-ink-3">
         Engine {report.engineVersion} · API {report.apiVersion}
       </p>
+      {hovered === null || preview === null ? null : (
+        <LinePreview anchor={hovered.anchor} position={preview} />
+      )}
     </>
   );
+}
+
+interface HoveredMove {
+  readonly rank: number;
+  /** Index of the hovered move within the line. */
+  readonly index: number;
+  readonly anchor: HTMLElement;
+}
+
+/** A line with no reported continuation still has its first move. */
+function variationOf(line: EngineAnalysisReport["lines"][number]): readonly Square[] {
+  return line.principalVariation.length === 0 ? [line.move] : line.principalVariation;
 }
 
 function formatNodes(nodes: number): string {

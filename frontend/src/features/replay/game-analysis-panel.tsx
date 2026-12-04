@@ -1,4 +1,4 @@
-import type { Player } from "@poe2/rules";
+import type { Player, Square } from "@poe2/rules";
 
 import {
   engineEvaluationToneClass,
@@ -16,6 +16,7 @@ export function GameAnalysisPanel({
   state,
   ply,
   rootPlayer,
+  rootMoves,
   selectedRank,
   onSelectLine,
   controls,
@@ -23,6 +24,8 @@ export function GameAnalysisPanel({
   readonly state: GameAnalysisState;
   readonly ply: number;
   readonly rootPlayer: Player;
+  /** The moves before `ply`; with them, hovering a line's move previews its board. */
+  readonly rootMoves?: readonly Square[];
   readonly selectedRank: number;
   readonly onSelectLine: (rank: number) => void;
   readonly controls?: EngineAnalysisCardControls | undefined;
@@ -58,6 +61,7 @@ export function GameAnalysisPanel({
               <EngineReport
                 report={point.report}
                 rootPlayer={rootPlayer}
+                {...(rootMoves === undefined ? {} : { rootMoves })}
                 selectedRank={selectedRank}
                 onSelectLine={onSelectLine}
                 {...(showingActiveProgress ? { nodesPerSecond: state.nodesPerSecond } : {})}

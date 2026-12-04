@@ -67,6 +67,30 @@ describe("analysis readout", () => {
     expect(screen.queryByText("Equivalent placements")).not.toBeInTheDocument();
   });
 
+  it("previews the board a line reaches while one of its moves is hovered", async () => {
+    render(<AnalysisReadout state={{ status: "ready", report: REPORT }} rootMoves={[]} />);
+    const move = screen.getByText("c3");
+
+    await userEvent.hover(move);
+
+    const preview = screen.getByTestId("line-preview");
+    expect(preview).toHaveAttribute("aria-hidden", "true");
+    expect(preview).toHaveTextContent("d4c3");
+    expect(preview).toHaveTextContent(/Player [12] ahead by/u);
+
+    await userEvent.unhover(move);
+
+    expect(screen.queryByTestId("line-preview")).not.toBeInTheDocument();
+  });
+
+  it("previews nothing without the analyzed position to play the line from", async () => {
+    render(<AnalysisReadout state={{ status: "ready", report: REPORT }} />);
+
+    await userEvent.hover(screen.getByText("c3"));
+
+    expect(screen.queryByTestId("line-preview")).not.toBeInTheDocument();
+  });
+
   it("keeps the last completed report visible while a replacement runs", () => {
     render(
       <AnalysisReadout

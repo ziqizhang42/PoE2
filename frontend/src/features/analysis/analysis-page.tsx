@@ -163,6 +163,7 @@ export function AnalysisPage() {
         <AnalysisReadout
           state={shownEngineState}
           rootPlayer={player}
+          rootMoves={game.moves}
           selectedRank={visibleSelectedRank}
           onSelectLine={setSelectedRank}
           controls={{

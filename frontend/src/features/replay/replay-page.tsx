@@ -244,6 +244,7 @@ function Replay({ game }: { game: GameReplay }) {
           state={analysis.state}
           ply={playback.ply}
           rootPlayer={rootPlayer}
+          rootMoves={frame.moves}
           selectedRank={visibleSelectedRank}
           onSelectLine={setSelectedRank}
           controls={engineControls}
