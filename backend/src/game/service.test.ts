@@ -357,6 +357,15 @@ function timedActiveGame(
       turnStartedAt,
       deadline: new Date(turnStartedAt.getTime() + runningBalance),
     },
+    // Storage records a clock row with every timed move.
+    moveClocks: moves.map((_square, ply) => ({
+      ply,
+      acceptedAt: turnStartedAt,
+      elapsedMs: 0,
+      incrementAppliedMs: 0,
+      playerOneRemainingMs,
+      playerTwoRemainingMs,
+    })),
     serverNow: turnStartedAt,
   };
 }

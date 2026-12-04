@@ -2,12 +2,13 @@
 
 import type {
   ActiveGameClock,
-  FinishedGameClock,
+  FinishedGameSnapshotClock,
   GameOutcome,
   GameOutcomeReason,
   GameSnapshot,
   GameStatus,
   LobbyEntry,
+  RemainingClockTime,
   TimeControl,
 } from "@poe2/protocol";
 import {
@@ -280,10 +281,11 @@ function activeClock(game: StoredGame): ActiveGameClock | null {
     turnStartedAt: clock.turnStartedAt.toISOString(),
     deadline: clock.deadline.toISOString(),
     serverNow: game.serverNow.toISOString(),
+    afterMoves: balancesAfterMoves(game),
   };
 }
 
-function finishedClock(game: StoredGame): FinishedGameClock | null {
+function finishedClock(game: StoredGame): FinishedGameSnapshotClock | null {
   if (game.timeControl.kind === "untimed") {
     if (game.clock !== null || game.moveClocks.length > 0) {
       throw new CorruptGameError(game.id, "an untimed game has clock records");
@@ -302,7 +304,21 @@ function finishedClock(game: StoredGame): FinishedGameClock | null {
       playerTwo: clock.playerTwoRemainingMs,
     },
     stoppedAt: clock.stoppedAt.toISOString(),
+    afterMoves: balancesAfterMoves(game),
   };
+}
+
+/** Moves and their clock rows commit together, so a gap means corrupt storage. */
+function balancesAfterMoves(game: StoredGame): RemainingClockTime[] {
+  if (game.moveClocks.length !== game.moves.length) {
+    throw new CorruptGameError(game.id, "a timed game's clock history does not match its moves");
+  }
+  return game.moveClocks.map((clock, index) => {
+    if (clock.ply !== index) {
+      throw new CorruptGameError(game.id, "a timed game's clock history is out of order");
+    }
+    return { playerOne: clock.playerOneRemainingMs, playerTwo: clock.playerTwoRemainingMs };
+  });
 }
 
 function toOutcome(stored: StoredOutcome): GameOutcome {

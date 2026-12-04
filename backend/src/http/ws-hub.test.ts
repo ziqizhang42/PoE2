@@ -1,4 +1,4 @@
-import type { WsServerMessage } from "@poe2/protocol";
+import { WS_PROTOCOL_VERSION, type WsServerMessage } from "@poe2/protocol";
 import type { WebSocket } from "ws";
 import { describe, expect, it } from "vitest";
 
@@ -14,7 +14,7 @@ const CLOSED_GAME: WsServerMessage = {
 };
 const READY: WsServerMessage = {
   type: "session.ready",
-  protocolVersion: 1,
+  protocolVersion: WS_PROTOCOL_VERSION,
   user: { id: "e4aa457e-7620-4f14-ae26-6c20f3995ee1", username: "Player_One" },
 };
 

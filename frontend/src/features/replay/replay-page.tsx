@@ -27,6 +27,8 @@ import { useBoardMarks } from "../board-marks/board-marks-context.ts";
 import { positionAnalysisSettings } from "../analysis/analysis-settings.ts";
 import { useEngineSettings } from "../analysis/engine-settings-context.ts";
 import { candidateLineAt, candidatePlacementGroups } from "../analysis/engine-analysis.ts";
+import { ClockGraph } from "../game/clock-graph.tsx";
+import { clockTraceEnd, replayClockTrace } from "../game/clock-graph-model.ts";
 import { MoveHistory } from "../game/move-history.tsx";
 import { isDecidedOnPoints } from "../outcome.ts";
 import { formatClock, formatTimeControl } from "../time-control.ts";
@@ -62,6 +64,7 @@ export function ReplayPage() {
 
 function Replay({ game }: { game: GameReplay }) {
   const playback = usePlyPlayback({ moves: game.moves, start: "end", autoplay: false });
+  const clockTrace = useMemo(() => replayClockTrace(game), [game]);
   const { frame } = playback;
   const marks = useBoardMarks().chosen;
   const boardFull = isDecidedOnPoints(game.outcome);
@@ -258,7 +261,19 @@ function Replay({ game }: { game: GameReplay }) {
               })}
         />
 
-        <MoveHistory moves={frame.moves} {...(moveTimesMs === null ? {} : { moveTimesMs })} />
+        <MoveHistory
+          moves={frame.moves}
+          {...(moveTimesMs === null ? {} : { moveTimesMs })}
+          clockGraph={
+            clockTrace === null ? null : (
+              <ClockGraph
+                trace={clockTrace}
+                throughPly={playback.ply}
+                axisEndPly={clockTraceEnd(clockTrace)}
+              />
+            )
+          }
+        />
         <BoardMarksControl />
 
         <div className="flex flex-wrap items-center gap-2">

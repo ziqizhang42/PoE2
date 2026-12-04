@@ -31,6 +31,8 @@ import { describeConnection, type ConnectionDescription } from "../connection.ts
 import { useCommandRunner } from "../use-command-runner.ts";
 import { Board } from "./board.tsx";
 import { describeStanding, moveGate, playersBySeat, seatOf } from "./game-state.ts";
+import { liveClockUnavailable } from "./clock-graph-model.ts";
+import { LiveClockGraph } from "./live-clock-graph.tsx";
 import { MoveHistory } from "./move-history.tsx";
 import {
   describeMoveFailure,
@@ -115,6 +117,7 @@ export function GamePage() {
   const players = playersBySeat(game);
   const pendingSquare = pendingMoveSquare(runner.pending);
   const gate = moveGate(game, seat, connection.canCommand, pendingSquare !== null);
+  const clockUnavailable = liveClockUnavailable(game);
   const showScore =
     game.status === "active" ||
     game.status === "finished" ||
@@ -241,7 +244,12 @@ export function GamePage() {
         {showScore ? (
           <ScoreReadout game={game} seat={seat} receivedAtMs={gameReceivedAtMs} />
         ) : null}
-        <MoveHistory moves={game.moves} />
+        <MoveHistory
+          moves={game.moves}
+          {...(clockUnavailable === null
+            ? { clockGraph: <LiveClockGraph game={game} receivedAtMs={gameReceivedAtMs} /> }
+            : { clockUnavailable })}
+        />
 
         {game.rated ? null : <BoardMarksControl />}
 

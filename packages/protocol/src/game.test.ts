@@ -73,6 +73,13 @@ function playedGame(moveCount: number): Game {
   return replayed.game;
 }
 
+/** Balances after the three moves of `activeSnapshot()`, Player 2 now to move. */
+const THREE_MOVE_BALANCES = [
+  { playerOne: 290_000, playerTwo: 300_000 },
+  { playerOne: 290_000, playerTwo: 280_000 },
+  { playerOne: 60_000, playerTwo: 280_000 },
+];
+
 function activeSnapshot(moveCount = 3): unknown {
   const game = playedGame(moveCount);
 
@@ -412,13 +419,34 @@ describe("GameSnapshotSchema", () => {
         timeControl: { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
         clock: {
           remainingMs: { playerOne: 60_000, playerTwo: 280_000 },
-          runningPlayer: 1,
+          runningPlayer: 2,
           turnStartedAt: CREATED_AT,
-          deadline: "2026-08-04T10:06:00.000Z",
+          deadline: "2026-08-04T10:09:40.000Z",
           serverNow: UPDATED_AT,
+          afterMoves: THREE_MOVE_BALANCES,
         },
       }).success,
     ).toBe(true);
+  });
+
+  it.each([
+    ["a missing move", THREE_MOVE_BALANCES.slice(0, 2)],
+    ["an extra move", [...THREE_MOVE_BALANCES, { playerOne: 60_000, playerTwo: 280_000 }]],
+  ])("rejects a clock history with %s", (_label, afterMoves) => {
+    expect(
+      GameSnapshotSchema.safeParse({
+        ...(activeSnapshot() as object),
+        timeControl: { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
+        clock: {
+          remainingMs: { playerOne: 60_000, playerTwo: 280_000 },
+          runningPlayer: 2,
+          turnStartedAt: CREATED_AT,
+          deadline: "2026-08-04T10:09:40.000Z",
+          serverNow: UPDATED_AT,
+          afterMoves,
+        },
+      }).success,
+    ).toBe(false);
   });
 
   it("rejects a timed active snapshot whose displayed balance disagrees with its deadline", () => {
@@ -427,11 +455,12 @@ describe("GameSnapshotSchema", () => {
         ...(activeSnapshot() as object),
         timeControl: { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
         clock: {
-          remainingMs: { playerOne: 59_999, playerTwo: 280_000 },
-          runningPlayer: 1,
+          remainingMs: { playerOne: 60_000, playerTwo: 279_999 },
+          runningPlayer: 2,
           turnStartedAt: CREATED_AT,
-          deadline: "2026-08-04T10:06:00.000Z",
+          deadline: "2026-08-04T10:09:40.000Z",
           serverNow: UPDATED_AT,
+          afterMoves: THREE_MOVE_BALANCES,
         },
       }).success,
     ).toBe(false);
@@ -445,6 +474,10 @@ describe("GameSnapshotSchema", () => {
       clock: {
         remainingMs: { playerOne: 12_000, playerTwo: 0 },
         stoppedAt: FINISHED_AT,
+        afterMoves: Array.from({ length: CELL_COUNT }, () => ({
+          playerOne: 12_000,
+          playerTwo: 1_000,
+        })),
       },
     };
 

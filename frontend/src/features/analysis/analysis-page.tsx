@@ -194,7 +194,7 @@ export function AnalysisPage() {
           nameTwo="Player 2"
           thinking={finished ? null : player}
         />
-        <MoveHistory moves={game.moves} />
+        <MoveHistory moves={game.moves} clockUnavailable="Analysis has no clock to graph." />
         <BoardMarksControl />
       </div>
     </div>

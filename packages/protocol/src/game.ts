@@ -91,11 +91,19 @@ export interface ActiveGameClock {
   readonly turnStartedAt: string;
   readonly deadline: string;
   readonly serverNow: string;
+  /** Balances just after each move, increment included, one entry per move. */
+  readonly afterMoves: readonly RemainingClockTime[];
 }
 
 export interface FinishedGameClock {
   readonly remainingMs: RemainingClockTime;
   readonly stoppedAt: string;
+}
+
+/** A finished game's stopped clock with the balances after each of its moves. */
+export interface FinishedGameSnapshotClock extends FinishedGameClock {
+  /** Balances just after each move, increment included, one entry per move. */
+  readonly afterMoves: readonly RemainingClockTime[];
 }
 
 /** Recorded outcome; scores and margins remain derived from moves. */
@@ -164,7 +172,7 @@ export interface FinishedGameSnapshot extends GameSnapshotFields {
   readonly players: { readonly playerOne: AuthUser; readonly playerTwo: AuthUser };
   readonly sideToMove: null;
   readonly outcome: GameOutcome;
-  readonly clock: FinishedGameClock | null;
+  readonly clock: FinishedGameSnapshotClock | null;
   readonly readyCheck: null;
 }
 
@@ -244,11 +252,18 @@ const activeGameClockSchema = z.strictObject({
   turnStartedAt: z.iso.datetime(),
   deadline: z.iso.datetime(),
   serverNow: z.iso.datetime(),
+  afterMoves: z.array(remainingClockTimeSchema).max(CELL_COUNT),
 });
 
 const finishedGameClockSchema = z.strictObject({
   remainingMs: remainingClockTimeSchema,
   stoppedAt: z.iso.datetime(),
+});
+
+const finishedGameSnapshotClockSchema = z.strictObject({
+  remainingMs: remainingClockTimeSchema,
+  stoppedAt: z.iso.datetime(),
+  afterMoves: z.array(remainingClockTimeSchema).max(CELL_COUNT),
 });
 
 const gameOutcomeSchema = z.strictObject({
@@ -313,7 +328,7 @@ const finishedGameSnapshotSchema = z.strictObject({
   players: pairedPlayersSchema,
   sideToMove: z.null(),
   outcome: gameOutcomeSchema,
-  clock: z.union([finishedGameClockSchema, z.null()]),
+  clock: z.union([finishedGameSnapshotClockSchema, z.null()]),
   readyCheck: z.null(),
 });
 
@@ -400,6 +415,18 @@ export const GameSnapshotSchema: z.ZodType<GameSnapshot> = z
           message: "The player who lost on time must have no time remaining",
         });
       }
+    }
+
+    if (
+      (game.status === "active" || game.status === "finished") &&
+      game.clock !== null &&
+      game.clock.afterMoves.length !== game.moves.length
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["clock", "afterMoves"],
+        message: "The clock history must have one entry per move",
+      });
     }
 
     if (game.status === "active" && game.clock !== null) {

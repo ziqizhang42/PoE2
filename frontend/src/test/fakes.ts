@@ -191,6 +191,7 @@ export function timedActiveGame(
       turnStartedAt: serverNow,
       deadline: new Date(Date.parse(serverNow) + runningBalance).toISOString(),
       serverNow,
+      afterMoves: [],
     },
   };
 }
@@ -206,6 +207,7 @@ export function timedOutGame(gameId = GAME_ID): FinishedGameSnapshot {
     clock: {
       remainingMs: { playerOne: 0, playerTwo: 270_000 },
       stoppedAt: FINISHED_AT,
+      afterMoves: [],
     },
   };
 }

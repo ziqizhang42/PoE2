@@ -17,18 +17,15 @@ interface Anchor {
   readonly runningPlayer: Player | null;
 }
 
-export function useGameClock(
+/** Ticking balances for display, without the announcements `useGameClock` adds. */
+export function useClockReading(
   game: GameSnapshot,
   receivedAtMs: number | null = null,
-): GameClockReading {
+): ClockReading {
   const clock = useClock();
   const reducedMotion = useMotionPreference().prefersReducedMotion();
   const [anchor, setAnchor] = useState<Anchor>(() => anchorFor(game, receivedAtMs ?? clock.now()));
   const [visualNow, setVisualNow] = useState(() => clock.now());
-  const [announcement, setAnnouncement] = useState("");
-  const previousRunning = useRef<Player | null>(null);
-  const lowAnnounced = useRef(new Set<Player>());
-  const timeoutAnnounced = useRef(false);
 
   const active = game.status === "active" && game.clock !== null;
   const snapshotMarker =
@@ -70,8 +67,27 @@ export function useGameClock(
 
   const shown = interpolate(anchor, visualNow);
 
+  return {
+    playerOne: shown.playerOne,
+    playerTwo: shown.playerTwo,
+    running: active ? anchor.runningPlayer : null,
+  };
+}
+
+export function useGameClock(
+  game: GameSnapshot,
+  receivedAtMs: number | null = null,
+): GameClockReading {
+  const shown = useClockReading(game, receivedAtMs);
+  const [announcement, setAnnouncement] = useState("");
+  const previousRunning = useRef<Player | null>(null);
+  const lowAnnounced = useRef(new Set<Player>());
+  const timeoutAnnounced = useRef(false);
+
+  const active = shown.running !== null;
+  const running = shown.running;
+
   useEffect(() => {
-    const running = active ? anchor.runningPlayer : null;
     if (
       running !== null &&
       previousRunning.current !== null &&
@@ -80,7 +96,7 @@ export function useGameClock(
       setAnnouncement(`Player ${String(running)} clock is now running.`);
     }
     previousRunning.current = running;
-  }, [active, anchor.runningPlayer]);
+  }, [running]);
 
   useEffect(() => {
     if (!active) {
@@ -116,18 +132,16 @@ export function useGameClock(
     }
   }, [game]);
 
-  return {
-    playerOne: shown.playerOne,
-    playerTwo: shown.playerTwo,
-    running: active ? anchor.runningPlayer : null,
-    announcement,
-  };
+  return { ...shown, announcement };
 }
 
-export interface GameClockReading {
+export interface ClockReading {
   readonly playerOne: number;
   readonly playerTwo: number;
   readonly running: Player | null;
+}
+
+export interface GameClockReading extends ClockReading {
   readonly announcement: string;
 }
 

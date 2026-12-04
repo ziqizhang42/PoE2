@@ -230,6 +230,37 @@ describe("GamePage", () => {
       expect(readout.getByText("5:00")).toBeInTheDocument();
     });
 
+    it("draws the running clock draining when the moves card shows time left", async () => {
+      holding(runtime, timedActiveGame());
+      await openGame(runtime);
+
+      await userEvent.click(screen.getByRole("radio", { name: "Time left" }));
+      expect(
+        screen.getByRole("img", { name: "Time left now: Player 1 5:00, Player 2 5:00." }),
+      ).toBeInTheDocument();
+
+      runtime.clock.advance(61_000);
+      runtime.clock.fire();
+
+      expect(
+        await screen.findByRole("img", { name: "Time left now: Player 1 3:59, Player 2 5:00." }),
+      ).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("radio", { name: "List" }));
+      expect(screen.getByText("Nothing has been played yet.")).toBeInTheDocument();
+    });
+
+    it("greys out time left for an untimed game and says why", async () => {
+      holding(runtime, activeGame());
+      await openGame(runtime);
+
+      const time = screen.getByRole("radio", { name: "Time left" });
+      expect(time).toBeDisabled();
+      expect(time).toHaveAccessibleDescription(
+        "This game is untimed, so there is no clock to graph.",
+      );
+    });
+
     it("says both players are here but nothing has started", async () => {
       holding(runtime, readyCheckGame());
       await openGame(runtime);

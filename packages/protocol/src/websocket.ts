@@ -11,7 +11,7 @@ import {
 } from "./game.js";
 import type { GameSnapshot, LobbyEntry, TimeControl } from "./game.js";
 
-export const WS_PROTOCOL_VERSION = 1;
+export const WS_PROTOCOL_VERSION = 2;
 
 export const PLAYER_ACTIVITIES = ["open_room", "in_game"] as const;
 export type PlayerActivity = (typeof PLAYER_ACTIVITIES)[number];

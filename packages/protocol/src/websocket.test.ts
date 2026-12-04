@@ -121,8 +121,8 @@ function finishedGame(): unknown {
 }
 
 describe("protocol version", () => {
-  it("is version 1", () => {
-    expect(WS_PROTOCOL_VERSION).toBe(1);
+  it("is version 2, since live clocks carry their per-move history", () => {
+    expect(WS_PROTOCOL_VERSION).toBe(2);
   });
 });
 

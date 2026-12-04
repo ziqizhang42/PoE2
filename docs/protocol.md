@@ -69,7 +69,9 @@ Activity comes from authoritative unfinished games, independently of presence:
 
 `in_game` wins if an account also owns a waiting room. Disconnecting does not erase activity, so Overall can still describe an offline player's room or game. Replacements follow relevant connection and game-lifecycle commits, including ready-check expiry and game timeout. Reads are serialized so an older replacement cannot overtake a newer one.
 
-`players.changed` carries no data. Registration and every finished rated result emit it so clients invalidate `GET /api/players`; casual results do not change the directory. Protocol version remains 1 because this schema has not been deployed.
+`players.changed` carries no data. Registration and every finished rated result emit it so clients invalidate `GET /api/players`; casual results do not change the directory.
+
+Version 2 added `clock.afterMoves` to active and finished snapshots. Bump the version whenever a deployed schema changes, so open tabs from the previous build reload instead of failing on their first snapshot.
 
 ## Snapshot model
 
@@ -83,6 +85,8 @@ Snapshots are complete replacements, never patches.
 | `finished`    | present       | none         | none        | present | stopped when timed |
 
 Canonical state is the ordered move list. The server replays it through `@poe2/rules` to produce the board and raw scores. A client never submits a board, score, turn, status, or outcome.
+
+A timed game's clock carries `afterMoves`: both balances just after each move, increment included, one entry per move. Clients draw the remaining-time graph from it; the running balance between moves still comes from `remainingMs` and the deadline.
 
 The outcome stores `reason`, `winner`, and `finishedAt`, but no margin. Board-full games are decided on points; a resignation or timeout may be won by the player who trails on the board, so a stored margin could contradict the recorded winner.
 

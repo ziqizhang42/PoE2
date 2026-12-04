@@ -248,6 +248,33 @@ describe("replay screen", () => {
     expect(screen.getByText("ply 0 / 0")).toBeInTheDocument();
   });
 
+  it("draws the clocks only as far as the position being read", async () => {
+    runtime.gamesClient.fetchReplay.mockResolvedValue(timedReplay());
+
+    await openReplay();
+    await userEvent.click(screen.getByRole("radio", { name: "Time left" }));
+
+    expect(
+      screen.getByRole("img", {
+        name: "Time left when the game ended: Player 1 4:30, Player 2 4:35.",
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(scrubber(), { target: { value: "2" } });
+
+    expect(
+      screen.getByRole("img", { name: "Time left after move 2: Player 1 4:54, Player 2 4:52." }),
+    ).toBeInTheDocument();
+  });
+
+  it("greys out time left for an untimed replay", async () => {
+    runtime.gamesClient.fetchReplay.mockResolvedValue(gameReplay(MIDGAME));
+
+    await openReplay();
+
+    expect(screen.getByRole("radio", { name: "Time left" })).toBeDisabled();
+  });
+
   it("prices every played move in the move list", async () => {
     runtime.gamesClient.fetchReplay.mockResolvedValue(timedReplay());
 

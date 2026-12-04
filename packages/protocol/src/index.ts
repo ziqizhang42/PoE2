@@ -58,6 +58,7 @@ export type {
   ActiveGameClock,
   FinishedGameSnapshot,
   FinishedGameClock,
+  FinishedGameSnapshotClock,
   GameOutcome,
   GameOutcomeReason,
   GameSnapshot,

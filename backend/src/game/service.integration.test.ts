@@ -1149,6 +1149,7 @@ describe("persisted server-authoritative clocks", () => {
       turnStartedAt: startedAt.toISOString(),
       deadline: new Date(startedAt.getTime() + 180_000).toISOString(),
       serverNow: startedAt.toISOString(),
+      afterMoves: [],
     });
 
     const acceptedAt = new Date(Date.parse(started.clock.deadline) - 1);
@@ -1167,6 +1168,7 @@ describe("persisted server-authoritative clocks", () => {
 
     expect(played.clock.remainingMs).toEqual({ playerOne: 2_001, playerTwo: 180_000 });
     expect(played.clock.runningPlayer).toBe(2);
+    expect(played.clock.afterMoves).toEqual([{ playerOne: 2_001, playerTwo: 180_000 }]);
     const [moveClock] = await database.db
       .select()
       .from(gameMoveClocks)
@@ -1197,6 +1199,7 @@ describe("persisted server-authoritative clocks", () => {
     expect(lateResignation.committed.clock).toEqual({
       remainingMs: { playerOne: 2_001, playerTwo: 0 },
       stoppedAt: exactDeadline.toISOString(),
+      afterMoves: [{ playerOne: 2_001, playerTwo: 180_000 }],
     });
     expect(await storedGameRow(played.id)).toMatchObject({
       status: "finished",
@@ -1235,6 +1238,7 @@ describe("persisted server-authoritative clocks", () => {
     expect(resigned.clock).toEqual({
       remainingMs: { playerOne: 175_000, playerTwo: 180_000 },
       stoppedAt: resignedAt.toISOString(),
+      afterMoves: [],
     });
     expect(await database.db.select().from(gameMoveClocks)).toEqual([]);
   });
@@ -1263,19 +1267,23 @@ describe("persisted server-authoritative clocks", () => {
     }
 
     expect(snapshot.status).toBe("finished");
-    expect(snapshot.clock).toEqual({
-      remainingMs: {
-        playerOne: 230_000,
-        playerTwo: 228_000,
-      },
-      stoppedAt: startedAt.toISOString(),
-    });
     const clockRows = await database.db
       .select()
       .from(gameMoveClocks)
       .where(eq(gameMoveClocks.gameId, snapshot.id))
       .orderBy(asc(gameMoveClocks.ply));
     expect(clockRows).toHaveLength(CELL_COUNT);
+    expect(snapshot.clock).toEqual({
+      remainingMs: {
+        playerOne: 230_000,
+        playerTwo: 228_000,
+      },
+      stoppedAt: startedAt.toISOString(),
+      afterMoves: clockRows.map((row) => ({
+        playerOne: row.playerOneRemainingMs,
+        playerTwo: row.playerTwoRemainingMs,
+      })),
+    });
     expect(clockRows.at(-1)).toMatchObject({
       ply: CELL_COUNT - 1,
       elapsedMs: 0,
