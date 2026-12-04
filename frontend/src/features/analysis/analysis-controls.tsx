@@ -7,21 +7,19 @@ import { Button } from "../../ui/button.tsx";
 type CopyState = "idle" | "copied" | "failed";
 
 export function AnalysisControls({
-  moves,
-  future,
+  ply,
+  nextMove,
   sharePath,
-  resetAvailable = false,
-  onUndo,
-  onRedo,
-  onReset,
+  onBack,
+  onForward,
 }: {
-  readonly moves: readonly Square[];
-  readonly future: readonly Square[];
+  /** How many moves are on the board. */
+  readonly ply: number;
+  /** The move Forward plays, if the line goes on. */
+  readonly nextMove: Square | undefined;
   readonly sharePath: string;
-  readonly resetAvailable?: boolean;
-  readonly onUndo: () => void;
-  readonly onRedo: () => void;
-  readonly onReset: () => void;
+  readonly onBack: () => void;
+  readonly onForward: () => void;
 }) {
   // A copy result belongs to the link it copied, so moving to another position
   // shows "idle" again without a render that still says "copied".
@@ -47,24 +45,14 @@ export function AnalysisControls({
     }
   };
 
-  const redoMove = future.at(0);
-
   return (
     <div className="mt-4 border-t border-line pt-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={moves.length === 0} onClick={onUndo}>
-          Undo
+        <Button size="sm" disabled={ply === 0} onClick={onBack}>
+          Back
         </Button>
-        <Button size="sm" disabled={redoMove === undefined} onClick={onRedo}>
-          {redoMove === undefined ? "Redo" : `Redo ${formatSquare(redoMove)}`}
-        </Button>
-        <Button
-          variant="quiet"
-          size="sm"
-          disabled={!resetAvailable && moves.length === 0 && future.length === 0}
-          onClick={onReset}
-        >
-          Reset
+        <Button size="sm" disabled={nextMove === undefined} onClick={onForward}>
+          {nextMove === undefined ? "Forward" : `Forward ${formatSquare(nextMove)}`}
         </Button>
         <Button
           variant="quiet"

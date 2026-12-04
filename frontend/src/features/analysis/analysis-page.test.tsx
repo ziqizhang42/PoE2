@@ -73,6 +73,18 @@ async function openWithEngineLine(
   await screen.findByRole("group", { name: "Line 1 moves" });
 }
 
+function treeMove(name: string): HTMLElement {
+  return within(screen.getByRole("group", { name: "Explored moves" })).getByRole("button", {
+    name,
+  });
+}
+
+function treeMoveNames(): string[] {
+  return within(screen.getByRole("group", { name: "Explored moves" }))
+    .getAllByRole("button")
+    .map((move) => move.getAttribute("aria-label") ?? "");
+}
+
 describe("analysis page", () => {
   it("is a public, local board with analysis ready to start", async () => {
     await openAnalysis();
@@ -198,8 +210,10 @@ describe("analysis page", () => {
       expect(
         screen.getByRole("gridcell", { name: /a2, Player 2, last move/u }),
       ).toBeInTheDocument();
-      // The rest of the engine line stays ahead, one redo away.
-      expect(screen.getByRole("button", { name: "Redo f4" })).toBeEnabled();
+      // Only the moves through the clicked one join the tree.
+      expect(screen.getByRole("button", { name: "Forward" })).toBeDisabled();
+      expect(treeMove("a2, move 4, Player 2")).toHaveAttribute("aria-current", "true");
+      expect(screen.queryByRole("button", { name: /^f4, move 5/u })).not.toBeInTheDocument();
       await waitFor(() => {
         expect(EngineWorkerProbe.instances).toHaveLength(2);
       });
@@ -269,32 +283,88 @@ describe("analysis page", () => {
     expect(window.location.search).toBe("?moves=d4,a1");
     expect(screen.getByText("Player 1 to move")).toBeInTheDocument();
     expect(screen.getByRole("gridcell", { name: /a1, Player 2, last move/u })).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: /Moves/u })).getByText("d4")).toBeVisible();
+    expect(treeMove("d4, move 1, Player 1")).toBeVisible();
+    expect(treeMove("a1, move 2, Player 2")).toHaveAttribute("aria-current", "true");
   });
 
-  it("supports undo, redo, branching, and reset", async () => {
+  it("keeps every line tried in the move tree, and goes back and forward along one", async () => {
     const user = userEvent.setup();
     await openAnalysis("/analysis?moves=d4,a1,e4");
 
-    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
     expect(window.location.search).toBe("?moves=d4,a1");
-    expect(screen.getByRole("button", { name: "Redo e4" })).toBeEnabled();
-
-    await user.click(screen.getByRole("button", { name: "Redo e4" }));
+    await user.click(screen.getByRole("button", { name: "Forward e4" }));
     expect(window.location.search).toBe("?moves=d4,a1,e4");
 
-    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await user.click(screen.getByRole("button", { name: "Back" }));
     await user.click(square("g7"));
     expect(window.location.search).toBe("?moves=d4,a1,g7");
-    expect(screen.getByRole("button", { name: "Redo" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Forward" })).toBeDisabled();
+    // The line that was replaced on the board is still in the tree.
+    expect(treeMoveNames()).toEqual([
+      "d4, move 1, Player 1",
+      "a1, move 2, Player 2",
+      "e4, move 3, Player 1",
+      "g7, move 3, Player 1",
+    ]);
 
-    await user.click(screen.getByRole("button", { name: "Reset" }));
-    expect(window.location.pathname).toBe("/analysis");
-    expect(window.location.search).toBe("");
-    expect(screen.getByText("Nothing has been played yet.")).toBeInTheDocument();
+    await user.click(treeMove("e4, move 3, Player 1"));
+    expect(window.location.search).toBe("?moves=d4,a1,e4");
+    fireEvent.keyDown(document, { key: "ArrowDown" });
+    expect(window.location.search).toBe("?moves=d4,a1,g7");
+    fireEvent.keyDown(document, { key: "ArrowUp" });
+    expect(window.location.search).toBe("?moves=d4,a1,e4");
   });
 
-  it("walks one linear line with Left and Right Arrow and replaces an abandoned future", async () => {
+  it("promotes, deletes, and clears lines in the move tree", async () => {
+    const user = userEvent.setup();
+    await openAnalysis("/analysis?moves=d4,a1,e4");
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(square("g7"));
+
+    await user.click(screen.getByRole("button", { name: "Make main line" }));
+    expect(treeMoveNames().slice(2)).toEqual(["g7, move 3, Player 1", "e4, move 3, Player 1"]);
+    expect(screen.getByRole("button", { name: "Make main line" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Delete from here" }));
+    expect(window.location.search).toBe("?moves=d4,a1");
+    expect(treeMoveNames()).toEqual([
+      "d4, move 1, Player 1",
+      "a1, move 2, Player 2",
+      "e4, move 3, Player 1",
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    const ask = screen.getByRole("group", { name: "Clear the move tree" });
+    expect(within(ask).getByRole("button", { name: "Keep" })).toHaveFocus();
+    await user.click(within(ask).getByRole("button", { name: "Clear" }));
+
+    expect(window.location.search).toBe("");
+    expect(screen.getByText(/Play a move on the board to start exploring/u)).toBeInTheDocument();
+  });
+
+  it("keeps the move tree in this browser for the next visit", async () => {
+    const user = userEvent.setup();
+    const view = renderApp(runtime(), "/analysis?moves=d4,a1");
+    await screen.findByRole("heading", { name: "Analysis board", level: 1 });
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(square("g7"));
+    view.unmount();
+
+    window.history.pushState({}, "", "/");
+    await openAnalysis();
+
+    expect(window.location.search).toBe("");
+    expect(treeMoveNames()).toEqual([
+      "d4, move 1, Player 1",
+      "a1, move 2, Player 2",
+      "g7, move 2, Player 2",
+    ]);
+    // The main line waits ahead of the empty board.
+    expect(screen.getByRole("button", { name: "Forward d4" })).toBeEnabled();
+  });
+
+  it("walks a line with Left and Right Arrow and branches off it without losing it", async () => {
     const user = userEvent.setup();
     await openAnalysis("/analysis?moves=d4,a1,e4,a2");
     const timeline = screen.getByRole("slider", { name: "Position after ply" });
@@ -316,7 +386,8 @@ describe("analysis page", () => {
     expect(window.location.search).toBe("?moves=d4,a1,g7");
     expect(timeline).toHaveValue("3");
     expect(timeline).toHaveAttribute("max", "3");
-    expect(screen.getByRole("button", { name: "Redo" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Forward" })).toBeDisabled();
+    expect(treeMove("e4, move 3, Player 1")).toBeInTheDocument();
 
     expect(square("g7")).not.toHaveFocus();
     await user.keyboard("{ArrowLeft}");
@@ -334,7 +405,9 @@ describe("analysis page", () => {
 
     await user.click(screen.getByRole("link", { name: "Analysis" }));
     await waitFor(() => {
-      expect(screen.getByText("Nothing has been played yet.")).toBeInTheDocument();
+      expect(
+        screen.queryAllByRole("gridcell", { name: /, Player [12](, last move)?$/u }),
+      ).toHaveLength(0);
     });
 
     window.history.pushState({}, "", "/analysis?moves=d4,d4");
@@ -342,10 +415,14 @@ describe("analysis page", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("could not be read");
     });
-    expect(screen.getByText("Nothing has been played yet.")).toBeInTheDocument();
+    expect(
+      screen.queryAllByRole("gridcell", { name: /, Player [12](, last move)?$/u }),
+    ).toHaveLength(0);
 
-    await user.click(screen.getByRole("button", { name: "Reset" }));
-    expect(window.location.search).toBe("");
+    // The shared line is still in the tree, and moving on clears the warning.
+    await user.click(treeMove("a1, move 2, Player 2"));
+    expect(window.location.search).toBe("?moves=d4,a1");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("uses the shared roving keyboard controls to place a move", async () => {

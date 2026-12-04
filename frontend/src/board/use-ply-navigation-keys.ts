@@ -4,14 +4,31 @@ export interface PlyNavigationKeysOptions {
   readonly ply: number;
   readonly finalPly: number;
   readonly onSeek: (ply: number) => void;
+  /**
+   * Up and Down go to the alternative before or after the current move. Only
+   * while the current move has alternatives; otherwise they scroll as usual.
+   */
+  readonly branches?: {
+    readonly available: boolean;
+    readonly onSwitch: (offset: -1 | 1) => void;
+  };
 }
 
 /**
- * Gives read-only page chrome the familiar Left/Right position shortcuts.
- * Controls that already own horizontal arrows, including the board grid and
- * native timeline slider, keep their native keyboard behavior.
+ * Gives read-only page chrome the familiar Left/Right position shortcuts, and
+ * Up/Down between alternative moves where there are some. Controls that
+ * already own the arrows, including the board grid and native timeline slider,
+ * keep their native keyboard behavior.
  */
-export function usePlyNavigationKeys({ ply, finalPly, onSeek }: PlyNavigationKeysOptions): void {
+export function usePlyNavigationKeys({
+  ply,
+  finalPly,
+  onSeek,
+  branches,
+}: PlyNavigationKeysOptions): void {
+  const branchesAvailable = branches?.available === true;
+  const onSwitchBranch = branches?.onSwitch;
+
   useEffect(() => {
     const navigate = (event: KeyboardEvent): void => {
       if (
@@ -21,8 +38,17 @@ export function usePlyNavigationKeys({ ply, finalPly, onSeek }: PlyNavigationKey
         event.ctrlKey ||
         event.metaKey ||
         event.shiftKey ||
-        ownsHorizontalArrows(event.target)
+        ownsArrows(event.target)
       ) {
+        return;
+      }
+
+      const branch = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+      if (branch !== 0) {
+        if (branchesAvailable && onSwitchBranch !== undefined) {
+          event.preventDefault();
+          onSwitchBranch(branch);
+        }
         return;
       }
 
@@ -42,10 +68,10 @@ export function usePlyNavigationKeys({ ply, finalPly, onSeek }: PlyNavigationKey
     return () => {
       document.removeEventListener("keydown", navigate);
     };
-  }, [finalPly, onSeek, ply]);
+  }, [branchesAvailable, finalPly, onSeek, onSwitchBranch, ply]);
 }
 
-function ownsHorizontalArrows(target: EventTarget | null): boolean {
+function ownsArrows(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
     return false;
   }

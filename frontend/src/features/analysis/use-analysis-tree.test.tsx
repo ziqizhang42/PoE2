@@ -12,19 +12,14 @@ import { describe, expect, it } from "vitest";
 
 import { allSquares } from "@poe2/rules";
 
-import type { AnalysisLine } from "./analysis-line.ts";
 import { RuntimeContext } from "../../runtime/context.ts";
 import { createTestRuntime } from "../../test/fakes.ts";
 import { analysisPath } from "./analysis-url.ts";
-import { useAnalysisLine } from "./use-analysis-line.ts";
+import { useAnalysisTree } from "./use-analysis-tree.ts";
 
 interface DelayedRoute {
   readonly location: Location;
   readonly navigationType: NavigationType;
-}
-
-function totalPly(line: AnalysisLine): number {
-  return line.game.moves.length + line.future.length;
 }
 
 function routeLocation(to: To, state: unknown): Location {
@@ -100,28 +95,28 @@ function delayedRouter(initialPath: string): {
   return { Wrapper, routeUpdates };
 }
 
-describe("useAnalysisLine", () => {
+describe("useAnalysisTree", () => {
   it("does not discard future moves when older scrub URLs arrive late", () => {
     const moves = allSquares().slice(0, 30);
     const { Wrapper, routeUpdates } = delayedRouter(analysisPath(moves));
-    const { result } = renderHook(() => useAnalysisLine(), { wrapper: Wrapper });
+    const { result } = renderHook(() => useAnalysisTree(null), { wrapper: Wrapper });
 
     act(() => result.current.seek(23));
     act(() => result.current.seek(30));
     expect(routeUpdates).toHaveLength(2);
 
     act(() => routeUpdates[0]?.());
-    expect(totalPly(result.current.line)).toBe(30);
+    expect(result.current.cursor.line).toHaveLength(30);
 
     // This is the next native range event. Before the fix, the stale route above
     // lowered the range maximum to 23, so this event was clamped and queued 23.
-    const nextPly = Math.min(30, totalPly(result.current.line));
+    const nextPly = Math.min(30, result.current.cursor.line.length);
     act(() => result.current.seek(nextPly));
 
     act(() => routeUpdates[1]?.());
     act(() => routeUpdates[2]?.());
 
-    expect(result.current.line.game.moves).toHaveLength(30);
-    expect(totalPly(result.current.line)).toBe(30);
+    expect(result.current.path).toHaveLength(30);
+    expect(result.current.cursor.line).toHaveLength(30);
   });
 });

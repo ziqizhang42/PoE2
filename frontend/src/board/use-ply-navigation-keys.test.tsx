@@ -32,6 +32,29 @@ describe("usePlyNavigationKeys", () => {
     expect(onSeek).not.toHaveBeenCalled();
   });
 
+  it("switches between alternative moves with Up and Down only where there are some", () => {
+    const onSwitch = vi.fn();
+    const view = renderHook(
+      ({ available }: { readonly available: boolean }) =>
+        usePlyNavigationKeys({
+          ply: 3,
+          finalPly: 5,
+          onSeek: vi.fn(),
+          branches: { available, onSwitch },
+        }),
+      { initialProps: { available: true } },
+    );
+
+    expect(press("ArrowUp").defaultPrevented).toBe(true);
+    expect(press("ArrowDown").defaultPrevented).toBe(true);
+    expect(onSwitch.mock.calls).toEqual([[-1], [1]]);
+
+    view.rerender({ available: false });
+    // With nothing to switch to, the page scrolls as usual.
+    expect(press("ArrowDown").defaultPrevented).toBe(false);
+    expect(onSwitch).toHaveBeenCalledTimes(2);
+  });
+
   it("does not intercept arrows owned by a form control or board grid", () => {
     const onSeek = vi.fn();
     const input = document.createElement("input");

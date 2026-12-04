@@ -15,7 +15,8 @@ import { Chip } from "../../ui/chip.tsx";
 import { StatusNote } from "../../ui/status-note.tsx";
 import { Switch } from "../../ui/switch.tsx";
 import { BoardMarksControl } from "../board-marks/board-marks-control.tsx";
-import { MoveHistory } from "../game/move-history.tsx";
+import { MoveTreeCard } from "../move-tree/move-tree-card.tsx";
+import { gameAt, siblingPath } from "../move-tree/move-tree.ts";
 import { AnalysisBoard } from "./analysis-board.tsx";
 import { AnalysisControls } from "./analysis-controls.tsx";
 import { AnalysisReadout } from "./analysis-readout.tsx";
@@ -28,7 +29,7 @@ import {
   visibleEngineReport,
 } from "./engine-analysis.ts";
 import { analysisPath } from "./analysis-url.ts";
-import { useAnalysisLine } from "./use-analysis-line.ts";
+import { useAnalysisTree } from "./use-analysis-tree.ts";
 import { useEngineAnalysis } from "./use-engine-analysis.ts";
 
 const AWAITING_SEARCH: EngineAnalysisState = {
@@ -40,15 +41,18 @@ const AWAITING_SEARCH: EngineAnalysisState = {
 
 export function AnalysisPage() {
   useDocumentTitle(ANALYSIS_TITLE);
-  const control = useAnalysisLine();
-  const { game, future } = control.line;
-  const lineMoves = useMemo(() => [...game.moves, ...future], [future, game.moves]);
-  const lineProgression = useMemo(() => progression(lineMoves), [lineMoves]);
-  const currentPly = game.moves.length;
-  const finalPly = lineMoves.length;
+  const control = useAnalysisTree();
+  const { cursor, path, tree } = control;
+  const line = cursor.line;
+  const game = useMemo(() => gameAt(path), [path]);
+  const lineProgression = useMemo(() => progression(line), [line]);
+  const currentPly = cursor.ply;
+  const finalPly = line.length;
+  const hasAlternatives =
+    siblingPath(tree, path, -1) !== null || siblingPath(tree, path, 1) !== null;
   const finished = isGameOver(game);
   const player = sideToMove(game);
-  const engine = useEngineAnalysis(game.moves);
+  const engine = useEngineAnalysis(path);
   const analyzePosition = engine.analyze;
   const cancelAnalysis = engine.cancel;
   const { settings, saveSettings } = useEngineSettings();
@@ -77,7 +81,12 @@ export function AnalysisPage() {
         )
       : engine.evaluations;
 
-  usePlyNavigationKeys({ ply: currentPly, finalPly, onSeek: control.seek });
+  usePlyNavigationKeys({
+    ply: currentPly,
+    finalPly,
+    onSeek: control.seek,
+    branches: { available: hasAlternatives, onSwitch: control.switchBranch },
+  });
 
   useEffect(() => {
     // Each search restarts the engine Worker, so one is spent only on the
@@ -124,7 +133,7 @@ export function AnalysisPage() {
             onPlay={control.play}
           />
           {finished ? (
-            <p className={HINT}>The board is full. Undo a move to keep exploring.</p>
+            <p className={HINT}>The board is full. Go back a move to keep exploring.</p>
           ) : null}
 
           <div
@@ -160,13 +169,15 @@ export function AnalysisPage() {
           </div>
 
           <AnalysisControls
-            moves={game.moves}
-            future={future}
-            sharePath={analysisPath(game.moves)}
-            resetAvailable={control.urlError !== null}
-            onUndo={control.undo}
-            onRedo={control.redo}
-            onReset={control.reset}
+            ply={currentPly}
+            nextMove={line[currentPly]}
+            sharePath={analysisPath(path)}
+            onBack={() => {
+              control.seek(currentPly - 1);
+            }}
+            onForward={() => {
+              control.seek(currentPly + 1);
+            }}
           />
         </section>
 
@@ -177,7 +188,7 @@ export function AnalysisPage() {
         <AnalysisReadout
           state={shownEngineState}
           rootPlayer={player}
-          rootMoves={game.moves}
+          rootMoves={path}
           selectedRank={visibleSelectedRank}
           onSelectLine={setSelectedRank}
           onPlayLine={control.followLine}
@@ -203,6 +214,16 @@ export function AnalysisPage() {
             },
           }}
         />
+        <MoveTreeCard
+          tree={tree}
+          path={path}
+          onGoTo={control.goTo}
+          onRemove={control.remove}
+          onPromote={control.promote}
+          onClear={control.clear}
+          emptyMessage="Play a move on the board to start exploring. Every line you try is kept here."
+          clearPrompt="Clear the board and every line saved here?"
+        />
         <ScorePanel
           titleId="analysis-score-title"
           scores={scoreBoard(game.board)}
@@ -210,7 +231,6 @@ export function AnalysisPage() {
           nameTwo="Player 2"
           thinking={finished ? null : player}
         />
-        <MoveHistory moves={game.moves} clockUnavailable="Analysis has no clock to graph." />
         <BoardMarksControl />
       </div>
     </div>
