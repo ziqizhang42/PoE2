@@ -50,6 +50,8 @@
   --run-o-step: 0.042;
 
   --mark-halo: var(--tile-hi);
+  /* Marks a setting's default on its slider. */
+  --default-mark: #d4a20a;
 }
 
 :root[data-theme="dark"] {
@@ -100,6 +102,8 @@
   --run-o-step: 0.055;
 
   --mark-halo: var(--tile-hi);
+  /* Marks a setting's default on its slider. */
+  --default-mark: #facc15;
 }
 
 /* `inline` keeps utilities connected to theme-switched custom properties. */
@@ -130,6 +134,7 @@
   --color-tier-1: var(--tier-1);
   --color-tier-2: var(--tier-2);
   --color-tier-3: var(--tier-3);
+  --color-default-mark: var(--default-mark);
   --color-tier-4: var(--tier-4);
   --color-tier-5: var(--tier-5);
   --color-tier-6: var(--tier-6);
@@ -236,7 +241,7 @@
   appearance: none;
   width: 1.125rem;
   height: 1.125rem;
-  border: 3px solid var(--surface);
+  border: 3px solid var(--slider-thumb-ring, var(--surface));
   border-radius: 9999px;
   background: var(--pen-1);
   box-shadow:
@@ -247,7 +252,7 @@
 .settings-slider::-moz-range-thumb {
   width: 0.75rem;
   height: 0.75rem;
-  border: 3px solid var(--surface);
+  border: 3px solid var(--slider-thumb-ring, var(--surface));
   border-radius: 9999px;
   background: var(--pen-1);
   box-shadow:
@@ -257,6 +262,11 @@
 
 .settings-slider:focus-visible {
   outline-offset: 6px;
+}
+
+.settings-slider:disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 
 /* Engine ranks use the root player's hue; lower-ranked lines recede without

@@ -35,7 +35,6 @@ import { StatusNote } from "../../ui/status-note.tsx";
 import { describeConnection } from "../connection.ts";
 import { useCommandRunner } from "../use-command-runner.ts";
 import { VariantPicker } from "../variant-fields.tsx";
-import { describeVariant } from "../variant.ts";
 import { formatHalfPoints } from "../../board/half-points.ts";
 import { describeCommandFailure } from "./command-failure.ts";
 import { CREATE_KEY, joinKey } from "./command-keys.ts";
@@ -293,7 +292,6 @@ export function LobbyPage() {
                 disabled={busy}
                 onChange={chooseVariant}
               />
-              <p className={HINT}>{describeVariant(variant)}</p>
             </fieldset>
 
             <fieldset className="mt-5 border-0 p-0">

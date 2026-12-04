@@ -17,37 +17,37 @@ describe("board settings dialog", () => {
 
     expect(screen.getByRole("radio", { name: "7×7" })).toBeChecked();
     expect(slider()).toHaveValue("11");
-    expect(slider()).toHaveAttribute("aria-valuetext", "5½ points");
-    expect(screen.getByRole("button", { name: "usual 5½" })).toBeDisabled();
+    expect(slider()).toHaveAttribute("aria-valuetext", "5½ points, the usual head start");
 
     await userEvent.click(screen.getByRole("radio", { name: "5×5" }));
     expect(slider()).toHaveValue("16");
-    expect(screen.getByRole("button", { name: "usual 8" })).toBeDisabled();
+    expect(screen.getByText("8 points")).toBeInTheDocument();
 
     fireEvent.change(slider(), { target: { value: "2" } });
     expect(screen.getByText("1 point")).toBeInTheDocument();
-    expect(slider()).toHaveAccessibleDescription(/a full board finish level, which is a draw/u);
+    expect(slider()).toHaveAttribute("aria-valuetext", "1 point");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(onSave).toHaveBeenCalledWith({ boardSize: 5, handicapHalfPoints: 2 });
   });
 
-  it("puts the head start back to the board's usual one", async () => {
-    const onSave = vi.fn();
+  it("marks the usual head start on the track only while the slider is elsewhere", () => {
     render(
       <BoardSettingsDialog
         variant={{ boardSize: 5, handicapHalfPoints: 0 }}
-        onSave={onSave}
+        onSave={vi.fn()}
         onDismiss={vi.fn()}
       />,
     );
 
     expect(screen.getByText("0 points")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "usual 8" }));
-    expect(slider()).toHaveValue("16");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    // 16 half-points is 40% of the way from 0 to 40.
+    expect(screen.getByTestId("usual-head-start").style.left).toContain("40%");
+    expect(screen.queryByText(/usual/u)).not.toBeInTheDocument();
 
-    expect(onSave).toHaveBeenCalledWith({ boardSize: 5, handicapHalfPoints: 16 });
+    fireEvent.change(slider(), { target: { value: "16" } });
+
+    expect(screen.queryByTestId("usual-head-start")).not.toBeInTheDocument();
   });
 
   it("cancels without saving", async () => {

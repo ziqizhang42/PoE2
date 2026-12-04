@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -571,12 +571,12 @@ describe("LobbyPage", () => {
         "Rated",
       ]);
 
-      // The one list is the handicap, which has a closed set of half-point steps.
-      expect(dialog.getAllByRole("combobox")).toStrictEqual([
-        dialog.getByRole("combobox", { name: "Player 2's head start, in points" }),
+      // The one slider is the handicap, in half-point steps.
+      expect(dialog.queryAllByRole("combobox")).toHaveLength(0);
+      expect(dialog.getAllByRole("slider")).toStrictEqual([
+        dialog.getByRole("slider", { name: "Player 2's head start" }),
       ]);
       expect(screen.getByRole("checkbox", { name: "No clock" })).not.toBeChecked();
-      expect(screen.queryByRole("slider")).not.toBeInTheDocument();
     });
 
     it("opens a casual game on the default clock, from the first seat", async () => {
@@ -721,16 +721,15 @@ describe("LobbyPage", () => {
 
       await userEvent.click(screen.getByRole("radio", { name: "5×5" }));
 
-      const handicap = screen.getByRole("combobox", { name: "Player 2's head start, in points" });
-      expect(handicap).toHaveDisplayValue("8");
-      expect(
-        screen.getByText(/whole-point handicap lets a full board finish level/u),
-      ).toBeVisible();
+      const handicap = screen.getByRole("slider", { name: "Player 2's head start" });
+      expect(handicap).toHaveValue("16");
+      expect(screen.getByText("8 points")).toBeVisible();
       expect(
         screen.getByText(/whoever joins plays second with a 8-point head start/u),
       ).toBeVisible();
 
-      await userEvent.selectOptions(handicap, screen.getByRole("option", { name: "7½" }));
+      fireEvent.change(handicap, { target: { value: "15" } });
+      expect(screen.getByText("7½ points")).toBeVisible();
       await userEvent.click(screen.getByRole("button", { name: "Create game" }));
       expect(runtime.live.createLobby).toHaveBeenCalledWith(
         false,
@@ -750,15 +749,12 @@ describe("LobbyPage", () => {
       await userEvent.click(screen.getByRole("radio", { name: "Rated" }));
 
       expect(screen.getByRole("radio", { name: "7×7" })).toBeChecked();
-      expect(
-        screen.getByRole("combobox", { name: "Player 2's head start, in points" }),
-      ).toHaveDisplayValue("5½");
+      expect(screen.getByRole("slider", { name: "Player 2's head start" })).toHaveValue("11");
       expect(screen.getByRole("status")).toHaveTextContent(/Rated games are 7×7/u);
 
-      await userEvent.selectOptions(
-        screen.getByRole("combobox", { name: "Player 2's head start, in points" }),
-        screen.getByRole("option", { name: "6" }),
-      );
+      fireEvent.change(screen.getByRole("slider", { name: "Player 2's head start" }), {
+        target: { value: "12" },
+      });
 
       expect(screen.getByRole("radio", { name: "Casual" })).toBeChecked();
       expect(screen.getByRole("status")).toHaveTextContent(/can be rated, so this one is casual/u);

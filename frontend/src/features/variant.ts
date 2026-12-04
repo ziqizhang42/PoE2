@@ -1,11 +1,7 @@
 /** How a game's board size and handicap are offered and described. */
 
 import {
-  canDraw,
   defaultHandicapHalfPoints,
-  isStandardVariant,
-  MAX_HANDICAP_HALF_POINTS,
-  MIN_HANDICAP_HALF_POINTS,
   PLAYER_TWO_HANDICAP_HALF_POINTS,
   type Variant,
 } from "@poe2/rules";
@@ -14,12 +10,6 @@ import { formatHalfPoints } from "../board/half-points.ts";
 
 /** Sizes the pickers offer. The rules take any odd size from 3 through 11. */
 export const OFFERED_BOARD_SIZES: readonly number[] = [5, 7];
-
-/** Every handicap a game can have, in half-point steps. */
-export const HANDICAP_CHOICES: readonly number[] = Array.from(
-  { length: MAX_HANDICAP_HALF_POINTS - MIN_HANDICAP_HALF_POINTS + 1 },
-  (_unused, index) => MIN_HANDICAP_HALF_POINTS + index,
-);
 
 /**
  * The handicap a board of `size` starts with: its known default, or the
@@ -49,14 +39,4 @@ export function formatHandicap(halfPoints: number): string {
 /** "5×5, 8-point handicap". */
 export function formatVariant(variant: Variant): string {
   return `${formatBoardSize(variant.boardSize)}, ${formatHandicap(variant.handicapHalfPoints)}`;
-}
-
-/** What these settings mean for how a game can end, and whether it can be rated. */
-export function describeVariant(variant: Variant): string {
-  if (isStandardVariant(variant)) {
-    return "The standard game, and the only one that can be rated. Every full board has a winner.";
-  }
-  return canDraw(variant)
-    ? "A whole-point handicap lets a full board finish level, which is a draw."
-    : "With a half point in the handicap, every full board has a winner.";
 }
