@@ -81,7 +81,7 @@ function AnalysisRoom(props: { readonly variant: Variant }) {
   const finished = isGameOver(game);
   const player = sideToMove(game);
   const engineReady = engineSupports(variant);
-  const engine = useEngineAnalysis(path);
+  const engine = useEngineAnalysis(variant, path);
   const analyzePosition = engine.analyze;
   const cancelAnalysis = engine.cancel;
   const { settings, saveSettings } = useEngineSettings();

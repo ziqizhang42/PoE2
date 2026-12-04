@@ -25,12 +25,14 @@ function point(ply: number, evaluationHalfPoints: number, bestMove: string): Gam
     lines: [
       {
         rank: 1,
+        exact: false,
         move: square(bestMove),
         equivalentMoves: [square(bestMove)],
         evaluationHalfPoints,
         principalVariation: [square(bestMove)],
       },
     ],
+    exact: false,
     engineVersion: "0.2.0",
     apiVersion: 1,
   };

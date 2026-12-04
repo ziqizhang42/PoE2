@@ -1,14 +1,15 @@
 import type { Move } from "@poe2/engine-wasm";
+import type { Variant } from "@poe2/rules";
 
 import type { PositionAnalysisSettings } from "./analysis-settings.ts";
-import type { EngineAnalysisReport } from "./engine-analysis.ts";
+import { betterEngineReport, type EngineAnalysisReport } from "./engine-analysis.ts";
 
 export const ENGINE_ANALYSIS_CACHE_TTL_MS = 15 * 60 * 1_000;
 export const ENGINE_ANALYSIS_CACHE_MAX_POSITIONS = 128;
 
 export interface CachedEngineAnalysis {
   readonly report: EngineAnalysisReport;
-  /** True when a completed search used at least the requested time budget. */
+  /** True when the report is exact, or a completed search used at least the requested time. */
   readonly satisfiesRequest: boolean;
 }
 
@@ -21,15 +22,18 @@ interface CacheEntry {
 const cache = new Map<string, CacheEntry>();
 
 /**
- * A small tab-local LRU cache. Candidate count belongs in the key because
+ * A small tab-local LRU cache. The board and handicap belong in the key because
+ * the same moves are another position on another board, and the engine's
+ * evaluations include the handicap. Candidate count does too, because
  * single-PV and Multi-PV searches are different engine requests.
  */
 export function readCachedEngineAnalysis(
+  variant: Variant,
   moves: readonly Move[],
   settings: PositionAnalysisSettings,
   now = Date.now(),
 ): CachedEngineAnalysis | null {
-  const key = cacheKey(moves, settings);
+  const key = cacheKey(variant, moves, settings);
   const entry = cache.get(key);
   if (entry === undefined) {
     return null;
@@ -44,28 +48,31 @@ export function readCachedEngineAnalysis(
   cache.set(key, touched);
   return {
     report: touched.report,
-    satisfiesRequest: touched.completedSearchTimeMs >= settings.searchTimeMs,
+    satisfiesRequest:
+      touched.report.exact || touched.completedSearchTimeMs >= settings.searchTimeMs,
   };
 }
 
 /** Keeps a streamed completed depth, without claiming its request finished. */
 export function cacheEngineAnalysisProgress(
+  variant: Variant,
   moves: readonly Move[],
   settings: PositionAnalysisSettings,
   report: EngineAnalysisReport,
   now = Date.now(),
 ): EngineAnalysisReport {
-  return store(moves, settings, report, 0, now);
+  return store(variant, moves, settings, report, 0, now);
 }
 
-/** Records a finished request while retaining any result that searched more nodes. */
+/** Records a finished request while retaining any better result, by `betterEngineReport`. */
 export function cacheEngineAnalysisResult(
+  variant: Variant,
   moves: readonly Move[],
   settings: PositionAnalysisSettings,
   report: EngineAnalysisReport,
   now = Date.now(),
 ): EngineAnalysisReport {
-  return store(moves, settings, report, settings.searchTimeMs, now);
+  return store(variant, moves, settings, report, settings.searchTimeMs, now);
 }
 
 /** Test and hot-reload escape hatch; ordinary UI code never needs to clear the cache. */
@@ -74,6 +81,7 @@ export function clearEngineAnalysisCache(): void {
 }
 
 function store(
+  variant: Variant,
   moves: readonly Move[],
   settings: PositionAnalysisSettings,
   candidate: EngineAnalysisReport,
@@ -81,17 +89,14 @@ function store(
   now: number,
 ): EngineAnalysisReport {
   pruneExpired(now);
-  const key = cacheKey(moves, settings);
+  const key = cacheKey(variant, moves, settings);
   const current = cache.get(key);
   const compatibleCurrent =
     current?.report.engineVersion === candidate.engineVersion &&
     current.report.apiVersion === candidate.apiVersion
       ? current
       : undefined;
-  const report =
-    compatibleCurrent === undefined || candidate.nodes > compatibleCurrent.report.nodes
-      ? candidate
-      : compatibleCurrent.report;
+  const report = betterEngineReport(compatibleCurrent?.report, candidate);
   const next: CacheEntry = {
     report,
     completedSearchTimeMs: Math.max(
@@ -107,8 +112,12 @@ function store(
   return report;
 }
 
-function cacheKey(moves: readonly Move[], settings: PositionAnalysisSettings): string {
-  return `${String(settings.candidateCount)}|${moves.join(",")}`;
+function cacheKey(
+  variant: Variant,
+  moves: readonly Move[],
+  settings: PositionAnalysisSettings,
+): string {
+  return `${String(variant.boardSize)}/${String(variant.handicapHalfPoints)}|${String(settings.candidateCount)}|${moves.join(",")}`;
 }
 
 function pruneExpired(now: number): void {

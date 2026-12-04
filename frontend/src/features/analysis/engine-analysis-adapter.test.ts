@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AnalysisSuccess } from "@poe2/engine-wasm";
-import { parseSquare, type Square } from "@poe2/rules";
+import { parseSquare, STANDARD_VARIANT, type Square } from "@poe2/rules";
 
 import { engineSuccess, TEST_ENGINE_API_VERSION, TEST_ENGINE_VERSION } from "../../test/engine.ts";
 import {
@@ -22,11 +22,36 @@ describe("engine analysis adapter", () => {
   it("encodes the position and selected Multi-PV budget for the package API", () => {
     const moves = encodeEngineMoves([square("d4"), square("a1")]);
 
-    expect(engineAnalysisRequest(moves, { candidateCount: 3, searchTimeMs: 20_000 })).toEqual({
+    expect(
+      engineAnalysisRequest(STANDARD_VARIANT, moves, { candidateCount: 3, searchTimeMs: 20_000 }),
+    ).toEqual({
       moves: ["d4", "a1"],
       searchTimeMs: 20_000,
       multiPv: 3,
     });
+  });
+
+  it("names the board and handicap only where they differ from the standard game", () => {
+    const settings = { candidateCount: 1, searchTimeMs: 1_000 } as const;
+
+    expect(
+      engineAnalysisRequest({ boardSize: 5, handicapHalfPoints: 16 }, ["c3"], settings),
+    ).toEqual({
+      moves: ["c3"],
+      searchTimeMs: 1_000,
+      multiPv: 1,
+      boardSize: 5,
+      handicapHalfPoints: 16,
+    });
+    expect(engineAnalysisRequest({ boardSize: 7, handicapHalfPoints: 0 }, [], settings)).toEqual({
+      moves: [],
+      searchTimeMs: 1_000,
+      multiPv: 1,
+      handicapHalfPoints: 0,
+    });
+    expect(() =>
+      engineAnalysisRequest({ boardSize: 9, handicapHalfPoints: 11 }, [], settings),
+    ).toThrow(/9×9/u);
   });
 
   it("converts ranked engine strings into engine-neutral board coordinates", () => {
@@ -51,7 +76,7 @@ describe("engine analysis adapter", () => {
       ],
     };
 
-    expect(engineAnalysisReport(success)).toMatchObject({
+    expect(engineAnalysisReport(success, 7)).toMatchObject({
       bestMove: square("d4"),
       evaluationHalfPoints: -7,
       principalVariation: [square("d4"), square("c3")],
@@ -59,16 +84,30 @@ describe("engine analysis adapter", () => {
         { rank: 1, move: square("d4"), equivalentMoves: [square("d4"), square("e4")] },
         { rank: 2, move: square("c4") },
       ],
+      exact: false,
       engineVersion: TEST_ENGINE_VERSION,
       apiVersion: TEST_ENGINE_API_VERSION,
     });
   });
 
+  it("carries the engine's exact flag, and reads squares on the board searched", () => {
+    const solved = engineSuccess("c3", 16, { exact: true, principalVariation: ["c3", "e5"] });
+
+    expect(engineAnalysisReport(solved, 5)).toMatchObject({
+      exact: true,
+      principalVariation: [square("c3"), square("e5")],
+      lines: [{ exact: true }],
+    });
+    expect(() => engineAnalysisReport(engineSuccess("f1", 0, { exact: true }), 5)).toThrow(
+      /invalid square: f1/u,
+    );
+  });
+
   it("rejects malformed successful responses at the Worker boundary", () => {
-    expect(() => engineAnalysisReport({ ...engineSuccess(), lines: [] })).toThrow(
+    expect(() => engineAnalysisReport({ ...engineSuccess(), lines: [] }, 7)).toThrow(
       /without a candidate line/u,
     );
-    expect(() => engineAnalysisReport({ ...engineSuccess(), bestMove: "z9" as never })).toThrow(
+    expect(() => engineAnalysisReport({ ...engineSuccess(), bestMove: "z9" as never }, 7)).toThrow(
       /invalid square/u,
     );
   });

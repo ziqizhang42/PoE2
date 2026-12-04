@@ -82,4 +82,87 @@ describe("BrowserEngineClient", () => {
     client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
     expect(secondWorker.posted[0]).toMatchObject({ type: "analyze", requestId: 2 });
   });
+
+  it("gives each board size its own engine, started when that board is first analyzed", () => {
+    const workers: FakeWorker[] = [];
+    const client = new BrowserEngineClient(() => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker as unknown as Worker;
+    });
+
+    client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
+    expect(workers).toHaveLength(1);
+    client.analyze({ moves: ["c3"], searchTimeMs: 1_000, boardSize: 5 }, callbacks());
+
+    expect(workers).toHaveLength(2);
+    expect(workers[1]?.posted[0]?.request).toMatchObject({ boardSize: 5 });
+  });
+
+  it("lets a 5×5 search it no longer needs finish, then runs only the newest", () => {
+    const worker = new FakeWorker();
+    const createWorker = vi.fn(() => worker as unknown as Worker);
+    const client = new BrowserEngineClient(createWorker);
+    const five = (move: "a1" | "b1" | "c1") =>
+      ({ moves: [move], searchTimeMs: 1_000, boardSize: 5 }) as const;
+    const first = callbacks();
+    const skipped = callbacks();
+    const newest = callbacks();
+
+    client.analyze(five("a1"), first);
+    client.analyze(five("b1"), skipped);
+    client.analyze(five("c1"), newest);
+
+    // The table took seconds to unpack: the busy engine is kept, not ended.
+    expect(worker.terminate).not.toHaveBeenCalled();
+    expect(worker.posted).toHaveLength(1);
+
+    worker.emit({
+      type: "result",
+      requestId: 1,
+      response: engineSuccess("a1", 0, { exact: true }),
+    });
+    expect(first.onResult).not.toHaveBeenCalled();
+    expect(worker.posted.map((command) => command.request.moves)).toEqual([["a1"], ["c1"]]);
+
+    worker.emit({ type: "started", requestId: 3 });
+    worker.emit({
+      type: "result",
+      requestId: 3,
+      response: engineSuccess("d4", 0, { exact: true }),
+    });
+    expect(newest.onStarted).toHaveBeenCalledOnce();
+    expect(newest.onResult).toHaveBeenCalledOnce();
+    expect(skipped.onStarted).not.toHaveBeenCalled();
+    expect(createWorker).toHaveBeenCalledOnce();
+  });
+
+  it("restarts by ending every engine and running the live search on a new one", () => {
+    const workers: FakeWorker[] = [];
+    const client = new BrowserEngineClient(() => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker as unknown as Worker;
+    });
+    const live = callbacks();
+
+    client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
+    workers[0]?.emit({ type: "result", requestId: 1, response: engineSuccess() });
+    client.analyze({ moves: ["a1"], searchTimeMs: 1_000, boardSize: 5 }, callbacks());
+    client.analyze({ moves: ["b1"], searchTimeMs: 1_000, boardSize: 5 }, live);
+    client.restart();
+
+    expect(workers.slice(0, 2).map((worker) => worker.terminate.mock.calls.length)).toEqual([1, 1]);
+    expect(workers).toHaveLength(3);
+    expect(workers[2]?.posted).toEqual([
+      {
+        type: "analyze",
+        requestId: 3,
+        request: { moves: ["b1"], searchTimeMs: 1_000, boardSize: 5 },
+      },
+    ]);
+
+    workers[2]?.emit({ type: "result", requestId: 3, response: engineSuccess("c3") });
+    expect(live.onResult).toHaveBeenCalledOnce();
+  });
 });

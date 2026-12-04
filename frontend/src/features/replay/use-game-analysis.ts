@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { Square } from "@poe2/rules";
+import type { Square, Variant } from "@poe2/rules";
 
 import {
   browserEngineClient,
@@ -36,18 +36,24 @@ interface ActiveGameAnalysis {
 }
 
 export interface GameAnalysisInput {
+  readonly variant: Variant;
   readonly moves: readonly Square[];
   /** Exact terminal margin for a full board; null for resignation or timeout. */
   readonly terminalEvaluationHalfPoints: number | null;
 }
 
-/** Runs selected-position and sequential whole-game searches through one Worker. */
+/** Runs selected-position and sequential whole-game searches through the shared engine. */
 export function useGameAnalysis(
   input: GameAnalysisInput,
   client: AnalysisEngineClient = browserEngineClient,
 ): GameAnalysisController {
+  const { boardSize, handicapHalfPoints } = input.variant;
+  const variant = useMemo(
+    () => ({ boardSize, handicapHalfPoints }),
+    [boardSize, handicapHalfPoints],
+  );
   const encodedMoves = useMemo(() => encodeEngineMoves(input.moves), [input.moves]);
-  const positionKey = `${encodedMoves.join(",")}|${String(input.terminalEvaluationHalfPoints)}`;
+  const positionKey = `${String(boardSize)}/${String(handicapHalfPoints)}|${encodedMoves.join(",")}|${String(input.terminalEvaluationHalfPoints)}`;
   const initialPoints = useMemo(
     () => gameAnalysisPoints(encodedMoves.length, input.terminalEvaluationHalfPoints),
     [encodedMoves.length, input.terminalEvaluationHalfPoints],
@@ -100,7 +106,7 @@ export function useGameAnalysis(
       };
       const convert = (success: Parameters<typeof engineAnalysisReport>[0]) => {
         try {
-          return engineAnalysisReport(success);
+          return engineAnalysisReport(success, variant.boardSize);
         } catch (error) {
           active.handle?.cancel();
           fail(invalidEngineResponse(error));
@@ -108,7 +114,7 @@ export function useGameAnalysis(
         }
       };
 
-      active.handle = client.analyze(engineAnalysisRequest(searchMoves, settings), {
+      active.handle = client.analyze(engineAnalysisRequest(variant, searchMoves, settings), {
         onStarted() {
           if (isCurrent()) {
             publish({
@@ -126,7 +132,7 @@ export function useGameAnalysis(
           }
           const report = convert(update);
           if (report !== null && isCurrent()) {
-            cacheEngineAnalysisProgress(searchMoves, settings, report);
+            cacheEngineAnalysisProgress(variant, searchMoves, settings, report);
             publish({
               status: "analyzing",
               points: stateRef.current.points,
@@ -147,13 +153,13 @@ export function useGameAnalysis(
           }
           const report = convert(response);
           if (report !== null && isCurrent()) {
-            onSuccess(cacheEngineAnalysisResult(searchMoves, settings, report));
+            onSuccess(cacheEngineAnalysisResult(variant, searchMoves, settings, report));
           }
         },
         onFailure: fail,
       });
     },
-    [client, encodedMoves, publish],
+    [client, encodedMoves, publish, variant],
   );
 
   const analyzePosition = useCallback(
@@ -174,7 +180,7 @@ export function useGameAnalysis(
         return;
       }
 
-      const cached = readCachedEngineAnalysis(encodedMoves.slice(0, ply), settings);
+      const cached = readCachedEngineAnalysis(variant, encodedMoves.slice(0, ply), settings);
       if (cached?.satisfiesRequest === true) {
         const points = replacePoint(stateRef.current.points, {
           kind: "search",
@@ -199,7 +205,7 @@ export function useGameAnalysis(
         publish({ status: "ready", points });
       });
     },
-    [encodedMoves, publish, startSearch],
+    [encodedMoves, publish, startSearch, variant],
   );
 
   const analyzeGame = useCallback(
@@ -224,7 +230,7 @@ export function useGameAnalysis(
           return;
         }
 
-        const cached = readCachedEngineAnalysis(encodedMoves.slice(0, ply), settings);
+        const cached = readCachedEngineAnalysis(variant, encodedMoves.slice(0, ply), settings);
         if (cached?.satisfiesRequest === true) {
           const points = replacePoint(stateRef.current.points, {
             kind: "search",
@@ -267,7 +273,7 @@ export function useGameAnalysis(
       publish({ status: "loading", points: stateRef.current.points, activity });
       searchNext();
     },
-    [encodedMoves, publish, startSearch],
+    [encodedMoves, publish, startSearch, variant],
   );
 
   const cancel = useCallback(() => {

@@ -18,6 +18,7 @@ const REPORT: EngineAnalysisReport = {
   lines: [
     {
       rank: 1,
+      exact: false,
       move: { row: 3, col: 3 },
       equivalentMoves: [
         { row: 3, col: 3 },
@@ -31,6 +32,7 @@ const REPORT: EngineAnalysisReport = {
     },
     {
       rank: 2,
+      exact: false,
       move: { row: 3, col: 2 },
       equivalentMoves: [{ row: 3, col: 2 }],
       evaluationHalfPoints: -3,
@@ -40,6 +42,7 @@ const REPORT: EngineAnalysisReport = {
       ],
     },
   ],
+  exact: false,
   engineVersion: "0.2.0",
   apiVersion: 1,
 };
@@ -178,6 +181,29 @@ describe("analysis readout", () => {
     const rate = screen.getByText("3.9M").parentElement;
     expect(rate).toHaveTextContent("3.9M nodes/s");
     expect(rate).toHaveClass("rounded-full");
+  });
+
+  it("calls a solved position exact, with no depth or search rate, and lines that cost", () => {
+    const solved = {
+      ...REPORT,
+      exact: true,
+      nodes: 0,
+      lines: [
+        { ...REPORT.lines[0], exact: true },
+        ...REPORT.lines.slice(1).map((line) => ({ ...line, exact: true })),
+      ],
+    } as const;
+    render(
+      <AnalysisReadout
+        state={{ status: "analyzing", progress: solved, previous: null, nodesPerSecond: 0 }}
+        rootPlayer={2}
+      />,
+    );
+
+    expect(screen.getByText("exact")).toBeInTheDocument();
+    expect(screen.queryByText(/nodes/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/depth/u)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Line 2, .*, costs 2$/u })).toBeInTheDocument();
   });
 
   it("selects a ranked line and computes cost in the root player's direction", async () => {

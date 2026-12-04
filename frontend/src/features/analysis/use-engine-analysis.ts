@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { Square } from "@poe2/rules";
+import type { Square, Variant } from "@poe2/rules";
 
 import {
   browserEngineClient,
@@ -20,6 +20,7 @@ import {
   readCachedEngineAnalysis,
 } from "./engine-analysis-cache.ts";
 import {
+  betterEngineReport,
   visibleEngineReport,
   type EngineAnalysisReport,
   type EngineAnalysisState,
@@ -43,13 +44,19 @@ export interface EngineAnalysisController {
   readonly cancel: () => void;
 }
 
-/** Runs standalone-board searches through the shared browser Worker. */
+/** Runs standalone-board searches through the shared browser engine. */
 export function useEngineAnalysis(
+  { boardSize, handicapHalfPoints }: Variant,
   moves: readonly Square[],
   client: AnalysisEngineClient = browserEngineClient,
 ): EngineAnalysisController {
+  const variant = useMemo(
+    () => ({ boardSize, handicapHalfPoints }),
+    [boardSize, handicapHalfPoints],
+  );
+  const variantKey = `${String(boardSize)}/${String(handicapHalfPoints)}|`;
   const encodedMoves = useMemo(() => encodeEngineMoves(moves), [moves]);
-  const positionKey = encodedMoves.join(",");
+  const positionKey = variantKey + encodedMoves.join(",");
   const currentPositionKey = useRef(positionKey);
   const [state, setState] = useState<EngineAnalysisState>(IDLE_STATE);
   const stateRef = useRef(state);
@@ -62,10 +69,8 @@ export function useEngineAnalysis(
   const remember = useCallback((key: string, report: EngineAnalysisReport) => {
     setReportsByPosition((reports) => {
       const current = reports.get(key);
-      if (current !== undefined && report.nodes <= current.nodes) {
-        return reports;
-      }
-      return new Map(reports).set(key, report);
+      const better = betterEngineReport(current, report);
+      return better === current ? reports : new Map(reports).set(key, better);
     });
   }, []);
 
@@ -97,7 +102,7 @@ export function useEngineAnalysis(
       activeRef.current?.handle?.cancel();
       activeRef.current = null;
 
-      const cached = readCachedEngineAnalysis(encodedMoves, settings);
+      const cached = readCachedEngineAnalysis(variant, encodedMoves, settings);
       if (cached?.satisfiesRequest === true) {
         remember(positionKey, cached.report);
         publish({ status: "ready", report: cached.report });
@@ -123,7 +128,7 @@ export function useEngineAnalysis(
       };
       const convert = (success: Parameters<typeof engineAnalysisReport>[0]) => {
         try {
-          return engineAnalysisReport(success);
+          return engineAnalysisReport(success, variant.boardSize);
         } catch (error) {
           active.handle?.cancel();
           fail(invalidEngineResponse(error));
@@ -131,7 +136,7 @@ export function useEngineAnalysis(
         }
       };
 
-      active.handle = client.analyze(engineAnalysisRequest(encodedMoves, settings), {
+      active.handle = client.analyze(engineAnalysisRequest(variant, encodedMoves, settings), {
         onStarted() {
           if (isCurrent()) {
             publish({ status: "analyzing", progress: null, previous, nodesPerSecond: null });
@@ -143,7 +148,7 @@ export function useEngineAnalysis(
           }
           const progress = convert(update);
           if (progress !== null && isCurrent()) {
-            const deepest = cacheEngineAnalysisProgress(encodedMoves, settings, progress);
+            const deepest = cacheEngineAnalysisProgress(variant, encodedMoves, settings, progress);
             active.retained = deepest;
             remember(positionKey, deepest);
             publish({
@@ -164,7 +169,7 @@ export function useEngineAnalysis(
           }
           const report = convert(response);
           if (report !== null && isCurrent()) {
-            const deepest = cacheEngineAnalysisResult(encodedMoves, settings, report);
+            const deepest = cacheEngineAnalysisResult(variant, encodedMoves, settings, report);
             remember(positionKey, deepest);
             activeRef.current = null;
             publish({ status: "ready", report: deepest });
@@ -173,7 +178,7 @@ export function useEngineAnalysis(
         onFailure: fail,
       });
     },
-    [client, encodedMoves, positionKey, publish, remember],
+    [client, encodedMoves, positionKey, publish, remember, variant],
   );
 
   const cancel = useCallback(() => {
@@ -188,7 +193,7 @@ export function useEngineAnalysis(
   }, [publish]);
 
   const evaluations = encodedMoves.map((_move, ply) => {
-    const key = encodedMoves.slice(0, ply).join(",");
+    const key = variantKey + encodedMoves.slice(0, ply).join(",");
     return reportsByPosition.get(key)?.evaluationHalfPoints ?? null;
   });
   evaluations.push(reportsByPosition.get(positionKey)?.evaluationHalfPoints ?? null);

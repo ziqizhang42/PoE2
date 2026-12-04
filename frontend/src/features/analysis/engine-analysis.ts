@@ -9,6 +9,8 @@ export interface EngineCandidateLine {
   /** Signed half-points normalized to Player 1. */
   readonly evaluationHalfPoints: number;
   readonly principalVariation: readonly Square[];
+  /** The evaluation is the result of perfect play, not an estimate. */
+  readonly exact: boolean;
 }
 
 export interface EngineAnalysisReport {
@@ -18,6 +20,8 @@ export interface EngineAnalysisReport {
   readonly completedDepth: number;
   readonly nodes: number;
   readonly principalVariation: readonly Square[];
+  /** The first line's `exact`. */
+  readonly exact: boolean;
   /** Engine-ranked root alternatives. The top-level fields alias the first line. */
   readonly lines: readonly [EngineCandidateLine, ...EngineCandidateLine[]];
   readonly engineVersion: string;
@@ -59,6 +63,24 @@ export function visibleEngineReport(state: EngineAnalysisState): EngineAnalysisR
     return state.previous;
   }
   return null;
+}
+
+/**
+ * Which of two reports on one position to keep: an exact one over an
+ * estimate, else the one that searched more, else the newer, which on the 5×5
+ * board carries the longer best line.
+ */
+export function betterEngineReport(
+  current: EngineAnalysisReport | undefined,
+  candidate: EngineAnalysisReport,
+): EngineAnalysisReport {
+  if (current === undefined) {
+    return candidate;
+  }
+  if (current.exact !== candidate.exact) {
+    return candidate.exact ? candidate : current;
+  }
+  return candidate.nodes >= current.nodes ? candidate : current;
 }
 
 export function isEngineAnalysisBusy(state: EngineAnalysisState): boolean {

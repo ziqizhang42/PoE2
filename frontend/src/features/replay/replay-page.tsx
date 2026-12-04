@@ -121,6 +121,7 @@ function Replay({ game }: { game: GameReplay }) {
   const finalMarginHalfPoints = marginHalfPoints(finalScores, variant.handicapHalfPoints);
   const engineReady = engineSupports(variant);
   const gameAnalysis = useGameAnalysis({
+    variant,
     moves: game.moves,
     terminalEvaluationHalfPoints: boardFull ? finalMarginHalfPoints : null,
   });
@@ -132,7 +133,7 @@ function Replay({ game }: { game: GameReplay }) {
   const analyzeReplayPosition = analysis.analyzePosition;
   const cancelReplayAnalysis = analysis.cancel;
   // Positions off the game have no place in the game's analysis.
-  const branchEngine = useEngineAnalysis(path);
+  const branchEngine = useEngineAnalysis(variant, path);
   const analyzeBranch = branchEngine.analyze;
   const cancelBranch = branchEngine.cancel;
   const { settings, saveSettings } = useEngineSettings();

@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { parseSquare, type Square } from "@poe2/rules";
+import { parseSquare, STANDARD_VARIANT, type Square } from "@poe2/rules";
 
 import { engineSuccess, FakeEngineClient } from "../../test/engine.ts";
 import { clearEngineAnalysisCache } from "../analysis/engine-analysis-cache.ts";
@@ -22,7 +22,11 @@ describe("useGameAnalysis", () => {
     const client = new FakeEngineClient();
     const { result } = renderHook(() =>
       useGameAnalysis(
-        { moves: [square("d4"), square("a1")], terminalEvaluationHalfPoints: null },
+        {
+          variant: STANDARD_VARIANT,
+          moves: [square("d4"), square("a1")],
+          terminalEvaluationHalfPoints: null,
+        },
         client,
       ),
     );
@@ -81,7 +85,11 @@ describe("useGameAnalysis", () => {
     const client = new FakeEngineClient();
     const { result } = renderHook(() =>
       useGameAnalysis(
-        { moves: [square("d4"), square("a1")], terminalEvaluationHalfPoints: -7 },
+        {
+          variant: STANDARD_VARIANT,
+          moves: [square("d4"), square("a1")],
+          terminalEvaluationHalfPoints: -7,
+        },
         client,
       ),
     );
@@ -126,7 +134,11 @@ describe("useGameAnalysis", () => {
     const client = new FakeEngineClient();
     const { result } = renderHook(() =>
       useGameAnalysis(
-        { moves: [square("d4"), square("a1")], terminalEvaluationHalfPoints: null },
+        {
+          variant: STANDARD_VARIANT,
+          moves: [square("d4"), square("a1")],
+          terminalEvaluationHalfPoints: null,
+        },
         client,
       ),
     );
@@ -151,7 +163,11 @@ describe("useGameAnalysis", () => {
     const client = new FakeEngineClient();
     const { result } = renderHook(() =>
       useGameAnalysis(
-        { moves: [square("d4"), square("a1")], terminalEvaluationHalfPoints: null },
+        {
+          variant: STANDARD_VARIANT,
+          moves: [square("d4"), square("a1")],
+          terminalEvaluationHalfPoints: null,
+        },
         client,
       ),
     );

@@ -2,6 +2,7 @@ import { useId, useState, type CSSProperties } from "react";
 
 import { Button } from "../../ui/button.tsx";
 import { Modal } from "../../ui/modal.tsx";
+import { browserEngineClient } from "./browser-engine-client.ts";
 import {
   ANALYSIS_TIME_CHOICES,
   analysisTimeAt,
@@ -19,16 +20,22 @@ export function AnalysisSettingsDialog({
   settings,
   onSave,
   onDismiss,
+  onRestart = () => {
+    browserEngineClient.restart();
+  },
 }: {
   readonly dialogId?: string;
   readonly settings: EngineSettings;
   readonly onSave: (settings: EngineSettings) => void;
   readonly onDismiss: () => void;
+  readonly onRestart?: () => void;
 }) {
   const titleId = useId();
   const candidateId = useId();
   const candidateDescriptionId = useId();
+  const restartTitleId = useId();
   const [draft, setDraft] = useState(settings);
+  const [restarted, setRestarted] = useState(false);
 
   return (
     <Modal
@@ -95,6 +102,32 @@ export function AnalysisSettingsDialog({
               setDraft({ ...draft, gameAnalysisTimeMs });
             }}
           />
+          <section
+            aria-labelledby={restartTitleId}
+            className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5"
+          >
+            <div>
+              <h3 id={restartTitleId} className="font-display text-sm font-semibold text-ink">
+                Restart engine
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-ink-3">
+                Stops whatever the engine is working on and loads it afresh, freeing its memory. A
+                search in progress starts over.
+              </p>
+              <p role="status" className="mt-1 text-xs text-ink-2">
+                {restarted ? "Engine restarted." : ""}
+              </p>
+            </div>
+            <Button
+              className="shrink-0"
+              onClick={() => {
+                onRestart();
+                setRestarted(true);
+              }}
+            >
+              Restart
+            </Button>
+          </section>
         </div>
 
         <div className="mt-6 flex items-center justify-end gap-2 border-t border-line pt-4">

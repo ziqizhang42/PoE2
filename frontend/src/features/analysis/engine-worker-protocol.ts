@@ -1,9 +1,9 @@
-import type { AnalysisRequest, AnalysisResponse, AnalysisSuccess } from "@poe2/engine-wasm";
+import type { EngineRequest, EngineResponse, EngineSuccess } from "./engine-contract.ts";
 
 export type EngineWorkerCommand = {
   readonly type: "analyze";
   readonly requestId: number;
-  readonly request: AnalysisRequest;
+  readonly request: EngineRequest;
 };
 
 export type EngineWorkerEvent =
@@ -11,14 +11,14 @@ export type EngineWorkerEvent =
   | {
       readonly type: "progress";
       readonly requestId: number;
-      readonly update: AnalysisSuccess;
+      readonly update: EngineSuccess;
       /** Monotonic wall time since the synchronous search started in the Worker. */
       readonly elapsedMs: number;
     }
   | {
       readonly type: "result";
       readonly requestId: number;
-      readonly response: AnalysisResponse;
+      readonly response: EngineResponse;
     }
   | {
       readonly type: "failure";

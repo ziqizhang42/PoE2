@@ -170,13 +170,20 @@ export function EngineReport({
         Best move <b className="num font-semibold text-ink">{formatSquare(report.bestMove)}</b>
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Chip>
-          depth <span className="num ml-1">{report.completedDepth}</span>
-        </Chip>
-        <Chip>
-          <span className="num">{formatNodes(report.nodes)}</span>&nbsp;nodes
-        </Chip>
-        {nodesPerSecond === undefined ? null : (
+        {report.exact ? (
+          // A solved position has no depth or search rate worth reporting.
+          <Chip>exact</Chip>
+        ) : (
+          <>
+            <Chip>
+              depth <span className="num ml-1">{report.completedDepth}</span>
+            </Chip>
+            <Chip>
+              <span className="num">{formatNodes(report.nodes)}</span>&nbsp;nodes
+            </Chip>
+          </>
+        )}
+        {nodesPerSecond === undefined || report.exact ? null : (
           <Chip>
             <span className="num">
               {nodesPerSecond === null ? "—" : formatNodesPerSecond(nodesPerSecond)}
@@ -192,7 +199,10 @@ export function EngineReport({
             const selectedLine = line.rank === selected.rank;
             const loss = candidateLossHalfPoints(report, line, rootPlayer);
             const standing = formatEngineEvaluation(line.evaluationHalfPoints);
-            const cost = line.rank === 1 ? "best line" : `estimated cost ${formatHalfPoints(loss)}`;
+            const cost =
+              line.rank === 1
+                ? "best line"
+                : `${line.exact ? "costs" : "estimated cost"} ${formatHalfPoints(loss)}`;
             const principalVariation = variationOf(line);
             const principalVariationLabel = principalVariation.map(formatSquare).join(" ");
             const selectedTone =
@@ -291,7 +301,9 @@ export function EngineReport({
                       })}
                     </span>
                     <span aria-hidden="true" className="mt-0.5 block text-xs text-ink-3">
-                      {line.rank === 1 ? "Best line" : `Est. cost ${formatHalfPoints(loss)}`}
+                      {line.rank === 1
+                        ? "Best line"
+                        : `${line.exact ? "Costs" : "Est. cost"} ${formatHalfPoints(loss)}`}
                     </span>
                   </span>
                 </div>

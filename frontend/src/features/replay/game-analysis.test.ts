@@ -35,12 +35,14 @@ function point(
     lines: [
       {
         rank: 1,
+        exact: false,
         move: square(bestMove),
         equivalentMoves: equivalentMoves.map(square),
         evaluationHalfPoints,
         principalVariation: [square(bestMove)],
       },
     ],
+    exact: false,
     engineVersion: "0.2.0",
     apiVersion: 1,
   };

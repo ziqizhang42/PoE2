@@ -83,4 +83,26 @@ describe("AnalysisSettingsDialog", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
     expect(onSave).not.toHaveBeenCalled();
   });
+
+  it("restarts the engine at once, without saving or closing", async () => {
+    const onSave = vi.fn();
+    const onDismiss = vi.fn();
+    const onRestart = vi.fn();
+    render(
+      <AnalysisSettingsDialog
+        settings={DEFAULT_ENGINE_SETTINGS}
+        onSave={onSave}
+        onDismiss={onDismiss}
+        onRestart={onRestart}
+      />,
+    );
+
+    expect(screen.queryByText("Engine restarted.")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Restart" }));
+
+    expect(onRestart).toHaveBeenCalledOnce();
+    expect(screen.getByText("Engine restarted.")).toHaveAttribute("role", "status");
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
 });

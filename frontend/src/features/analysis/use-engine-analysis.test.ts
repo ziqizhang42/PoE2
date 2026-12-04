@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { parseSquare, type Square } from "@poe2/rules";
+import { parseSquare, STANDARD_VARIANT, type Square } from "@poe2/rules";
 
 import { engineSuccess, FakeEngineClient, TEST_ENGINE_VERSION } from "../../test/engine.ts";
 import { MAX_ANALYSIS_TIME_MS } from "./analysis-settings.ts";
@@ -21,7 +21,9 @@ describe("useEngineAnalysis", () => {
 
   it("streams and commits a Multi-PV position search", () => {
     const client = new FakeEngineClient();
-    const { result } = renderHook(() => useEngineAnalysis([square("d4")], client));
+    const { result } = renderHook(() =>
+      useEngineAnalysis(STANDARD_VARIANT, [square("d4")], client),
+    );
 
     expect(result.current.state).toEqual({ status: "idle" });
     expect(result.current.evaluations).toEqual([null, null]);
@@ -83,7 +85,7 @@ describe("useEngineAnalysis", () => {
 
   it("terminates a search and keeps its latest completed depth", () => {
     const client = new FakeEngineClient();
-    const { result } = renderHook(() => useEngineAnalysis([], client));
+    const { result } = renderHook(() => useEngineAnalysis(STANDARD_VARIANT, [], client));
 
     act(() => {
       result.current.analyze({ candidateCount: 1, searchTimeMs: 20_000 });
@@ -101,7 +103,7 @@ describe("useEngineAnalysis", () => {
 
   it("finishes a 12-hour maximum search as soon as the engine returns a solution", () => {
     const client = new FakeEngineClient();
-    const { result } = renderHook(() => useEngineAnalysis([], client));
+    const { result } = renderHook(() => useEngineAnalysis(STANDARD_VARIANT, [], client));
 
     act(() => {
       result.current.analyze({ candidateCount: 1, searchTimeMs: MAX_ANALYSIS_TIME_MS });
@@ -120,7 +122,7 @@ describe("useEngineAnalysis", () => {
 
   it("shows a new stream from depth one while retaining a stronger cached result", () => {
     const client = new FakeEngineClient();
-    const { result } = renderHook(() => useEngineAnalysis([], client));
+    const { result } = renderHook(() => useEngineAnalysis(STANDARD_VARIANT, [], client));
 
     act(() => {
       result.current.analyze({ candidateCount: 1, searchTimeMs: 1_000 });
@@ -153,7 +155,8 @@ describe("useEngineAnalysis", () => {
   it("cancels and clears a stale result when the board line changes", () => {
     const client = new FakeEngineClient();
     const { result, rerender } = renderHook(
-      ({ moves }: { readonly moves: readonly Square[] }) => useEngineAnalysis(moves, client),
+      ({ moves }: { readonly moves: readonly Square[] }) =>
+        useEngineAnalysis(STANDARD_VARIANT, moves, client),
       { initialProps: { moves: [square("d4")] } },
     );
 
@@ -169,7 +172,8 @@ describe("useEngineAnalysis", () => {
   it("reuses a completed result when the same position and settings return", () => {
     const client = new FakeEngineClient();
     const { result, rerender } = renderHook(
-      ({ moves }: { readonly moves: readonly Square[] }) => useEngineAnalysis(moves, client),
+      ({ moves }: { readonly moves: readonly Square[] }) =>
+        useEngineAnalysis(STANDARD_VARIANT, moves, client),
       { initialProps: { moves: [square("d4")] } },
     );
 
@@ -195,7 +199,8 @@ describe("useEngineAnalysis", () => {
   it("keeps analyzed prefixes on the visible line while navigating", () => {
     const client = new FakeEngineClient();
     const { result, rerender } = renderHook(
-      ({ moves }: { readonly moves: readonly Square[] }) => useEngineAnalysis(moves, client),
+      ({ moves }: { readonly moves: readonly Square[] }) =>
+        useEngineAnalysis(STANDARD_VARIANT, moves, client),
       { initialProps: { moves: [square("d4")] } },
     );
 
@@ -212,5 +217,41 @@ describe("useEngineAnalysis", () => {
     expect(result.current.evaluations).toEqual([null, 5, -2]);
     rerender({ moves: [square("d4")] });
     expect(result.current.evaluations).toEqual([null, 5]);
+  });
+
+  it("asks for the 5×5 board, then swaps in the full best line when the search ends", () => {
+    const client = new FakeEngineClient();
+    const fiveByFive = { boardSize: 5, handicapHalfPoints: 16 };
+    const { result } = renderHook(() => useEngineAnalysis(fiveByFive, [square("c3")], client));
+
+    act(() => {
+      result.current.analyze({ candidateCount: 1, searchTimeMs: 1_000 });
+    });
+    expect(client.searches[0]?.request).toMatchObject({ boardSize: 5, handicapHalfPoints: 16 });
+
+    act(() => {
+      client.searches[0]?.callbacks.onStarted();
+      client.searches[0]?.callbacks.onProgress(
+        engineSuccess("b2", 0, { exact: true, nodes: 0 }),
+        40,
+      );
+    });
+    expect(result.current.state).toMatchObject({ progress: { exact: true } });
+
+    act(() => {
+      client.searches[0]?.callbacks.onResult(
+        engineSuccess("b2", 0, { exact: true, nodes: 0, principalVariation: ["b2", "d4", "e5"] }),
+      );
+    });
+    expect(result.current.state).toMatchObject({
+      status: "ready",
+      report: { exact: true, principalVariation: [square("b2"), square("d4"), square("e5")] },
+    });
+
+    act(() => {
+      result.current.analyze({ candidateCount: 1, searchTimeMs: 60_000 });
+    });
+    // An exact answer needs no longer search.
+    expect(client.searches).toHaveLength(1);
   });
 });

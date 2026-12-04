@@ -1,26 +1,61 @@
-import type { AnalysisError, AnalysisRequest, AnalysisSuccess, Move } from "@poe2/engine-wasm";
-import { formatSquare, parseSquare, type Square } from "@poe2/rules";
+import type { AnalysisError, Move } from "@poe2/engine-wasm";
+import {
+  BOARD_SIZE,
+  formatSquare,
+  parseSquare,
+  PLAYER_TWO_HANDICAP_HALF_POINTS,
+  type Square,
+  type Variant,
+} from "@poe2/rules";
 
 import type { PositionAnalysisSettings } from "./analysis-settings.ts";
+import type { EngineBoardSize, EngineRequest, EngineSuccess } from "./engine-contract.ts";
 import type { EngineAnalysisReport, EngineCandidateLine } from "./engine-analysis.ts";
 
 export function encodeEngineMoves(moves: readonly Square[]): readonly Move[] {
   return moves.map((move) => formatSquare(move) as Move);
 }
 
+/**
+ * The engine's defaults are the standard game, so a standard request leaves
+ * the board and handicap out and reads the same to every engine version.
+ */
 export function engineAnalysisRequest(
+  variant: Variant,
   moves: readonly Move[],
   settings: PositionAnalysisSettings,
-): AnalysisRequest {
+): EngineRequest {
   return {
     moves,
     searchTimeMs: settings.searchTimeMs,
     multiPv: settings.candidateCount,
+    ...(variant.boardSize === BOARD_SIZE ? {} : { boardSize: engineBoardSize(variant.boardSize) }),
+    ...(variant.handicapHalfPoints === PLAYER_TWO_HANDICAP_HALF_POINTS
+      ? {}
+      : { handicapHalfPoints: variant.handicapHalfPoints }),
   };
 }
 
-export function engineAnalysisReport(success: AnalysisSuccess): EngineAnalysisReport {
-  const lines = success.lines.map(engineCandidateLine);
+/** Reads a search of a `boardSize` board, refusing any square off it. */
+export function engineAnalysisReport(
+  success: EngineSuccess,
+  boardSize: number,
+): EngineAnalysisReport {
+  const engineSquare = (move: Move): Square => {
+    const square = parseSquare(move, boardSize);
+    if (square === null) {
+      throw new TypeError(`The engine returned an invalid square: ${move}`);
+    }
+    return square;
+  };
+  const lines = success.lines.map((line): EngineCandidateLine => ({
+    rank: line.rank,
+    move: engineSquare(line.move),
+    equivalentMoves: line.equivalentMoves.map(engineSquare),
+    evaluationHalfPoints: line.evaluationHalfPoints,
+    principalVariation: line.principalVariation.map(engineSquare),
+    exact: line.exact === true,
+  }));
   const first = lines[0];
   if (first === undefined) {
     throw new TypeError("The engine returned a successful search without a candidate line.");
@@ -32,6 +67,7 @@ export function engineAnalysisReport(success: AnalysisSuccess): EngineAnalysisRe
     completedDepth: success.completedDepth,
     nodes: success.nodes,
     principalVariation: success.principalVariation.map(engineSquare),
+    exact: success.exact === true,
     lines: [first, ...lines.slice(1)],
     engineVersion: success.engineVersion,
     apiVersion: success.apiVersion,
@@ -49,20 +85,9 @@ export function invalidEngineResponse(error: unknown): string {
     : "The engine returned an invalid response.";
 }
 
-function engineCandidateLine(line: AnalysisSuccess["lines"][number]): EngineCandidateLine {
-  return {
-    rank: line.rank,
-    move: engineSquare(line.move),
-    equivalentMoves: line.equivalentMoves.map(engineSquare),
-    evaluationHalfPoints: line.evaluationHalfPoints,
-    principalVariation: line.principalVariation.map(engineSquare),
-  };
-}
-
-function engineSquare(move: Move): Square {
-  const square = parseSquare(move);
-  if (square === null) {
-    throw new TypeError(`The engine returned an invalid square: ${move}`);
+function engineBoardSize(size: number): EngineBoardSize {
+  if (size === 5 || size === 7) {
+    return size;
   }
-  return square;
+  throw new RangeError(`The engine cannot analyze a ${String(size)}×${String(size)} board.`);
 }

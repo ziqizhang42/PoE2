@@ -1,4 +1,4 @@
-import type { AnalysisRequest, AnalysisSuccess, Move } from "@poe2/engine-wasm";
+import type { AnalysisSuccess, Move } from "@poe2/engine-wasm";
 
 import {
   browserEngineClient,
@@ -6,6 +6,7 @@ import {
   type EngineSearchCallbacks,
   type EngineSearchHandle,
 } from "../features/analysis/browser-engine-client.ts";
+import type { EngineRequest, EngineSuccess } from "../features/analysis/engine-contract.ts";
 import { clearEngineAnalysisCache } from "../features/analysis/engine-analysis-cache.ts";
 import type {
   EngineWorkerCommand,
@@ -17,7 +18,7 @@ export const TEST_ENGINE_VERSION: AnalysisSuccess["engineVersion"] = "0.4.0";
 export const TEST_ENGINE_API_VERSION: AnalysisSuccess["apiVersion"] = 1;
 
 export interface FakeEngineSearch {
-  readonly request: AnalysisRequest;
+  readonly request: EngineRequest;
   readonly callbacks: EngineSearchCallbacks;
   canceled: boolean;
 }
@@ -25,7 +26,7 @@ export interface FakeEngineSearch {
 export class FakeEngineClient implements AnalysisEngineClient {
   readonly searches: FakeEngineSearch[] = [];
 
-  analyze(request: AnalysisRequest, callbacks: EngineSearchCallbacks): EngineSearchHandle {
+  analyze(request: EngineRequest, callbacks: EngineSearchCallbacks): EngineSearchHandle {
     const search: FakeEngineSearch = { request, callbacks, canceled: false };
     this.searches.push(search);
     return {
@@ -87,20 +88,30 @@ export function installEngineWorkerProbe(): () => void {
 export function engineSuccess(
   move: Move = "d4",
   evaluationHalfPoints = 0,
-  options: { readonly completedDepth?: number; readonly nodes?: number } = {},
-): AnalysisSuccess {
+  options: {
+    readonly completedDepth?: number;
+    readonly nodes?: number;
+    /** Marks the result exact, as engine 0.7.0 does on the 5×5 board. */
+    readonly exact?: boolean;
+    readonly principalVariation?: readonly Move[];
+  } = {},
+): EngineSuccess {
+  const principalVariation = options.principalVariation ?? [move];
+  const exact = options.exact === undefined ? {} : { exact: options.exact };
   return {
     ok: true,
     bestMove: move,
     evaluationHalfPoints,
-    principalVariation: [move],
+    principalVariation,
+    ...exact,
     lines: [
       {
         rank: 1,
         move,
         equivalentMoves: [move],
         evaluationHalfPoints,
-        principalVariation: [move],
+        principalVariation,
+        ...exact,
       },
     ],
     completedDepth: options.completedDepth ?? 5,
