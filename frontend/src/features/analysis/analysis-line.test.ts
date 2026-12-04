@@ -4,6 +4,7 @@ import { formatSquare, parseSquare, type Square } from "@poe2/rules";
 
 import {
   analysisLine,
+  followAnalysisLine,
   playAnalysisMove,
   redoAnalysisMove,
   resetAnalysisLine,
@@ -73,5 +74,30 @@ describe("analysis line", () => {
 
     expect(reset.game.moves).toEqual([]);
     expect(reset.future).toEqual([]);
+  });
+});
+
+describe("following an engine line", () => {
+  it("keeps the position and makes the line the redo path", () => {
+    const line = analysisLine([square("d4"), square("a1")]);
+    const followed = followAnalysisLine(line, [square("e4"), square("a2")]);
+
+    expect(notation(followed)).toEqual(["d4", "a1"]);
+    expect(followed.future.map(formatSquare)).toEqual(["e4", "a2"]);
+    expect(notation(redoAnalysisMove(followed))).toEqual(["d4", "a1", "e4"]);
+  });
+
+  it("replaces an undone variation, as playing a move would", () => {
+    const line = undoAnalysisMove(analysisLine([square("d4"), square("a1")]));
+    const followed = followAnalysisLine(line, [square("g7")]);
+
+    expect(followed.future.map(formatSquare)).toEqual(["g7"]);
+  });
+
+  it("ignores a line that is not legal from this position", () => {
+    const line = analysisLine([square("d4"), square("a1")]);
+
+    expect(followAnalysisLine(line, [square("a1")])).toBe(line);
+    expect(followAnalysisLine(line, [])).toBe(line);
   });
 });

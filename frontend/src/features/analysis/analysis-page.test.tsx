@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { allSquares, formatSquare } from "@poe2/rules";
 
-import { createFakeAuthClient, createTestRuntime } from "../../test/fakes.ts";
+import {
+  createFakeAuthClient,
+  createFakeMotionPreference,
+  createTestRuntime,
+  type TestRuntime,
+} from "../../test/fakes.ts";
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
 import { ANALYSIS_TIME_CHOICES } from "./analysis-settings.ts";
@@ -22,6 +27,50 @@ async function openAnalysis(path = "/analysis"): Promise<void> {
 
 function square(name: string): HTMLElement {
   return screen.getByRole("gridcell", { name: new RegExp(`^${name},`, "u") });
+}
+
+type EngineMove = NonNullable<Parameters<typeof engineSuccess>[0]>;
+
+/** Opens the board, turns the engine on, and has it report one line. */
+async function openWithEngineLine(
+  app: TestRuntime,
+  path: string,
+  line: readonly [EngineMove, ...EngineMove[]],
+): Promise<void> {
+  renderApp(app, path);
+  await screen.findByRole("heading", { name: "Analysis board", level: 1 });
+  await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
+  await waitFor(() => {
+    expect(EngineWorkerProbe.instances).toHaveLength(1);
+  });
+  const worker = EngineWorkerProbe.instances[0];
+  const requestId = worker?.posted[0]?.requestId;
+  if (worker === undefined || requestId === undefined) {
+    throw new Error("The engine Worker did not receive an analysis request.");
+  }
+  const [first] = line;
+  act(() => {
+    worker.emit({ type: "started", requestId });
+    worker.emit({
+      type: "progress",
+      requestId,
+      update: {
+        ...engineSuccess(first, 4),
+        principalVariation: [...line],
+        lines: [
+          {
+            rank: 1,
+            move: first,
+            equivalentMoves: [first],
+            evaluationHalfPoints: 4,
+            principalVariation: [...line],
+          },
+        ],
+      },
+      elapsedMs: 250,
+    });
+  });
+  await screen.findByRole("group", { name: "Line 1 moves" });
 }
 
 describe("analysis page", () => {
@@ -120,6 +169,90 @@ describe("analysis page", () => {
       );
       expect(screen.getByRole("gridcell", { name: /e4.+engine candidate rank 1/u })).toBeVisible();
       expect(screen.queryByRole("button", { name: "Engine evaluation" })).not.toBeInTheDocument();
+    } finally {
+      restoreWorker();
+    }
+  });
+
+  it("plays a clicked engine line onto the board a move at a time, then searches its end", async () => {
+    const restoreWorker = installEngineWorkerProbe();
+    const app = runtime();
+
+    try {
+      await openWithEngineLine(app, "/analysis?moves=d4,a1", ["e4", "a2", "f4"]);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Play line 1 through a2, move 2 of 3" }),
+      );
+
+      // The first move answers the click at once; the search waits for the end.
+      expect(window.location.search).toBe("?moves=d4,a1,e4");
+      expect(screen.getByText("Searching this position…")).toBeInTheDocument();
+      expect(EngineWorkerProbe.instances).toHaveLength(1);
+
+      act(() => {
+        app.clock.fire();
+      });
+
+      expect(window.location.search).toBe("?moves=d4,a1,e4,a2");
+      expect(
+        screen.getByRole("gridcell", { name: /a2, Player 2, last move/u }),
+      ).toBeInTheDocument();
+      // The rest of the engine line stays ahead, one redo away.
+      expect(screen.getByRole("button", { name: "Redo f4" })).toBeEnabled();
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(2);
+      });
+      expect(EngineWorkerProbe.instances[1]?.posted[0]?.request.moves).toEqual([
+        "d4",
+        "a1",
+        "e4",
+        "a2",
+      ]);
+    } finally {
+      restoreWorker();
+    }
+  });
+
+  it("jumps straight to the clicked move when motion is reduced", async () => {
+    const restoreWorker = installEngineWorkerProbe();
+    const app = createTestRuntime({
+      authClient: createFakeAuthClient({ fetchSession: async () => null }),
+      motion: createFakeMotionPreference(true),
+    });
+
+    try {
+      await openWithEngineLine(app, "/analysis?moves=d4,a1", ["e4", "a2", "f4"]);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Play line 1 through a2, move 2 of 3" }),
+      );
+
+      expect(window.location.search).toBe("?moves=d4,a1,e4,a2");
+      expect(app.clock.pending()).toHaveLength(0);
+    } finally {
+      restoreWorker();
+    }
+  });
+
+  it("stops a line that is playing out when a move is made by hand", async () => {
+    const restoreWorker = installEngineWorkerProbe();
+    const app = runtime();
+
+    try {
+      await openWithEngineLine(app, "/analysis", ["d4", "a1", "e4"]);
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Play line 1 through e4, move 3 of 3" }),
+      );
+      expect(window.location.search).toBe("?moves=d4");
+
+      await userEvent.click(square("g7"));
+      act(() => {
+        app.clock.fire();
+      });
+
+      expect(window.location.search).toBe("?moves=d4,g7");
     } finally {
       restoreWorker();
     }

@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type PointerEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 
 import { formatSquare, type Player, type Square } from "@poe2/rules";
 
@@ -26,6 +33,7 @@ export function AnalysisReadout({
   rootMoves,
   selectedRank = 1,
   onSelectLine,
+  onPlayLine,
   controls,
 }: {
   readonly state: EngineAnalysisState;
@@ -34,6 +42,8 @@ export function AnalysisReadout({
   readonly rootMoves?: readonly Square[];
   readonly selectedRank?: number;
   readonly onSelectLine?: (rank: number) => void;
+  /** Plays a line onto the board through the clicked move. */
+  readonly onPlayLine?: (moves: readonly Square[], through: number) => void;
   readonly controls?: EngineAnalysisCardControls | undefined;
 }) {
   const report = visibleEngineReport(state);
@@ -73,6 +83,7 @@ export function AnalysisReadout({
               selectedRank={selectedRank}
               {...(state.status === "analyzing" ? { nodesPerSecond: state.nodesPerSecond } : {})}
               {...(onSelectLine === undefined ? {} : { onSelectLine })}
+              {...(onPlayLine === undefined ? {} : { onPlayLine })}
             />
           </div>
         )}
@@ -88,6 +99,7 @@ export function EngineReport({
   selectedRank,
   nodesPerSecond,
   onSelectLine,
+  onPlayLine,
 }: {
   readonly report: EngineAnalysisReport;
   readonly rootPlayer: Player;
@@ -96,6 +108,8 @@ export function EngineReport({
   readonly selectedRank: number;
   readonly nodesPerSecond?: number | null;
   readonly onSelectLine?: (rank: number) => void;
+  /** Plays a line onto the board through the clicked move; its moves become buttons. */
+  readonly onPlayLine?: (moves: readonly Square[], through: number) => void;
 }) {
   const evaluation = formatEngineEvaluation(report.evaluationHalfPoints);
   const selected = candidateLineAt(report, selectedRank);
@@ -129,12 +143,15 @@ export function EngineReport({
   }, [hovered]);
 
   const previewable = rootMoves !== undefined;
+  const show = (rank: number, index: number, anchor: HTMLElement): void => {
+    setHovered({ rank, index, anchor });
+  };
   const enter =
     (rank: number, index: number) =>
-    (event: PointerEvent<HTMLSpanElement>): void => {
-      // Touch has no hover; a tap selects the line instead.
+    (event: PointerEvent<HTMLElement>): void => {
+      // Touch has no hover; a tap acts on the move instead.
       if (event.pointerType !== "touch") {
-        setHovered({ rank, index, anchor: event.currentTarget });
+        show(rank, index, event.currentTarget);
       }
     };
   const leave = (): void => {
@@ -181,61 +198,105 @@ export function EngineReport({
             const principalVariationLabel = principalVariation.map(formatSquare).join(" ");
             const selectedTone =
               rootPlayer === 1 ? "border-pen-1 bg-pen-1-soft" : "border-pen-2 bg-pen-2-soft";
+            const label = `Line ${String(line.rank)}`;
             return (
-              <button
-                key={line.rank}
-                type="button"
-                aria-pressed={selectedLine}
-                aria-label={`Line ${String(line.rank)}, evaluation ${standing}, principal variation ${principalVariationLabel}, ${cost}`}
-                onClick={() => {
-                  onSelectLine?.(line.rank);
-                }}
-                className={`grid w-full grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2 rounded-md border px-3 py-2.5 text-left transition-colors ${
-                  selectedLine ? selectedTone : "border-line bg-sunken hover:border-ink-3"
-                }`}
-              >
-                <span
-                  data-engine-rank={line.rank}
-                  data-root-player={rootPlayer}
-                  data-selected={selectedLine ? "true" : "false"}
-                  className="engine-candidate-rank num flex size-6 items-center justify-center rounded-full border font-bold shadow-lift"
-                >
-                  {line.rank}
-                </span>
-                <span
-                  className={`num min-w-[4rem] rounded-sm border border-line bg-surface px-2 py-1 text-center text-sm font-semibold shadow-lift ${engineEvaluationToneClass(
-                    line.evaluationHalfPoints,
-                  )}`}
-                >
-                  {standing}
-                </span>
-                <span className="min-w-0">
-                  <span className="num flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm leading-relaxed">
-                    {principalVariation.map((move, index) => (
-                      <span
-                        key={`${String(index)}-${formatSquare(move)}`}
-                        {...(previewable
-                          ? { onPointerEnter: enter(line.rank, index), onPointerLeave: leave }
-                          : {})}
-                        className={`${index === 0 ? "font-semibold text-ink" : "text-ink-2"} ${
+              // The select button lies under the row so the moves can be
+              // buttons of their own beside it, not nested inside it.
+              <div key={line.rank} className="group relative">
+                <button
+                  type="button"
+                  aria-pressed={selectedLine}
+                  aria-label={`${label}, evaluation ${standing}, principal variation ${principalVariationLabel}, ${cost}`}
+                  onClick={() => {
+                    onSelectLine?.(line.rank);
+                  }}
+                  className={`absolute inset-0 w-full rounded-md border transition-colors ${
+                    selectedLine ? selectedTone : "border-line bg-sunken group-hover:border-ink-3"
+                  }`}
+                />
+                <div className="pointer-events-none relative grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2 px-3 py-2.5">
+                  <span
+                    aria-hidden="true"
+                    data-engine-rank={line.rank}
+                    data-root-player={rootPlayer}
+                    data-selected={selectedLine ? "true" : "false"}
+                    className="engine-candidate-rank num flex size-6 items-center justify-center rounded-full border font-bold shadow-lift"
+                  >
+                    {line.rank}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`num min-w-[4rem] rounded-sm border border-line bg-surface px-2 py-1 text-center text-sm font-semibold shadow-lift ${engineEvaluationToneClass(
+                      line.evaluationHalfPoints,
+                    )}`}
+                  >
+                    {standing}
+                  </span>
+                  <span className="min-w-0">
+                    <span
+                      {...(onPlayLine === undefined
+                        ? { "aria-hidden": true }
+                        : { role: "group", "aria-label": `${label} moves` })}
+                      className="num flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm leading-relaxed"
+                    >
+                      {principalVariation.map((move, index) => {
+                        const square = formatSquare(move);
+                        const shown = hovered?.rank === line.rank && hovered.index === index;
+                        const tone = `${index === 0 ? "font-semibold text-ink" : "text-ink-2"} pointer-events-auto -mx-1 rounded-sm px-1 transition-colors ${
                           previewable
-                            ? `-mx-1 rounded-sm px-1 transition-colors hover:bg-surface hover:text-ink hover:shadow-[inset_0_0_0_1px_var(--line)] ${
-                                hovered?.rank === line.rank && hovered.index === index
-                                  ? "bg-surface text-ink"
-                                  : ""
-                              }`
+                            ? `hover:bg-surface hover:text-ink hover:shadow-[inset_0_0_0_1px_var(--line)] ${shown ? "bg-surface text-ink" : ""}`
                             : ""
-                        }`}
-                      >
-                        {formatSquare(move)}
-                      </span>
-                    ))}
+                        }`;
+                        const hover = previewable
+                          ? { onPointerEnter: enter(line.rank, index), onPointerLeave: leave }
+                          : {};
+
+                        return onPlayLine === undefined ? (
+                          // Without a board to play on, a move still selects its line.
+                          <span
+                            key={`${String(index)}-${square}`}
+                            {...hover}
+                            onClick={() => {
+                              onSelectLine?.(line.rank);
+                            }}
+                            className={`${tone} cursor-pointer`}
+                          >
+                            {square}
+                          </span>
+                        ) : (
+                          <button
+                            key={`${String(index)}-${square}`}
+                            type="button"
+                            // One tab stop per line; arrows move between its moves.
+                            tabIndex={index === 0 ? 0 : -1}
+                            aria-label={`Play ${label.toLowerCase()} through ${square}, move ${String(index + 1)} of ${String(principalVariation.length)}`}
+                            {...hover}
+                            {...(previewable
+                              ? {
+                                  onFocus: (event: FocusEvent<HTMLButtonElement>) => {
+                                    show(line.rank, index, event.currentTarget);
+                                  },
+                                  onBlur: leave,
+                                }
+                              : {})}
+                            onKeyDown={moveFocusWithArrows}
+                            onClick={() => {
+                              setHovered(null);
+                              onPlayLine(principalVariation, index);
+                            }}
+                            className={`${tone} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-pen-1`}
+                          >
+                            {square}
+                          </button>
+                        );
+                      })}
+                    </span>
+                    <span aria-hidden="true" className="mt-0.5 block text-xs text-ink-3">
+                      {line.rank === 1 ? "Best line" : `Est. cost ${formatHalfPoints(loss)}`}
+                    </span>
                   </span>
-                  <span className="mt-0.5 block text-xs text-ink-3">
-                    {line.rank === 1 ? "Best line" : `Est. cost ${formatHalfPoints(loss)}`}
-                  </span>
-                </span>
-              </button>
+                </div>
+              </div>
             );
           })}
         </div>
@@ -255,6 +316,32 @@ interface HoveredMove {
   /** Index of the hovered move within the line. */
   readonly index: number;
   readonly anchor: HTMLElement;
+}
+
+/** Left and Right, Home and End move focus among one line's moves. */
+function moveFocusWithArrows(event: KeyboardEvent<HTMLButtonElement>): void {
+  const moves = [...(event.currentTarget.parentElement?.querySelectorAll("button") ?? [])];
+  const at = moves.indexOf(event.currentTarget);
+  const target =
+    event.key === "ArrowRight"
+      ? moves[at + 1]
+      : event.key === "ArrowLeft"
+        ? moves[at - 1]
+        : event.key === "Home"
+          ? moves[0]
+          : event.key === "End"
+            ? moves.at(-1)
+            : undefined;
+  if (
+    event.key === "ArrowRight" ||
+    event.key === "ArrowLeft" ||
+    event.key === "Home" ||
+    event.key === "End"
+  ) {
+    // Also keeps the page's own Left and Right shortcuts from moving the board.
+    event.preventDefault();
+  }
+  target?.focus();
 }
 
 /** A line with no reported continuation still has its first move. */

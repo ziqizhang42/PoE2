@@ -31,6 +31,13 @@ import { analysisPath } from "./analysis-url.ts";
 import { useAnalysisLine } from "./use-analysis-line.ts";
 import { useEngineAnalysis } from "./use-engine-analysis.ts";
 
+const AWAITING_SEARCH: EngineAnalysisState = {
+  status: "analyzing",
+  progress: null,
+  previous: null,
+  nodesPerSecond: null,
+};
+
 export function AnalysisPage() {
   useDocumentTitle(ANALYSIS_TITLE);
   const control = useAnalysisLine();
@@ -52,7 +59,12 @@ export function AnalysisPage() {
   const [continuousAnalysis, setContinuousAnalysis] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedRank, setSelectedRank] = useState(1);
-  const shownEngineState: EngineAnalysisState = finished ? { status: "terminal" } : engine.state;
+  // While a clicked line plays out, the search waits for its final position.
+  const shownEngineState: EngineAnalysisState = finished
+    ? { status: "terminal" }
+    : control.following && continuousAnalysis
+      ? AWAITING_SEARCH
+      : engine.state;
   const report = visibleEngineReport(shownEngineState);
   const visibleSelectedRank =
     report === null ? selectedRank : candidateLineAt(report, selectedRank).rank;
@@ -68,10 +80,12 @@ export function AnalysisPage() {
   usePlyNavigationKeys({ ply: currentPly, finalPly, onSeek: control.seek });
 
   useEffect(() => {
-    if (continuousAnalysis && !finished) {
+    // Each search restarts the engine Worker, so one is spent only on the
+    // position a played-out line ends on, not on every step to it.
+    if (continuousAnalysis && !finished && !control.following) {
       analyzePosition(livePositionSettings);
     }
-  }, [analyzePosition, continuousAnalysis, finished, livePositionSettings]);
+  }, [analyzePosition, continuousAnalysis, control.following, finished, livePositionSettings]);
 
   return (
     <div className={TWO_UP}>
@@ -166,6 +180,7 @@ export function AnalysisPage() {
           rootMoves={game.moves}
           selectedRank={visibleSelectedRank}
           onSelectLine={setSelectedRank}
+          onPlayLine={control.followLine}
           controls={{
             settings,
             settingsOpen,

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -60,8 +60,8 @@ describe("analysis readout", () => {
     }
     expect(screen.getAllByText("d4").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("18,420")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Line 1/u })).toHaveTextContent("d4c3");
-    expect(screen.getByRole("button", { name: /Line 2/u })).toHaveTextContent("c4b2");
+    expect(screen.getByRole("button", { name: /Line 1/u }).parentElement).toHaveTextContent("d4c3");
+    expect(screen.getByRole("button", { name: /Line 2/u }).parentElement).toHaveTextContent("c4b2");
     expect(screen.getByText(/Engine 0.2.0 · API 1/u)).toBeInTheDocument();
     expect(screen.queryByText("Candidate lines")).not.toBeInTheDocument();
     expect(screen.queryByText("Equivalent placements")).not.toBeInTheDocument();
@@ -81,6 +81,64 @@ describe("analysis readout", () => {
     await userEvent.unhover(move);
 
     expect(screen.queryByTestId("line-preview")).not.toBeInTheDocument();
+  });
+
+  it("plays a line through the clicked move when there is a board to play it on", async () => {
+    const onPlayLine = vi.fn();
+    const onSelectLine = vi.fn();
+    render(
+      <AnalysisReadout
+        state={{ status: "ready", report: REPORT }}
+        rootMoves={[]}
+        onSelectLine={onSelectLine}
+        onPlayLine={onPlayLine}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Play line 1 through c3, move 2 of 2" }),
+    );
+
+    expect(onPlayLine).toHaveBeenCalledWith(REPORT.lines[0].principalVariation, 1);
+    expect(onSelectLine).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("line-preview")).not.toBeInTheDocument();
+  });
+
+  it("gives each line one tab stop and moves along it with the arrow keys", async () => {
+    render(
+      <AnalysisReadout
+        state={{ status: "ready", report: REPORT }}
+        rootMoves={[]}
+        onPlayLine={vi.fn()}
+      />,
+    );
+    const moves = within(screen.getByRole("group", { name: "Line 1 moves" })).getAllByRole(
+      "button",
+    );
+    expect(moves.map((move) => move.tabIndex)).toEqual([0, -1]);
+
+    moves[0]?.focus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    expect(moves[1]).toHaveFocus();
+    // Keyboard focus shows the same preview as hovering.
+    expect(screen.getByTestId("line-preview")).toHaveTextContent("d4c3");
+  });
+
+  it("still selects a line from its moves where there is no board to play on", async () => {
+    const onSelectLine = vi.fn();
+    render(
+      <AnalysisReadout
+        state={{ status: "ready", report: REPORT }}
+        rootMoves={[]}
+        onSelectLine={onSelectLine}
+      />,
+    );
+
+    await userEvent.click(screen.getByText("b2"));
+
+    expect(onSelectLine).toHaveBeenCalledWith(2);
+    expect(screen.queryByRole("button", { name: /Play line/u })).not.toBeInTheDocument();
   });
 
   it("previews nothing without the analyzed position to play the line from", async () => {
@@ -171,7 +229,7 @@ describe("analysis readout", () => {
     expect(
       screen.getByRole("button", {
         name: /Line 2, evaluation −1½, principal variation c4, estimated cost 2/u,
-      }),
+      }).parentElement,
     ).toHaveTextContent("c4");
   });
 

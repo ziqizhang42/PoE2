@@ -21,6 +21,18 @@ export function playAnalysisMove(line: AnalysisLine, square: Square): AnalysisLi
   return result.accepted ? { game: result.game, future: [] } : line;
 }
 
+/**
+ * Makes an engine continuation the redo line from the current position, so
+ * redo walks along it. Unchanged if the continuation is not legal here, as
+ * when a report briefly outlives the position it was searched from.
+ */
+export function followAnalysisLine(line: AnalysisLine, moves: readonly Square[]): AnalysisLine {
+  if (moves.length === 0 || !replay([...line.game.moves, ...moves]).ok) {
+    return line;
+  }
+  return { game: line.game, future: [...moves] };
+}
+
 export function undoAnalysisMove(line: AnalysisLine): AnalysisLine {
   const removed = line.game.moves.at(-1);
   if (removed === undefined) {

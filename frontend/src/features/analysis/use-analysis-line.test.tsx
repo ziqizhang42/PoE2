@@ -13,6 +13,8 @@ import { describe, expect, it } from "vitest";
 import { allSquares } from "@poe2/rules";
 
 import type { AnalysisLine } from "./analysis-line.ts";
+import { RuntimeContext } from "../../runtime/context.ts";
+import { createTestRuntime } from "../../test/fakes.ts";
 import { analysisPath } from "./analysis-url.ts";
 import { useAnalysisLine } from "./use-analysis-line.ts";
 
@@ -42,6 +44,7 @@ function delayedRouter(initialPath: string): {
   readonly routeUpdates: Array<() => void>;
 } {
   const routeUpdates: Array<() => void> = [];
+  const runtime = createTestRuntime();
 
   function Wrapper({ children }: { children: ReactNode }): ReactNode {
     const [route, setRoute] = useState<DelayedRoute>(() => ({
@@ -82,9 +85,15 @@ function delayedRouter(initialPath: string): {
     );
 
     return (
-      <Router location={route.location} navigationType={route.navigationType} navigator={navigator}>
-        {children}
-      </Router>
+      <RuntimeContext value={runtime}>
+        <Router
+          location={route.location}
+          navigationType={route.navigationType}
+          navigator={navigator}
+        >
+          {children}
+        </Router>
+      </RuntimeContext>
     );
   }
 
