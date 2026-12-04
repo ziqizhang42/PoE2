@@ -214,6 +214,13 @@ export function AnalysisPage() {
             },
           }}
         />
+        <ScorePanel
+          titleId="analysis-score-title"
+          scores={scoreBoard(game.board)}
+          nameOne="Player 1"
+          nameTwo="Player 2"
+          thinking={finished ? null : player}
+        />
         <MoveTreeCard
           tree={tree}
           path={path}
@@ -223,13 +230,6 @@ export function AnalysisPage() {
           onClear={control.clear}
           emptyMessage="Play a move on the board to start exploring. Every line you try is kept here."
           clearPrompt="Clear the board and every line saved here?"
-        />
-        <ScorePanel
-          titleId="analysis-score-title"
-          scores={scoreBoard(game.board)}
-          nameOne="Player 1"
-          nameTwo="Player 2"
-          thinking={finished ? null : player}
         />
         <BoardMarksControl />
       </div>

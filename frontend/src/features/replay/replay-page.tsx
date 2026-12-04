@@ -352,16 +352,6 @@ function Replay({ game }: { game: GameReplay }) {
             controls={engineControls}
           />
         )}
-        <MoveTreeCard
-          tree={tree}
-          path={path}
-          onGoTo={explore.goTo}
-          onRemove={explore.remove}
-          onPromote={explore.promote}
-          onClear={explore.clear}
-          emptyMessage="No moves were played in this game. Play one on the board to explore."
-          clearPrompt="Remove every line you added? The game itself stays."
-        />
         <ScorePanel
           titleId="replay-readout-title"
           scores={frame.scores}
@@ -375,6 +365,16 @@ function Replay({ game }: { game: GameReplay }) {
               })}
         />
 
+        <MoveTreeCard
+          tree={tree}
+          path={path}
+          onGoTo={explore.goTo}
+          onRemove={explore.remove}
+          onPromote={explore.promote}
+          onClear={explore.clear}
+          emptyMessage="No moves were played in this game. Play one on the board to explore."
+          clearPrompt="Remove every line you added? The game itself stays."
+        />
         <MoveHistory
           moves={game.moves.slice(0, gamePly)}
           {...(moveTimesMs === null ? {} : { moveTimesMs })}
