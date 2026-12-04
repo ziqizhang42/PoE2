@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 
-import { CARD } from "../../ui/classes.ts";
+import { CARD, ICON_BUTTON, ICON_BUTTON_IDLE, ICON_BUTTON_OPEN } from "../../ui/classes.ts";
+import { SettingsIcon } from "../../ui/icons.tsx";
 import { AnalysisSettingsDialog } from "./analysis-settings-control.tsx";
 import { formatAnalysisTime, type EngineSettings } from "./analysis-settings.ts";
 
@@ -48,11 +49,7 @@ export function EngineAnalysisCard({
               onClick={() => {
                 controls.onSettingsOpenChange(!controls.settingsOpen);
               }}
-              className={`flex size-8 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pen-1 ${
-                controls.settingsOpen
-                  ? "selected-control border-pen-1"
-                  : "border-line bg-transparent text-ink-2 hover:bg-sunken hover:text-ink"
-              }`}
+              className={`${ICON_BUTTON} ${controls.settingsOpen ? ICON_BUTTON_OPEN : ICON_BUTTON_IDLE}`}
             >
               <SettingsIcon />
             </button>
@@ -83,23 +80,4 @@ export function EngineAnalysisCard({
 function settingsSummary(settings: EngineSettings): string {
   const live = formatAnalysisTime(settings.liveAnalysisTimeMs, "short");
   return `${String(settings.candidateCount)} ${settings.candidateCount === 1 ? "line" : "lines"} · Live ${live} · Game ${formatAnalysisTime(settings.gameAnalysisTimeMs, "short")}/move`;
-}
-
-function SettingsIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      className="size-4"
-    >
-      <path d="M4 7h8m4 0h4M4 17h4m4 0h8M4 12h2m4 0h10" />
-      <circle cx="14" cy="7" r="2" />
-      <circle cx="10" cy="17" r="2" />
-      <circle cx="8" cy="12" r="2" />
-    </svg>
-  );
 }

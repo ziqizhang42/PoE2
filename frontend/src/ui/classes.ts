@@ -25,3 +25,10 @@ export const TABLE = "w-full border-separate border-spacing-0 text-sm";
 export const TH =
   "px-0 pt-0 pr-3 pb-2.5 text-left text-xs font-medium whitespace-nowrap text-ink-3";
 export const TD = "border-t border-line px-0 py-3 pr-3 align-middle";
+
+/** A round, outlined button that holds only an icon. */
+export const ICON_BUTTON =
+  "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pen-1";
+export const ICON_BUTTON_IDLE =
+  "border-line bg-transparent text-ink-2 hover:bg-sunken hover:text-ink";
+export const ICON_BUTTON_OPEN = "selected-control border-pen-1";

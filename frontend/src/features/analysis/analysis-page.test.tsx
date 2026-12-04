@@ -74,6 +74,11 @@ async function openWithEngineLine(
   await screen.findByRole("group", { name: "Line 1 moves" });
 }
 
+async function openBoardSettings(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(screen.getByRole("button", { name: "Board settings" }));
+  expect(screen.getByRole("dialog", { name: "Board settings" })).toBeInTheDocument();
+}
+
 function treeMove(name: string): HTMLElement {
   return within(screen.getByRole("group", { name: "Explored moves" })).getByRole("button", {
     name,
@@ -435,10 +440,7 @@ describe("analysis page", () => {
       expect(screen.getAllByRole("gridcell")).toHaveLength(25);
       expect(screen.getByRole("grid")).toHaveAccessibleName(/^Analysis board, 5 by 5\. 1 of 25/u);
       expect(square("c3")).toHaveAccessibleName(/c3, Player 1, last move/u);
-      expect(screen.getByRole("radio", { name: "5×5" })).toBeChecked();
-      expect(
-        screen.getByRole("combobox", { name: "Player 2's head start, in points" }),
-      ).toHaveDisplayValue("8");
+      expect(screen.getByText("5×5, 8-point handicap")).toBeInTheDocument();
       expect(screen.queryByText(/cannot analyze this board/u)).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
@@ -483,19 +485,25 @@ describe("analysis page", () => {
     const user = userEvent.setup();
     await openAnalysis("/analysis?moves=d4");
 
+    await openBoardSettings(user);
     await user.click(screen.getByRole("radio", { name: "5×5" }));
+    expect(screen.getByRole("slider", { name: "Player 2's head start" })).toHaveValue("16");
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(screen.getAllByRole("gridcell")).toHaveLength(25);
     });
     expect(window.location.search).toBe("?size=5");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await user.click(square("c3"));
     expect(window.location.search).toBe("?size=5&moves=c3");
 
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "Player 2's head start, in points" }),
-      screen.getByRole("option", { name: "5½" }),
-    );
+    await openBoardSettings(user);
+    fireEvent.change(screen.getByRole("slider", { name: "Player 2's head start" }), {
+      target: { value: "11" },
+    });
+    expect(screen.getByText("5½ points")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(window.location.search).toBe("?size=5&handicap=5.5&moves=c3");
     });
@@ -503,11 +511,84 @@ describe("analysis page", () => {
     expect(screen.getByText("0 + 5½")).toBeInTheDocument();
 
     // Each size keeps its own lines: back on 7×7, the earlier line is still there.
+    await openBoardSettings(user);
     await user.click(screen.getByRole("radio", { name: "7×7" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(screen.getAllByRole("gridcell")).toHaveLength(49);
     });
     expect(treeMoveNames()).toContain("d4, move 1, Player 1");
+  });
+
+  it("leaves the board alone when its settings are cancelled or saved unchanged", async () => {
+    const user = userEvent.setup();
+    await openAnalysis("/analysis?moves=d4");
+
+    await openBoardSettings(user);
+    await user.click(screen.getByRole("radio", { name: "5×5" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await openBoardSettings(user);
+    expect(screen.getByRole("radio", { name: "7×7" })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(window.location.search).toBe("?moves=d4");
+    expect(screen.getAllByRole("gridcell")).toHaveLength(49);
+  });
+
+  it("keeps the engine on across a change of board size and handicap", async () => {
+    const restoreWorker = installEngineWorkerProbe();
+    const user = userEvent.setup();
+
+    try {
+      await openAnalysis("/analysis?moves=d4");
+      await user.click(screen.getByRole("switch", { name: "Engine" }));
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(1);
+      });
+
+      await openBoardSettings(user);
+      await user.click(screen.getByRole("radio", { name: "5×5" }));
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(2);
+      });
+      expect(screen.getByRole("switch", { name: "Engine" })).toBeChecked();
+      expect(EngineWorkerProbe.instances[1]?.posted[0]?.request).toMatchObject({
+        moves: [],
+        boardSize: 5,
+        handicapHalfPoints: 16,
+      });
+
+      await openBoardSettings(user);
+      fireEvent.change(screen.getByRole("slider", { name: "Player 2's head start" }), {
+        target: { value: "20" },
+      });
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      // The 5×5 engine finishes the search it is on before it takes the next.
+      const fiveByFive = EngineWorkerProbe.instances[1];
+      act(() => {
+        fiveByFive?.emit({
+          type: "result",
+          requestId: fiveByFive.posted[0]?.requestId ?? 0,
+          response: engineSuccess("c3", 0, { exact: true }),
+        });
+      });
+      await waitFor(() => {
+        expect(fiveByFive?.posted).toHaveLength(2);
+      });
+      expect(screen.getByRole("switch", { name: "Engine" })).toBeChecked();
+      expect(EngineWorkerProbe.instances[1]?.posted[1]?.request).toMatchObject({
+        boardSize: 5,
+        handicapHalfPoints: 20,
+      });
+    } finally {
+      restoreWorker();
+    }
   });
 
   it("uses the shared roving keyboard controls to place a move", async () => {

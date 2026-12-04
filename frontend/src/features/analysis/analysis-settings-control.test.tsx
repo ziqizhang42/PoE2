@@ -97,11 +97,13 @@ describe("AnalysisSettingsDialog", () => {
       />,
     );
 
-    expect(screen.queryByText("Engine restarted.")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Restart" }));
+    const restart = screen.getByRole("button", { name: "Restart engine" });
+    expect(restart).toHaveAccessibleDescription(/loads it afresh, freeing its memory/u);
+    expect(screen.queryByText("Restarted")).not.toBeInTheDocument();
+    await userEvent.click(restart);
 
     expect(onRestart).toHaveBeenCalledOnce();
-    expect(screen.getByText("Engine restarted.")).toHaveAttribute("role", "status");
+    expect(screen.getByText("Restarted")).toHaveAttribute("role", "status");
     expect(onSave).not.toHaveBeenCalled();
     expect(onDismiss).not.toHaveBeenCalled();
   });

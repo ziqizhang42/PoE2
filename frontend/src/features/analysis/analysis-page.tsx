@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import {
@@ -18,18 +18,28 @@ import { progression } from "../../board/progression.ts";
 import { ScorePanel } from "../../board/score-panel.tsx";
 import { Scrubber } from "../../board/scrubber.tsx";
 import { usePlyNavigationKeys } from "../../board/use-ply-navigation-keys.ts";
-import { CARD, EYEBROW, HINT, H_XL, STACK, TWO_UP } from "../../ui/classes.ts";
+import {
+  CARD,
+  EYEBROW,
+  HINT,
+  ICON_BUTTON,
+  ICON_BUTTON_IDLE,
+  ICON_BUTTON_OPEN,
+  STACK,
+  TWO_UP,
+} from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
+import { SettingsIcon } from "../../ui/icons.tsx";
 import { StatusNote } from "../../ui/status-note.tsx";
 import { Switch } from "../../ui/switch.tsx";
 import { BoardMarksControl } from "../board-marks/board-marks-control.tsx";
 import { MoveTreeCard } from "../move-tree/move-tree-card.tsx";
 import { gameAt, siblingPath } from "../move-tree/move-tree.ts";
-import { VariantPicker } from "../variant-fields.tsx";
-import { describeVariant } from "../variant.ts";
+import { formatVariant, sameVariant } from "../variant.ts";
 import { AnalysisBoard } from "./analysis-board.tsx";
 import { AnalysisControls } from "./analysis-controls.tsx";
 import { AnalysisReadout } from "./analysis-readout.tsx";
+import { BoardSettingsDialog } from "./board-settings-dialog.tsx";
 import { positionAnalysisSettings } from "./analysis-settings.ts";
 import { useEngineSettings } from "./engine-settings-context.ts";
 import {
@@ -54,6 +64,8 @@ export function AnalysisPage() {
   useDocumentTitle(ANALYSIS_TITLE);
   const location = useLocation();
   const variant = readAnalysisUrl(location.search).variant;
+  // Held here, so the engine stays on across a change of board or handicap.
+  const [engineOn, setEngineOn] = useState(false);
 
   // Each size keeps its own tree, and an engine result holds for one handicap,
   // so a link to other settings opens a fresh board rather than changing this one.
@@ -61,11 +73,18 @@ export function AnalysisPage() {
     <AnalysisRoom
       key={`${String(variant.boardSize)}/${String(variant.handicapHalfPoints)}`}
       variant={variant}
+      engineOn={engineOn}
+      onEngineOnChange={setEngineOn}
     />
   );
 }
 
-function AnalysisRoom(props: { readonly variant: Variant }) {
+function AnalysisRoom(props: {
+  readonly variant: Variant;
+  readonly engineOn: boolean;
+  readonly onEngineOnChange: (on: boolean) => void;
+}) {
+  const { engineOn: continuousAnalysis, onEngineOnChange: setContinuousAnalysis } = props;
   // Keyed on its settings, so they hold for as long as this is mounted.
   const [variant] = useState(props.variant);
   const navigate = useNavigate();
@@ -89,8 +108,9 @@ function AnalysisRoom(props: { readonly variant: Variant }) {
     () => positionAnalysisSettings(settings.liveAnalysisTimeMs, settings.candidateCount),
     [settings.candidateCount, settings.liveAnalysisTimeMs],
   );
-  const [continuousAnalysis, setContinuousAnalysis] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [boardSettingsOpen, setBoardSettingsOpen] = useState(false);
+  const boardSettingsId = useId();
   const [selectedRank, setSelectedRank] = useState(1);
   // While a clicked line plays out, the search waits for its final position.
   const shownEngineState: EngineAnalysisState = !engineReady
@@ -116,6 +136,10 @@ function AnalysisRoom(props: { readonly variant: Variant }) {
       : engine.evaluations;
 
   const chooseVariant = (next: Variant): void => {
+    setBoardSettingsOpen(false);
+    if (sameVariant(next, variant)) {
+      return;
+    }
     // Another size starts on its own empty board; another handicap keeps the position.
     void navigate(analysisPath(next, next.boardSize === variant.boardSize ? path : []));
   };
@@ -147,7 +171,34 @@ function AnalysisRoom(props: { readonly variant: Variant }) {
       <div className={STACK}>
         <div>
           <p className={EYEBROW}>Study room</p>
-          <h1 className={H_XL}>Analysis board</h1>
+          <div className="mb-3 flex items-center gap-3">
+            <h1 className="font-display text-xl font-medium tracking-tight sm:text-2xl">
+              Analysis board
+            </h1>
+            <button
+              type="button"
+              aria-label="Board settings"
+              aria-expanded={boardSettingsOpen}
+              aria-controls={boardSettingsId}
+              title={`Board settings: ${formatVariant(variant)}`}
+              onClick={() => {
+                setBoardSettingsOpen(!boardSettingsOpen);
+              }}
+              className={`${ICON_BUTTON} ${boardSettingsOpen ? ICON_BUTTON_OPEN : ICON_BUTTON_IDLE}`}
+            >
+              <SettingsIcon />
+            </button>
+          </div>
+          {boardSettingsOpen ? (
+            <BoardSettingsDialog
+              dialogId={boardSettingsId}
+              variant={variant}
+              onSave={chooseVariant}
+              onDismiss={() => {
+                setBoardSettingsOpen(false);
+              }}
+            />
+          ) : null}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Chip tone={finished ? "neutral" : player === 1 ? "player-1" : "player-2"}>
               {finished ? "Board full" : `Player ${String(player)} to move`}
@@ -156,10 +207,7 @@ function AnalysisRoom(props: { readonly variant: Variant }) {
               <span className="num">{game.moves.length}</span>&nbsp;/&nbsp;
               <span className="num">{cellCount(variant.boardSize)}</span>&nbsp;moves
             </Chip>
-          </div>
-          <div className="mt-4">
-            <VariantPicker idPrefix="analysis" variant={variant} onChange={chooseVariant} />
-            <p className={HINT}>{describeVariant(variant)}</p>
+            <Chip>{formatVariant(variant)}</Chip>
           </div>
         </div>
 
@@ -248,7 +296,7 @@ function AnalysisRoom(props: { readonly variant: Variant }) {
             toggle: (
               <Switch
                 accessibleLabel="Engine"
-                checked={continuousAnalysis}
+                checked={continuousAnalysis && engineReady}
                 disabled={!engineReady || engine.state.status === "unavailable"}
                 onChange={(enabled) => {
                   setContinuousAnalysis(enabled);

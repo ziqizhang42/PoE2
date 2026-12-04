@@ -1,6 +1,8 @@
 import { useId, useState, type CSSProperties } from "react";
 
 import { Button } from "../../ui/button.tsx";
+import { ICON_BUTTON, ICON_BUTTON_IDLE } from "../../ui/classes.ts";
+import { RestartIcon } from "../../ui/icons.tsx";
 import { Modal } from "../../ui/modal.tsx";
 import { browserEngineClient } from "./browser-engine-client.ts";
 import {
@@ -33,9 +35,7 @@ export function AnalysisSettingsDialog({
   const titleId = useId();
   const candidateId = useId();
   const candidateDescriptionId = useId();
-  const restartTitleId = useId();
   const [draft, setDraft] = useState(settings);
-  const [restarted, setRestarted] = useState(false);
 
   return (
     <Modal
@@ -46,6 +46,7 @@ export function AnalysisSettingsDialog({
       {...(dialogId === undefined ? {} : { panelId: dialogId })}
     >
       <form
+        className="relative"
         onSubmit={(event) => {
           event.preventDefault();
           onSave(draft);
@@ -102,36 +103,11 @@ export function AnalysisSettingsDialog({
               setDraft({ ...draft, gameAnalysisTimeMs });
             }}
           />
-          <p className="px-1 text-xs leading-relaxed text-ink-3">
-            The 5×5 board is solved: the engine answers it exactly and ignores these times.
-          </p>
-          <section
-            aria-labelledby={restartTitleId}
-            className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5"
-          >
-            <div>
-              <h3 id={restartTitleId} className="font-display text-sm font-semibold text-ink">
-                Restart engine
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-ink-3">
-                Stops whatever the engine is working on and loads it afresh, freeing its memory. A
-                search in progress starts over.
-              </p>
-              <p role="status" className="mt-1 text-xs text-ink-2">
-                {restarted ? "Engine restarted." : ""}
-              </p>
-            </div>
-            <Button
-              className="shrink-0"
-              onClick={() => {
-                onRestart();
-                setRestarted(true);
-              }}
-            >
-              Restart
-            </Button>
-          </section>
         </div>
+
+        {/* Drawn in the corner, but after the settings in tab order, so the
+            dialog does not open with focus on it. */}
+        <RestartEngineButton onRestart={onRestart} />
 
         <div className="mt-6 flex items-center justify-end gap-2 border-t border-line pt-4">
           <Button variant="quiet" onClick={onDismiss}>
@@ -143,6 +119,42 @@ export function AnalysisSettingsDialog({
         </div>
       </form>
     </Modal>
+  );
+}
+
+function RestartEngineButton({ onRestart }: { readonly onRestart: () => void }) {
+  const tooltipId = useId();
+  const [restarted, setRestarted] = useState(false);
+
+  return (
+    <div className="absolute top-0 right-0 flex items-center gap-2">
+      <p role="status" className="text-xs text-ink-3">
+        {restarted ? "Restarted" : ""}
+      </p>
+      <div className="group relative">
+        <button
+          type="button"
+          aria-label="Restart engine"
+          aria-describedby={tooltipId}
+          onClick={() => {
+            onRestart();
+            setRestarted(true);
+          }}
+          className={`${ICON_BUTTON} ${ICON_BUTTON_IDLE}`}
+        >
+          <RestartIcon />
+        </button>
+        <div
+          id={tooltipId}
+          role="tooltip"
+          className="pointer-events-none invisible absolute top-full right-0 z-10 mt-2 w-64 rounded-md border border-line bg-surface px-3.5 py-3 text-xs leading-relaxed text-ink-2 opacity-0 shadow-lift-2 transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-has-[:focus-visible]:visible group-has-[:focus-visible]:opacity-100"
+        >
+          <span className="mb-0.5 block font-semibold text-ink">Restart engine</span>
+          Stops whatever the engine is working on and loads it afresh, freeing its memory. A search
+          in progress starts over.
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -193,7 +205,7 @@ function AnalysisTimeSlider({
         onChange={(event) => {
           onChange(analysisTimeAt(event.currentTarget.valueAsNumber));
         }}
-        className="engine-time-slider mt-4 w-full"
+        className="settings-slider mt-4 w-full"
       />
       <div aria-hidden="true" className="mt-2 flex justify-between text-xs text-ink-3">
         <span>1 sec</span>
