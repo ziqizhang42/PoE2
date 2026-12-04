@@ -1,5 +1,5 @@
 import type { GameSnapshot } from "@poe2/protocol";
-import { CELL_COUNT } from "@poe2/rules";
+import { cellCount } from "@poe2/rules";
 
 import { ClockGraph } from "./clock-graph.tsx";
 import { liveClockTrace } from "./clock-graph-model.ts";
@@ -26,5 +26,7 @@ function LiveClockGraphForGame({
 }) {
   const reading = useClockReading(game, receivedAtMs);
   const trace = liveClockTrace(game, reading);
-  return trace === null ? null : <ClockGraph trace={trace} axisEndPly={CELL_COUNT} />;
+  return trace === null ? null : (
+    <ClockGraph trace={trace} axisEndPly={cellCount(game.variant.boardSize)} />
+  );
 }

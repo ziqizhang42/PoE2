@@ -20,7 +20,7 @@ import {
 } from "@poe2/protocol";
 import {
   allSquares,
-  CELL_COUNT,
+  cellCount,
   formatSquare,
   parseSquare,
   PLAYER_ONE,
@@ -225,6 +225,7 @@ export interface PlayedGameOptions {
   readonly playerTwo?: AuthUser;
   readonly resignedBy?: Player;
   readonly rated?: boolean;
+  readonly variant?: Variant;
 }
 
 /** Builds internally consistent snapshots through the real rules. */
@@ -232,28 +233,29 @@ export function playedGame(
   notation: readonly string[],
   options: PlayedGameOptions = {},
 ): GameSnapshot {
+  const variant = options.variant ?? STANDARD_VARIANT;
   const moves = notation.map((text) => {
-    const square = parseSquare(text);
+    const square = parseSquare(text, variant.boardSize);
     if (square === null) {
       throw new RangeError(`${text} is not a square`);
     }
     return square;
   });
 
-  const replayed = replay(moves);
+  const replayed = replay(moves, variant);
   if (!replayed.ok) {
     throw new RangeError(`move ${replayed.index} is not legal`);
   }
 
   const board = replayed.game.board;
   const scores = scoreBoard(board);
-  const result = resultIfFull(board);
+  const result = resultIfFull(board, variant.handicapHalfPoints);
   const shared = {
     id: options.gameId ?? GAME_ID,
     revision: moves.length + 1,
     rated: options.rated ?? false,
     timeControl: UNTIMED_TIME_CONTROL,
-    variant: STANDARD_VARIANT,
+    variant,
     clock: null,
     readyCheck: null,
     board,
@@ -474,13 +476,16 @@ export function gameReplay(
     readonly gameId?: string;
     readonly rated?: boolean;
     readonly resignedBy?: Player;
+    readonly variant?: Variant;
   } = {},
 ): GameReplay {
-  const conceded = options.resignedBy ?? (notation.length < CELL_COUNT ? PLAYER_ONE : undefined);
+  const squares = cellCount((options.variant ?? STANDARD_VARIANT).boardSize);
+  const conceded = options.resignedBy ?? (notation.length < squares ? PLAYER_ONE : undefined);
 
   const snapshot = playedGame(notation, {
     ...(options.gameId === undefined ? {} : { gameId: options.gameId }),
     ...(options.rated === undefined ? {} : { rated: options.rated }),
+    ...(options.variant === undefined ? {} : { variant: options.variant }),
     ...(conceded === undefined ? {} : { resignedBy: conceded }),
   });
 

@@ -16,12 +16,16 @@ export function resultFor(outcome: GameOutcome, seat: Player): SeatResult {
   return outcome.winner === null ? "drew" : outcome.winner === seat ? "won" : "lost";
 }
 
-export function describeMargin(outcome: GameOutcome, scores: ScoreByPlayer): string {
+export function describeMargin(
+  outcome: GameOutcome,
+  scores: ScoreByPlayer,
+  handicapHalfPoints: number,
+): string {
   if (outcome.winner === null) {
     return "level after the handicap";
   }
   if (isDecidedOnPoints(outcome)) {
-    return `by ${formatHalfPoints(marginHalfPoints(scores))}`;
+    return `by ${formatHalfPoints(marginHalfPoints(scores, handicapHalfPoints))}`;
   }
   return outcome.reason === "timeout" ? "on time" : "by resignation";
 }

@@ -2,7 +2,14 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
 import type { GameSnapshot, LobbyEntry } from "@poe2/protocol";
-import { PLAYER_ONE, PLAYER_TWO, type Player } from "@poe2/rules";
+import {
+  isStandardVariant,
+  PLAYER_ONE,
+  PLAYER_TWO,
+  STANDARD_VARIANT,
+  type Player,
+  type Variant,
+} from "@poe2/rules";
 
 import { LOBBY_TITLE, useDocumentTitle } from "../../app/document-title.ts";
 import { gamePath } from "../../app/routes.ts";
@@ -27,6 +34,9 @@ import { CHIP_GROUP, ToggleChip } from "../../ui/toggle-chip.tsx";
 import { StatusNote } from "../../ui/status-note.tsx";
 import { describeConnection } from "../connection.ts";
 import { useCommandRunner } from "../use-command-runner.ts";
+import { VariantPicker } from "../variant-fields.tsx";
+import { describeVariant } from "../variant.ts";
+import { formatHalfPoints } from "../../board/half-points.ts";
 import { describeCommandFailure } from "./command-failure.ts";
 import { CREATE_KEY, joinKey } from "./command-keys.ts";
 import { OpenLobbiesPanel } from "./open-lobbies-panel.tsx";
@@ -55,12 +65,15 @@ const SEAT_CHOICES: readonly { readonly label: string; readonly seat: Player }[]
 
 const RATED_NEEDS_CLOCK = "Rated games need a clock, so this one now starts at 5 + 3.";
 const UNTIMED_IS_CASUAL = "A game with no clock cannot be rated, so this one is casual.";
+const RATED_IS_STANDARD = "Rated games are 7×7 with a 5½-point handicap, so this one now is too.";
+const VARIANT_IS_CASUAL = "Only 7×7 with a 5½-point handicap can be rated, so this one is casual.";
 
 export function LobbyPage() {
   useDocumentTitle(LOBBY_TITLE);
   const [newGameOpen, setNewGameOpen] = useState(false);
   const [rated, setRated] = useState(false);
   const [seat, setSeat] = useState<Player>(PLAYER_ONE);
+  const [variant, setVariant] = useState<Variant>(STANDARD_VARIANT);
   const [timeFields, setTimeFields] = useState<TimeControlFields>(DEFAULT_TIME_CONTROL_FIELDS);
   const [timeError, setTimeError] = useState<{
     field: TimeControlField;
@@ -128,9 +141,23 @@ export function LobbyPage() {
 
   const chooseStake = (nextRated: boolean): void => {
     setRated(nextRated);
+    const notes: string[] = [];
     if (nextRated && timeFields.untimed) {
       setTimeFields({ ...DEFAULT_TIME_CONTROL_FIELDS, untimed: false });
-      setCoupling(RATED_NEEDS_CLOCK);
+      notes.push(RATED_NEEDS_CLOCK);
+    }
+    if (nextRated && !isStandardVariant(variant)) {
+      setVariant(STANDARD_VARIANT);
+      notes.push(RATED_IS_STANDARD);
+    }
+    setCoupling(notes.length === 0 ? null : notes.join(" "));
+  };
+
+  const chooseVariant = (next: Variant): void => {
+    setVariant(next);
+    if (rated && !isStandardVariant(next)) {
+      setRated(false);
+      setCoupling(VARIANT_IS_CASUAL);
       return;
     }
     setCoupling(null);
@@ -159,7 +186,7 @@ export function LobbyPage() {
     const known = new Set(games.map((game) => game.id));
 
     runner.run(CREATE_KEY, async () => {
-      const result = await commands.createLobby(rated, parsed.control, seat);
+      const result = await commands.createLobby(rated, parsed.control, seat, variant);
       if (result.ok || result.failure === "connection_lost" || result.failure === "timed_out") {
         setAwaitingCreate(known);
       }
@@ -232,7 +259,8 @@ export function LobbyPage() {
               New game
             </h2>
             <p className={`${NOTE} mt-2`}>
-              Choose your seat, stakes, and clock. The other seat will appear in the open rooms.
+              Choose your seat, board, stakes, and clock. The other seat will appear in the open
+              rooms.
             </p>
 
             <fieldset className="mt-5 border-0 p-0">
@@ -252,11 +280,20 @@ export function LobbyPage() {
                   />
                 ))}
               </div>
-              <p className={HINT}>
-                {seat === PLAYER_ONE
-                  ? "You move first; whoever joins plays second with a 5½-point head start."
-                  : "You move second and start 5½ points ahead; whoever joins moves first."}
-              </p>
+              <p className={HINT}>{describeSeat(seat, variant.handicapHalfPoints)}</p>
+            </fieldset>
+
+            <fieldset className="mt-5 border-0 p-0">
+              <legend className="mb-2 text-sm font-medium text-ink">
+                Which board, and how big a head start?
+              </legend>
+              <VariantPicker
+                idPrefix="lobby"
+                variant={variant}
+                disabled={busy}
+                onChange={chooseVariant}
+              />
+              <p className={HINT}>{describeVariant(variant)}</p>
             </fieldset>
 
             <fieldset className="mt-5 border-0 p-0">
@@ -367,6 +404,18 @@ export function LobbyPage() {
       </div>
     </div>
   );
+}
+
+function describeSeat(seat: Player, handicapHalfPoints: number): string {
+  if (handicapHalfPoints === 0) {
+    return seat === PLAYER_ONE
+      ? "You move first; whoever joins plays second, with no head start."
+      : "You move second, with no head start; whoever joins moves first.";
+  }
+  const points = formatHalfPoints(handicapHalfPoints);
+  return seat === PLAYER_ONE
+    ? `You move first; whoever joins plays second with a ${points}-point head start.`
+    : `You move second and start ${points} points ahead; whoever joins moves first.`;
 }
 
 function useRelativeNow(): number {

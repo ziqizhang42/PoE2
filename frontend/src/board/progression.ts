@@ -2,6 +2,7 @@
 
 import {
   applyMove,
+  cellCount,
   createGame,
   leaderAfterHandicap,
   marginHalfPoints,
@@ -9,6 +10,7 @@ import {
   type Board,
   type Player,
   type Square,
+  type Variant,
 } from "@poe2/rules";
 
 import { formatHalfPoints } from "./half-points.ts";
@@ -21,25 +23,28 @@ export interface LeadPoint {
   readonly marginHalfPoints: number;
 }
 
-export function leadAt(board: Board, ply: number): LeadPoint {
+export function leadAt(board: Board, ply: number, handicapHalfPoints: number): LeadPoint {
   const scores = scoreBoard(board);
   return {
     ply,
-    leader: leaderAfterHandicap(scores),
-    marginHalfPoints: marginHalfPoints(scores),
+    leader: leaderAfterHandicap(scores, handicapHalfPoints),
+    marginHalfPoints: marginHalfPoints(scores, handicapHalfPoints),
   };
 }
 
 export interface Progression {
   readonly points: readonly [LeadPoint, ...LeadPoint[]];
+  /** Moves that fill the board, so a timeline can show how far the game got. */
+  readonly capacity: number;
   /** Sampled after equal turns, plus the final board, to avoid odd-ply bias. */
   readonly leadChanges: number;
   readonly peakHalfPoints: number;
 }
 
-export function progression(moves: readonly Square[]): Progression {
-  let game = createGame();
-  const points: [LeadPoint, ...LeadPoint[]] = [leadAt(game.board, 0)];
+export function progression(moves: readonly Square[], variant: Variant): Progression {
+  let game = createGame(variant);
+  const handicap = variant.handicapHalfPoints;
+  const points: [LeadPoint, ...LeadPoint[]] = [leadAt(game.board, 0, handicap)];
 
   for (const [index, square] of moves.entries()) {
     const applied = applyMove(game, square);
@@ -47,11 +52,12 @@ export function progression(moves: readonly Square[]): Progression {
       throw new RangeError(`move ${index} is not legal`);
     }
     game = applied.game;
-    points.push(leadAt(game.board, index + 1));
+    points.push(leadAt(game.board, index + 1, handicap));
   }
 
   return {
     points,
+    capacity: cellCount(variant.boardSize),
     leadChanges: countLeadChanges(points),
     peakHalfPoints: Math.max(...points.map((point) => Math.abs(point.marginHalfPoints))),
   };

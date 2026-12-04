@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { replay, type Square } from "@poe2/rules";
+import { replay, type Square, type Variant } from "@poe2/rules";
 
 import { useClock, useMotionPreference } from "../../runtime/context.ts";
 import type { MoveTreeStorage } from "./move-tree-storage.ts";
@@ -29,6 +29,8 @@ export const LINE_STEP_MS = 180;
 const NO_MOVES: readonly Square[] = [];
 
 export interface MoveTreeOptions {
+  /** The board and handicap every line in the tree is played under. */
+  readonly variant: Variant;
   /** A recorded game, kept as the main line; the board opens at its end. */
   readonly locked?: readonly Square[];
   /** Where explored lines are kept between visits, if anywhere. */
@@ -65,10 +67,11 @@ export interface MoveTreeControl {
 
 /** Owns an explored move tree and where the board is in it. */
 export function useMoveTree({
+  variant,
   locked = NO_MOVES,
   storage = null,
   start = null,
-}: MoveTreeOptions = {}): MoveTreeControl {
+}: MoveTreeOptions): MoveTreeControl {
   const clock = useClock();
   const motion = useMotionPreference();
   const [initial] = useState(() => {
@@ -155,7 +158,7 @@ export function useMoveTree({
       const count = Math.min(Math.max(Math.trunc(through) + 1, 1), moves.length);
       const line = moves.slice(0, count);
       // A report can briefly outlive the position it was searched from.
-      if (count === 0 || !replay([...path, ...line]).ok) {
+      if (count === 0 || !replay([...path, ...line], variant).ok) {
         return;
       }
       const added = addLineAt(tree, cursor, line);
@@ -169,7 +172,7 @@ export function useMoveTree({
       setState({ tree: added.tree, cursor: seekCursor(added.cursor, added.cursor.ply + 1) });
       setSteps(count - 1);
     },
-    [cursor, motion, path, tree],
+    [cursor, motion, path, tree, variant],
   );
 
   const remove = useCallback(

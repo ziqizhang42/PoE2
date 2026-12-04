@@ -1,5 +1,5 @@
 import type { AuthUser, FinishedGameSnapshot } from "@poe2/protocol";
-import { CELL_COUNT, type Player } from "@poe2/rules";
+import { cellCount, type Player } from "@poe2/rules";
 
 import { replayPath, LOBBY_PATH } from "../../app/routes.ts";
 import { usePlayerProfile } from "../../players/queries.ts";
@@ -26,7 +26,7 @@ export function GameResultDialog({
   const result = resultFor(game.outcome, seat);
   const won = result === "won";
   const opponent = opponentOf(game, seat)?.username ?? "your opponent";
-  const margin = describeMargin(game.outcome, game.scores);
+  const margin = describeMargin(game.outcome, game.scores, game.variant.handicapHalfPoints);
 
   return (
     <Modal labelledBy="game-result-title" onDismiss={onDismiss}>
@@ -77,7 +77,7 @@ function explain(game: FinishedGameSnapshot, won: boolean, opponent: string): st
     return `The board filled after ${String(game.moves.length)} moves, and the handicap left the scores exactly level.`;
   }
   if (isDecidedOnPoints(game.outcome)) {
-    return `The board filled after ${String(CELL_COUNT)} moves.`;
+    return `The board filled after ${String(cellCount(game.variant.boardSize))} moves.`;
   }
   if (game.outcome.reason === "timeout") {
     return won

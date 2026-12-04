@@ -49,7 +49,7 @@ describe("GameAnalysisPanel", () => {
       />,
     );
 
-    expect(screen.getByText(/once the engine Worker is connected/u)).toBeInTheDocument();
+    expect(screen.getByText(/cannot analyze this board/u)).toBeInTheDocument();
     expect(screen.queryByText(/Player [12] \+/u)).not.toBeInTheDocument();
   });
 

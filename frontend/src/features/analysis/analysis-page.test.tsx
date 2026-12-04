@@ -425,6 +425,51 @@ describe("analysis page", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("opens a 5×5 board from its link, with no engine for it yet", async () => {
+    await openAnalysis("/analysis?size=5&moves=c3");
+
+    expect(screen.getAllByRole("gridcell")).toHaveLength(25);
+    expect(screen.getByRole("grid")).toHaveAccessibleName(/^Analysis board, 5 by 5\. 1 of 25/u);
+    expect(square("c3")).toHaveAccessibleName(/c3, Player 1, last move/u);
+    expect(screen.getByRole("radio", { name: "5×5" })).toBeChecked();
+    expect(
+      screen.getByRole("combobox", { name: "Player 2's head start, in points" }),
+    ).toHaveDisplayValue("8");
+    expect(screen.getByRole("switch", { name: "Engine" })).toBeDisabled();
+    expect(screen.getByText(/cannot analyze this board/u)).toBeInTheDocument();
+  });
+
+  it("switches board size onto an empty board, and keeps the position across a handicap", async () => {
+    const user = userEvent.setup();
+    await openAnalysis("/analysis?moves=d4");
+
+    await user.click(screen.getByRole("radio", { name: "5×5" }));
+    await waitFor(() => {
+      expect(screen.getAllByRole("gridcell")).toHaveLength(25);
+    });
+    expect(window.location.search).toBe("?size=5");
+
+    await user.click(square("c3"));
+    expect(window.location.search).toBe("?size=5&moves=c3");
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Player 2's head start, in points" }),
+      screen.getByRole("option", { name: "5½" }),
+    );
+    await waitFor(() => {
+      expect(window.location.search).toBe("?size=5&handicap=5.5&moves=c3");
+    });
+    expect(square("c3")).toHaveAccessibleName(/c3, Player 1/u);
+    expect(screen.getByText("0 + 5½")).toBeInTheDocument();
+
+    // Each size keeps its own lines: back on 7×7, the earlier line is still there.
+    await user.click(screen.getByRole("radio", { name: "7×7" }));
+    await waitFor(() => {
+      expect(screen.getAllByRole("gridcell")).toHaveLength(49);
+    });
+    expect(treeMoveNames()).toContain("d4, move 1, Player 1");
+  });
+
   it("uses the shared roving keyboard controls to place a move", async () => {
     const user = userEvent.setup();
     await openAnalysis();

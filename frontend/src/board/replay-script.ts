@@ -10,6 +10,7 @@ import {
   type Board,
   type ScoreByPlayer,
   type Square,
+  type Variant,
 } from "@poe2/rules";
 
 import { boardRuns, type BoardRuns } from "./board-model.ts";
@@ -29,9 +30,10 @@ export interface ReplayScript {
   readonly progression: Progression;
 }
 
-export function replayScript(moves: readonly Square[]): ReplayScript {
-  let game = createGame();
-  const frames: [ReplayFrame, ...ReplayFrame[]] = [frameOf(game.board, [], 0)];
+export function replayScript(moves: readonly Square[], variant: Variant): ReplayScript {
+  let game = createGame(variant);
+  const handicap = variant.handicapHalfPoints;
+  const frames: [ReplayFrame, ...ReplayFrame[]] = [frameOf(game.board, [], 0, handicap)];
 
   for (const [index, square] of moves.entries()) {
     const applied = applyMove(game, square);
@@ -39,10 +41,10 @@ export function replayScript(moves: readonly Square[]): ReplayScript {
       throw new RangeError(`move ${index} is not legal`);
     }
     game = applied.game;
-    frames.push(frameOf(game.board, game.moves, index + 1));
+    frames.push(frameOf(game.board, game.moves, index + 1, handicap));
   }
 
-  return { frames, progression: progression(moves) };
+  return { frames, progression: progression(moves, variant) };
 }
 
 export function frameAt(script: ReplayScript, ply: number): ReplayFrame {
@@ -57,13 +59,18 @@ export function finalPly(script: ReplayScript): number {
   return script.frames.length - 1;
 }
 
-function frameOf(board: Board, moves: readonly Square[], ply: number): ReplayFrame {
+function frameOf(
+  board: Board,
+  moves: readonly Square[],
+  ply: number,
+  handicapHalfPoints: number,
+): ReplayFrame {
   return {
     ply,
     board,
     moves,
     runs: boardRuns(board),
-    lead: leadAt(board, ply),
+    lead: leadAt(board, ply, handicapHalfPoints),
     scores: scoreBoard(board),
   };
 }

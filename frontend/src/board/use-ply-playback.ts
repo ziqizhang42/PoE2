@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import type { Square } from "@poe2/rules";
+import type { Square, Variant } from "@poe2/rules";
 
 import { useClock, useMotionPreference } from "../runtime/context.ts";
 import {
@@ -17,6 +17,7 @@ export const PLY_INTERVAL_MS = 220;
 
 export interface PlyPlaybackOptions {
   readonly moves: readonly Square[];
+  readonly variant: Variant;
   readonly start: "beginning" | "end";
   readonly autoplay: boolean;
 }
@@ -38,7 +39,10 @@ export function usePlyPlayback(options: PlyPlaybackOptions): PlyPlayback {
   const clock = useClock();
   const motion = useMotionPreference();
 
-  const script = useMemo(() => replayScript(options.moves), [options.moves]);
+  const script = useMemo(
+    () => replayScript(options.moves, options.variant),
+    [options.moves, options.variant],
+  );
   const last = lastPlyOf(script);
 
   // Do not restart playback if the media query changes mid-visit.

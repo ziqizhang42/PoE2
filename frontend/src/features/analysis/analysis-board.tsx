@@ -1,8 +1,7 @@
 import { useMemo } from "react";
 
 import {
-  BOARD_SIZE,
-  CELL_COUNT,
+  cellCount,
   formatSquare,
   isGameOver,
   sideToMove,
@@ -16,10 +15,13 @@ import { candidateRankAt, type CandidatePlacementGroup } from "../../board/engin
 import { EngineCandidateMarks } from "../../board/engine-candidate-marks.tsx";
 import {
   boardRuns,
-  FILES,
+  centreSquare,
+  filesOf,
   gainsForSideToMove,
+  gridColumns,
+  gridRows,
   pieceAt,
-  RANKS,
+  ranksOf,
   sameSquare,
   topRunMarks,
 } from "../../board/board-model.ts";
@@ -44,13 +46,14 @@ export function AnalysisBoard({
 }) {
   const player = sideToMove(game);
   const finished = isGameOver(game);
+  const size = game.variant.boardSize;
   const lastMove = game.moves.at(-1) ?? null;
-  const focus = useBoardFocus(lastMove ?? { row: 3, col: 3 });
+  const focus = useBoardFocus(lastMove ?? centreSquare(size), size);
   const marks = useBoardMarks().chosen;
   const { runs, singletons } = useMemo(() => boardRuns(game.board), [game.board]);
   const runMarks = useMemo(
-    () => (marks.runValues ? topRunMarks(runs) : NO_MARKS),
-    [marks.runValues, runs],
+    () => (marks.runValues ? topRunMarks(runs, size) : NO_MARKS),
+    [marks.runValues, runs, size],
   );
   const gains = useMemo(
     () => (marks.squareGains && !finished ? gainsForSideToMove(game.board, game.moves) : NO_GAINS),
@@ -59,13 +62,15 @@ export function AnalysisBoard({
 
   return (
     <BoardFrame
+      size={size}
       labelled
       sizeClass="max-w-[560px]"
       overlay={
         <>
-          <RunBands runs={runs} />
-          <RunMarks marks={runMarks} />
+          <RunBands runs={runs} size={size} />
+          <RunMarks marks={runMarks} size={size} />
           <EngineCandidateMarks
+            size={size}
             groups={candidateGroups}
             selectedRank={selectedRank}
             rootPlayer={player}
@@ -75,25 +80,27 @@ export function AnalysisBoard({
     >
       <div
         role="grid"
-        aria-label={`Analysis board, ${String(BOARD_SIZE)} by ${String(BOARD_SIZE)}. ${String(game.moves.length)} of ${String(CELL_COUNT)} squares played.${
+        aria-label={`Analysis board, ${String(size)} by ${String(size)}. ${String(game.moves.length)} of ${String(cellCount(size))} squares played.${
           finished ? " The board is full." : ` Player ${String(player)} to move.`
         }`}
         aria-readonly={finished}
         ref={focus.gridRef}
         onKeyDown={focus.onKeyDown}
         onFocus={focus.onFocus}
-        className="absolute inset-[5px] grid grid-rows-7"
+        className="absolute inset-[5px] grid"
+        style={gridRows(size)}
       >
-        {RANKS.map((row) => (
-          <div key={row} role="row" className="grid grid-cols-7">
-            {FILES.map((col) => {
+        {ranksOf(size).map((row) => (
+          <div key={row} role="row" className="grid" style={gridColumns(size)}>
+            {filesOf(size).map((col) => {
               const square = { row, col };
               const notation = formatSquare(square);
               const piece = pieceAt(game.board, square);
               const playable = !finished && piece === null;
               const isLastMove = lastMove !== null && sameSquare(lastMove, square);
               const candidateRank = candidateRankAt(candidateGroups, square);
-              const gain = gains.get(squareIndex(square));
+              const index = squareIndex(square, size);
+              const gain = gains.get(index);
 
               return (
                 <button
@@ -139,7 +146,7 @@ export function AnalysisBoard({
                   {piece === null ? null : (
                     <Counter
                       player={piece}
-                      isSingleton={singletons.has(squareIndex(square))}
+                      isSingleton={singletons.has(index)}
                       isLastMove={isLastMove}
                     />
                   )}

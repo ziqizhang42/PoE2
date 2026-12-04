@@ -45,9 +45,11 @@ See [the protocol guide](./protocol.md) for message ordering and authority.
 
 `frontend/src/board/` contains shared board presentation and deterministic derivations. It must not depend on player routing or live-game commands. Live games render authoritative snapshots; replays and analysis rebuild positions locally from canonical moves with `@poe2/rules`.
 
-Treat `/analysis?moves=...` as untrusted input: validate every coordinate by replaying the complete history. Analysis has one linear continuation; playing from an earlier ply replaces the abandoned future rather than creating a variation tree.
+Treat `/analysis?size=...&handicap=...&moves=...` as untrusted input: validate the settings, then every coordinate by replaying the complete history on that board. Omitted settings mean 7×7 and the size's default handicap. Each board size keeps its own saved tree, so a link to another size or handicap remounts the page instead of moving the current tree. Every line tried is kept in that move tree; playing from an earlier ply starts a branch rather than replacing the line.
 
 Engine access is isolated behind [`browser-engine-client.ts`](../frontend/src/features/analysis/browser-engine-client.ts). WASM search runs in one module Worker so the main thread remains responsive and the engine transposition table survives completed searches. Cancel synchronous work by terminating the Worker, and reject stale messages with request IDs.
+
+The engine release in use plays only the standard variant, and its evaluations already include that handicap. `engine-support.ts` therefore turns the engine off for any other board or handicap; never shift an evaluation to fit another handicap in the UI.
 
 Engine evaluations are normalized to Player 1. Preserve the engine's candidate order rather than sorting the numeric values for the side to move, and treat the first line's equivalent placements as the same ranked choice. Once a streamed or completed search result exists, the board automatically shows the engine-evaluation timeline and candidate markers; board score remains the fallback before that. A replay's full-board position uses its exact final margin instead of starting a search with no legal move.
 

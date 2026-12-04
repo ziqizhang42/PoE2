@@ -1,7 +1,5 @@
 import type { CSSProperties } from "react";
 
-import { CELL_COUNT } from "@poe2/rules";
-
 import { describeEngineEvaluations } from "./engine-evaluation.ts";
 
 type EngineEvaluationStripProps = {
@@ -9,8 +7,8 @@ type EngineEvaluationStripProps = {
   evaluations: readonly (number | null)[];
   currentPly: number;
   finalPly: number;
-  /** Last ply on the horizontal axis. Defaults to the board's full capacity. */
-  axisFinalPly?: number;
+  /** Last ply on the horizontal axis. */
+  axisFinalPly: number;
 };
 
 const MIN_BAR_PERCENT = 8;
@@ -20,7 +18,7 @@ export function EngineEvaluationStrip({
   evaluations,
   currentPly,
   finalPly,
-  axisFinalPly = CELL_COUNT,
+  axisFinalPly,
 }: EngineEvaluationStripProps) {
   const available = evaluations.slice(0, finalPly + 1).filter(isEvaluation);
   const peak = Math.max(1, ...available.map((evaluation) => Math.abs(evaluation)));

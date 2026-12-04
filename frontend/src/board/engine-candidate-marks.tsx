@@ -1,14 +1,16 @@
 import type { Player } from "@poe2/rules";
 
-import { FILES, RANKS } from "./board-model.ts";
+import { filesOf, gridColumns, gridRows, ranksOf } from "./board-model.ts";
 import { candidateRankAt, type CandidatePlacementGroup } from "./engine-candidate.ts";
 
 /** Numbered root-move markers; symmetric placements intentionally share a rank. */
 export function EngineCandidateMarks({
+  size,
   groups,
   selectedRank,
   rootPlayer,
 }: {
+  readonly size: number;
   readonly groups: readonly CandidatePlacementGroup[];
   readonly selectedRank: number;
   readonly rootPlayer: Player;
@@ -20,11 +22,12 @@ export function EngineCandidateMarks({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-[5px] z-5 grid grid-rows-7"
+      className="pointer-events-none absolute inset-[5px] z-5 grid"
+      style={gridRows(size)}
     >
-      {RANKS.map((row) => (
-        <div key={row} className="grid grid-cols-7">
-          {FILES.map((col) => {
+      {ranksOf(size).map((row) => (
+        <div key={row} className="grid" style={gridColumns(size)}>
+          {filesOf(size).map((col) => {
             const rank = candidateRankAt(groups, { row, col });
             return (
               <span key={col} className="relative min-h-0 min-w-0">

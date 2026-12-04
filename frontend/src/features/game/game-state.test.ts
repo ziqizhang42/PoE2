@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PLAYER_TWO } from "@poe2/rules";
+import { PLAYER_TWO, PLAYER_TWO_HANDICAP_HALF_POINTS } from "@poe2/rules";
 
 import {
   activeGame,
@@ -98,15 +98,24 @@ describe("moveGate", () => {
 
 describe("marginReadout", () => {
   it("counts the handicap, so an even board still has Player 2 ahead", () => {
-    const readout = marginReadout({ playerOne: 10, playerTwo: 10 });
+    const readout = marginReadout(
+      { playerOne: 10, playerTwo: 10 },
+      PLAYER_TWO_HANDICAP_HALF_POINTS,
+    );
 
     expect(readout.leader).toBe(2);
     expect(readout.lead).toBe("5½");
   });
 
   it("gives Player 1 the lead only past six raw points", () => {
-    expect(marginReadout({ playerOne: 16, playerTwo: 10 }).leader).toBe(1);
-    expect(marginReadout({ playerOne: 15, playerTwo: 10 }).leader).toBe(2);
-    expect(marginReadout({ playerOne: 16, playerTwo: 10 }).lead).toBe("½");
+    expect(
+      marginReadout({ playerOne: 16, playerTwo: 10 }, PLAYER_TWO_HANDICAP_HALF_POINTS).leader,
+    ).toBe(1);
+    expect(
+      marginReadout({ playerOne: 15, playerTwo: 10 }, PLAYER_TWO_HANDICAP_HALF_POINTS).leader,
+    ).toBe(2);
+    expect(
+      marginReadout({ playerOne: 16, playerTwo: 10 }, PLAYER_TWO_HANDICAP_HALF_POINTS).lead,
+    ).toBe("½");
   });
 });

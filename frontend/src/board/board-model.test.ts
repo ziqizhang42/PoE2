@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSquare, replay, squareIndex, type Square } from "@poe2/rules";
+import { allSquares, parseSquare, replay, squareIndex, type Square } from "@poe2/rules";
 
 import {
   boardRuns,
+  boardViewBox,
+  centreSquare,
+  filesOf,
   gainsForSideToMove,
-  RANKS,
+  ranksOf,
   runBand,
   runMark,
   sameSquare,
@@ -22,8 +25,8 @@ function squares(notation: readonly string[]): readonly Square[] {
   });
 }
 
-function boardAfter(notation: readonly string[]) {
-  const result = replay(squares(notation));
+function boardAfter(notation: readonly string[], boardSize = 7) {
+  const result = replay(squares(notation), { boardSize, handicapHalfPoints: 11 });
   if (!result.ok) {
     throw new RangeError("illegal fixture");
   }
@@ -32,12 +35,25 @@ function boardAfter(notation: readonly string[]) {
 
 describe("board geometry", () => {
   it("draws rank 7 first, because row 0 is rank 1", () => {
-    expect([...RANKS]).toStrictEqual([6, 5, 4, 3, 2, 1, 0]);
+    expect([...ranksOf(7)]).toStrictEqual([6, 5, 4, 3, 2, 1, 0]);
+    expect([...filesOf(5)]).toStrictEqual([0, 1, 2, 3, 4]);
   });
 
   it("puts a1 at the bottom left and g7 at the top right", () => {
-    expect(squareCentre({ row: 0, col: 0 })).toStrictEqual({ x: 50, y: 650 });
-    expect(squareCentre({ row: 6, col: 6 })).toStrictEqual({ x: 650, y: 50 });
+    expect(squareCentre({ row: 0, col: 0 }, 7)).toStrictEqual({ x: 50, y: 650 });
+    expect(squareCentre({ row: 6, col: 6 }, 7)).toStrictEqual({ x: 650, y: 50 });
+  });
+
+  it("keeps a square 100 units wide on every size, so strokes keep their weight", () => {
+    expect(boardViewBox(5)).toBe("0 0 500 500");
+    expect(boardViewBox(11)).toBe("0 0 1100 1100");
+    expect(squareCentre({ row: 4, col: 4 }, 5)).toStrictEqual({ x: 450, y: 50 });
+    expect(squareCentre({ row: 0, col: 0 }, 11)).toStrictEqual({ x: 50, y: 1050 });
+  });
+
+  it("starts focus on the middle square of any size", () => {
+    expect(centreSquare(7)).toStrictEqual({ row: 3, col: 3 });
+    expect(centreSquare(5)).toStrictEqual({ row: 2, col: 2 });
   });
 
   it("bands a run from its first square to its last", () => {
@@ -49,7 +65,7 @@ describe("board geometry", () => {
     }
 
     expect(run.length).toBe(2);
-    expect(runBand(run)).toStrictEqual({ x1: 50, y1: 650, x2: 150, y2: 650 });
+    expect(runBand(run, 7)).toStrictEqual({ x1: 50, y1: 650, x2: 150, y2: 650 });
   });
 });
 
@@ -62,7 +78,7 @@ describe("runMark", () => {
       throw new Error("expected a run of two");
     }
 
-    const mark = runMark(run, "k");
+    const mark = runMark(run, "k", 7);
     expect(mark).toStrictEqual({ key: "k", x: 100, y: 650, value: 2 });
   });
 
@@ -74,7 +90,7 @@ describe("runMark", () => {
       throw new Error("expected a run of three");
     }
 
-    const mark = runMark(run, "k");
+    const mark = runMark(run, "k", 7);
     expect(mark.x).toBe(200);
     expect(mark.y).toBe(650);
     expect(mark.value).toBe(4);
@@ -90,7 +106,7 @@ describe("runMark", () => {
       throw new Error("expected a diagonal run of three");
     }
 
-    const mark = runMark(run, "k");
+    const mark = runMark(run, "k", 7);
     expect(mark.x).toBeCloseTo(150 + 50 / Math.SQRT2);
     expect(mark.y).toBeCloseTo(550 - 50 / Math.SQRT2);
   });
@@ -108,6 +124,13 @@ describe("boardRuns", () => {
     expect(singletons.has(squareIndex({ row: 2, col: 6 }))).toBe(true);
     expect(singletons.has(squareIndex({ row: 0, col: 0 }))).toBe(false);
   });
+
+  it("indexes singletons by the board's own size", () => {
+    const { singletons } = boardRuns(boardAfter(["e5", "a1"], 5).board);
+
+    expect(singletons.has(squareIndex({ row: 4, col: 4 }, 5))).toBe(true);
+    expect(singletons.has(24)).toBe(true);
+  });
 });
 
 describe("gainsForSideToMove", () => {
@@ -117,6 +140,14 @@ describe("gainsForSideToMove", () => {
 
     expect(gains.get(squareIndex({ row: 4, col: 3 }))).toBe(2);
     expect(gains.get(squareIndex({ row: 6, col: 6 }))).toBe(1);
+  });
+
+  it("prices every empty square on a smaller board, keyed by its own indexes", () => {
+    const game = boardAfter(["c3"], 5);
+    const gains = gainsForSideToMove(game.board, game.moves);
+
+    expect(gains.size).toBe(allSquares(5).length - 1);
+    expect(gains.has(squareIndex({ row: 2, col: 2 }, 5))).toBe(false);
   });
 
   it("prices nothing on a square that is taken", () => {

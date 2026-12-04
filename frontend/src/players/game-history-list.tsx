@@ -1,13 +1,14 @@
 /** Public game rows interpreted from the profile owner's seat. */
 
 import type { GameHistoryEntry, GameHistoryPage } from "@poe2/protocol";
-import { marginHalfPoints } from "@poe2/rules";
+import { isStandardVariant, marginHalfPoints } from "@poe2/rules";
 import type { UseInfiniteQueryResult } from "@tanstack/react-query";
 
 import { replayPath } from "../app/routes.ts";
 import { formatHalfPoints } from "../board/half-points.ts";
 import { isDecidedOnPoints, resultFor } from "../features/outcome.ts";
 import { formatTimeControl } from "../features/time-control.ts";
+import { formatVariant } from "../features/variant.ts";
 import { Button, LinkButton } from "../ui/button.tsx";
 import { CARD, CARD_TITLE, NOTE, TABLE, TABLE_SCROLL, TD, TH } from "../ui/classes.ts";
 import { StatusNote } from "../ui/status-note.tsx";
@@ -165,7 +166,9 @@ function HistoryRow({ game }: { game: GameHistoryEntry }) {
       </td>
       <td className={TD}>
         {isDecidedOnPoints(game.outcome) ? (
-          <span className="num">{formatHalfPoints(marginHalfPoints(game.scores))}</span>
+          <span className="num">
+            {formatHalfPoints(marginHalfPoints(game.scores, game.variant.handicapHalfPoints))}
+          </span>
         ) : (
           <span className="text-ink-3">—</span>
         )}
@@ -176,6 +179,9 @@ function HistoryRow({ game }: { game: GameHistoryEntry }) {
       </td>
       <td className={`${TD} whitespace-nowrap text-ink-3`}>
         {formatTimeControl(game.timeControl)}
+        {isStandardVariant(game.variant) ? null : (
+          <span className="block text-xs">{formatVariant(game.variant)}</span>
+        )}
       </td>
       <td className={TD}>
         <RatingCell game={game} />

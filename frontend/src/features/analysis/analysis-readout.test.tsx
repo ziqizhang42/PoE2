@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { createGame } from "@poe2/rules";
 
 import { AnalysisReadout } from "./analysis-readout.tsx";
 import type { EngineAnalysisReport } from "./engine-analysis.ts";
@@ -44,10 +45,10 @@ const REPORT: EngineAnalysisReport = {
 };
 
 describe("analysis readout", () => {
-  it("is honest when the engine adapter is absent", () => {
+  it("says so when the engine cannot play this board", () => {
     render(<AnalysisReadout state={{ status: "unavailable" }} />);
 
-    expect(screen.getByText(/engine is not connected/u)).toBeInTheDocument();
+    expect(screen.getByText(/cannot analyze this board/u)).toBeInTheDocument();
   });
 
   it("renders a completed engine report as a signed, color-coded value", () => {
@@ -68,7 +69,7 @@ describe("analysis readout", () => {
   });
 
   it("previews the board a line reaches while one of its moves is hovered", async () => {
-    render(<AnalysisReadout state={{ status: "ready", report: REPORT }} rootMoves={[]} />);
+    render(<AnalysisReadout state={{ status: "ready", report: REPORT }} rootGame={createGame()} />);
     const move = screen.getByText("c3");
 
     await userEvent.hover(move);
@@ -89,7 +90,7 @@ describe("analysis readout", () => {
     render(
       <AnalysisReadout
         state={{ status: "ready", report: REPORT }}
-        rootMoves={[]}
+        rootGame={createGame()}
         onSelectLine={onSelectLine}
         onPlayLine={onPlayLine}
       />,
@@ -108,7 +109,7 @@ describe("analysis readout", () => {
     render(
       <AnalysisReadout
         state={{ status: "ready", report: REPORT }}
-        rootMoves={[]}
+        rootGame={createGame()}
         onPlayLine={vi.fn()}
       />,
     );
@@ -130,7 +131,7 @@ describe("analysis readout", () => {
     render(
       <AnalysisReadout
         state={{ status: "ready", report: REPORT }}
-        rootMoves={[]}
+        rootGame={createGame()}
         onSelectLine={onSelectLine}
       />,
     );

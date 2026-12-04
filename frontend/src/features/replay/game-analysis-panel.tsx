@@ -1,4 +1,4 @@
-import type { Player, Square } from "@poe2/rules";
+import type { Game, Player, Square } from "@poe2/rules";
 
 import {
   engineEvaluationToneClass,
@@ -6,6 +6,7 @@ import {
 } from "../../board/engine-evaluation.ts";
 import { NOTE } from "../../ui/classes.ts";
 import { EngineReport } from "../analysis/analysis-readout.tsx";
+import { ENGINE_UNSUPPORTED_MESSAGE } from "../analysis/engine-support.ts";
 import {
   EngineAnalysisCard,
   type EngineAnalysisCardControls,
@@ -16,7 +17,7 @@ export function GameAnalysisPanel({
   state,
   ply,
   rootPlayer,
-  rootMoves,
+  rootGame,
   selectedRank,
   onSelectLine,
   onPlayLine,
@@ -25,8 +26,8 @@ export function GameAnalysisPanel({
   readonly state: GameAnalysisState;
   readonly ply: number;
   readonly rootPlayer: Player;
-  /** The moves before `ply`; with them, hovering a line's move previews its board. */
-  readonly rootMoves?: readonly Square[];
+  /** The position at `ply`; with it, hovering a line's move previews its board. */
+  readonly rootGame?: Game;
   readonly selectedRank: number;
   readonly onSelectLine: (rank: number) => void;
   /** Plays a line onto the board through the clicked move. */
@@ -42,10 +43,7 @@ export function GameAnalysisPanel({
     <EngineAnalysisCard titleId="replay-analysis-title" controls={controls}>
       <div aria-live="polite" aria-atomic="true">
         {state.status === "unavailable" ? (
-          <p className={NOTE}>
-            Per-position results and move comparisons will appear here once the engine Worker is
-            connected.
-          </p>
+          <p className={NOTE}>{ENGINE_UNSUPPORTED_MESSAGE}</p>
         ) : (
           <>
             {state.status === "error" ? (
@@ -64,7 +62,7 @@ export function GameAnalysisPanel({
               <EngineReport
                 report={point.report}
                 rootPlayer={rootPlayer}
-                {...(rootMoves === undefined ? {} : { rootMoves })}
+                {...(rootGame === undefined ? {} : { rootGame })}
                 selectedRank={selectedRank}
                 onSelectLine={onSelectLine}
                 {...(onPlayLine === undefined ? {} : { onPlayLine })}

@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 
-import { CELL_COUNT, isGameOver, marginHalfPoints, scoreBoard, sideToMove } from "@poe2/rules";
+import {
+  cellCount,
+  isGameOver,
+  marginHalfPoints,
+  scoreBoard,
+  sideToMove,
+  type Variant,
+} from "@poe2/rules";
 
 import { ANALYSIS_TITLE, useDocumentTitle } from "../../app/document-title.ts";
 import { engineEvaluationValueText } from "../../board/engine-evaluation.ts";
@@ -17,6 +25,8 @@ import { Switch } from "../../ui/switch.tsx";
 import { BoardMarksControl } from "../board-marks/board-marks-control.tsx";
 import { MoveTreeCard } from "../move-tree/move-tree-card.tsx";
 import { gameAt, siblingPath } from "../move-tree/move-tree.ts";
+import { VariantPicker } from "../variant-fields.tsx";
+import { describeVariant } from "../variant.ts";
 import { AnalysisBoard } from "./analysis-board.tsx";
 import { AnalysisControls } from "./analysis-controls.tsx";
 import { AnalysisReadout } from "./analysis-readout.tsx";
@@ -28,7 +38,8 @@ import {
   type EngineAnalysisState,
   visibleEngineReport,
 } from "./engine-analysis.ts";
-import { analysisPath } from "./analysis-url.ts";
+import { analysisPath, readAnalysisUrl } from "./analysis-url.ts";
+import { engineSupports } from "./engine-support.ts";
 import { useAnalysisTree } from "./use-analysis-tree.ts";
 import { useEngineAnalysis } from "./use-engine-analysis.ts";
 
@@ -41,17 +52,35 @@ const AWAITING_SEARCH: EngineAnalysisState = {
 
 export function AnalysisPage() {
   useDocumentTitle(ANALYSIS_TITLE);
-  const control = useAnalysisTree();
+  const location = useLocation();
+  const variant = readAnalysisUrl(location.search).variant;
+
+  // Each size keeps its own tree, and an engine result holds for one handicap,
+  // so a link to other settings opens a fresh board rather than changing this one.
+  return (
+    <AnalysisRoom
+      key={`${String(variant.boardSize)}/${String(variant.handicapHalfPoints)}`}
+      variant={variant}
+    />
+  );
+}
+
+function AnalysisRoom(props: { readonly variant: Variant }) {
+  // Keyed on its settings, so they hold for as long as this is mounted.
+  const [variant] = useState(props.variant);
+  const navigate = useNavigate();
+  const control = useAnalysisTree(variant);
   const { cursor, path, tree } = control;
   const line = cursor.line;
-  const game = useMemo(() => gameAt(path), [path]);
-  const lineProgression = useMemo(() => progression(line), [line]);
+  const game = useMemo(() => gameAt(path, variant), [path, variant]);
+  const lineProgression = useMemo(() => progression(line, variant), [line, variant]);
   const currentPly = cursor.ply;
   const finalPly = line.length;
   const hasAlternatives =
     siblingPath(tree, path, -1) !== null || siblingPath(tree, path, 1) !== null;
   const finished = isGameOver(game);
   const player = sideToMove(game);
+  const engineReady = engineSupports(variant);
   const engine = useEngineAnalysis(path);
   const analyzePosition = engine.analyze;
   const cancelAnalysis = engine.cancel;
@@ -64,22 +93,32 @@ export function AnalysisPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedRank, setSelectedRank] = useState(1);
   // While a clicked line plays out, the search waits for its final position.
-  const shownEngineState: EngineAnalysisState = finished
-    ? { status: "terminal" }
-    : control.following && continuousAnalysis
-      ? AWAITING_SEARCH
-      : engine.state;
+  const shownEngineState: EngineAnalysisState = !engineReady
+    ? { status: "unavailable" }
+    : finished
+      ? { status: "terminal" }
+      : control.following && continuousAnalysis
+        ? AWAITING_SEARCH
+        : engine.state;
   const report = visibleEngineReport(shownEngineState);
   const visibleSelectedRank =
     report === null ? selectedRank : candidateLineAt(report, selectedRank).rank;
   const candidateGroups = candidatePlacementGroups(report);
-  const hasEngineEvaluations = engine.evaluations.some((evaluation) => evaluation !== null);
+  const hasEngineEvaluations =
+    engineReady && engine.evaluations.some((evaluation) => evaluation !== null);
   const engineEvaluations =
     finished && hasEngineEvaluations
       ? engine.evaluations.map((evaluation, ply) =>
-          ply === game.moves.length ? marginHalfPoints(scoreBoard(game.board)) : evaluation,
+          ply === game.moves.length
+            ? marginHalfPoints(scoreBoard(game.board), variant.handicapHalfPoints)
+            : evaluation,
         )
       : engine.evaluations;
+
+  const chooseVariant = (next: Variant): void => {
+    // Another size starts on its own empty board; another handicap keeps the position.
+    void navigate(analysisPath(next, next.boardSize === variant.boardSize ? path : []));
+  };
 
   usePlyNavigationKeys({
     ply: currentPly,
@@ -91,10 +130,17 @@ export function AnalysisPage() {
   useEffect(() => {
     // Each search restarts the engine Worker, so one is spent only on the
     // position a played-out line ends on, not on every step to it.
-    if (continuousAnalysis && !finished && !control.following) {
+    if (engineReady && continuousAnalysis && !finished && !control.following) {
       analyzePosition(livePositionSettings);
     }
-  }, [analyzePosition, continuousAnalysis, control.following, finished, livePositionSettings]);
+  }, [
+    analyzePosition,
+    continuousAnalysis,
+    control.following,
+    engineReady,
+    finished,
+    livePositionSettings,
+  ]);
 
   return (
     <div className={TWO_UP}>
@@ -108,8 +154,12 @@ export function AnalysisPage() {
             </Chip>
             <Chip>
               <span className="num">{game.moves.length}</span>&nbsp;/&nbsp;
-              <span className="num">{CELL_COUNT}</span>&nbsp;moves
+              <span className="num">{cellCount(variant.boardSize)}</span>&nbsp;moves
             </Chip>
+          </div>
+          <div className="mt-4">
+            <VariantPicker idPrefix="analysis" variant={variant} onChange={chooseVariant} />
+            <p className={HINT}>{describeVariant(variant)}</p>
           </div>
         </div>
 
@@ -171,7 +221,7 @@ export function AnalysisPage() {
           <AnalysisControls
             ply={currentPly}
             nextMove={line[currentPly]}
-            sharePath={analysisPath(path)}
+            sharePath={analysisPath(variant, path)}
             onBack={() => {
               control.seek(currentPly - 1);
             }}
@@ -188,7 +238,7 @@ export function AnalysisPage() {
         <AnalysisReadout
           state={shownEngineState}
           rootPlayer={player}
-          rootMoves={path}
+          rootGame={game}
           selectedRank={visibleSelectedRank}
           onSelectLine={setSelectedRank}
           onPlayLine={control.followLine}
@@ -199,7 +249,7 @@ export function AnalysisPage() {
               <Switch
                 accessibleLabel="Engine"
                 checked={continuousAnalysis}
-                disabled={engine.state.status === "unavailable"}
+                disabled={!engineReady || engine.state.status === "unavailable"}
                 onChange={(enabled) => {
                   setContinuousAnalysis(enabled);
                   if (!enabled) {
@@ -217,6 +267,7 @@ export function AnalysisPage() {
         <ScorePanel
           titleId="analysis-score-title"
           scores={scoreBoard(game.board)}
+          handicapHalfPoints={variant.handicapHalfPoints}
           nameOne="Player 1"
           nameTwo="Player 2"
           thinking={finished ? null : player}

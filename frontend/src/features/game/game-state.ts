@@ -1,6 +1,6 @@
 import type { AuthUser, GameSnapshot } from "@poe2/protocol";
 import {
-  CELL_COUNT,
+  cellCount,
   formatSquare,
   marginHalfPoints,
   PLAYER_ONE,
@@ -79,6 +79,8 @@ export function describeStanding(game: GameSnapshot, seat: Player): Standing {
     };
   }
 
+  const squares = cellCount(game.variant.boardSize);
+
   if (game.status === "active") {
     const ply = game.moves.length + 1;
     const last = game.moves.at(-1);
@@ -88,12 +90,12 @@ export function describeStanding(game: GameSnapshot, seat: Player): Standing {
       ? {
           tone: "info",
           title: "Your turn",
-          detail: `Move ${ply} of ${CELL_COUNT}.${played} Choose an empty square.`,
+          detail: `Move ${ply} of ${squares}.${played} Choose an empty square.`,
         }
       : {
           tone: "wait",
           title: "Their turn",
-          detail: `Move ${ply} of ${CELL_COUNT}. The board updates as soon as ${opponent} plays.`,
+          detail: `Move ${ply} of ${squares}. The board updates as soon as ${opponent} plays.`,
         };
   }
 
@@ -106,16 +108,16 @@ export function describeStanding(game: GameSnapshot, seat: Player): Standing {
   }
 
   const won = game.outcome.winner === seat;
-  const margin = describeMargin(game.outcome, game.scores);
+  const margin = describeMargin(game.outcome, game.scores, game.variant.handicapHalfPoints);
 
   return {
     tone: won ? "info" : "alarm",
     title: won ? `You won ${margin}` : `You lost ${margin}`,
     detail: isDecidedOnPoints(game.outcome)
-      ? `The board is full. ${CELL_COUNT} moves played, and the handicap decided what a full board was worth.`
+      ? `The board is full. ${squares} moves played, and the handicap decided what a full board was worth.`
       : game.outcome.reason === "timeout"
-        ? `${won ? `${opponent}'s` : "Your"} clock expired after ${game.moves.length} of ${CELL_COUNT} moves.`
-        : `${won ? opponent : "You"} resigned after ${game.moves.length} of ${CELL_COUNT} moves, so the board never decided it.`,
+        ? `${won ? `${opponent}'s` : "Your"} clock expired after ${game.moves.length} of ${squares} moves.`
+        : `${won ? opponent : "You"} resigned after ${game.moves.length} of ${squares} moves, so the board never decided it.`,
   };
 }
 
@@ -158,8 +160,8 @@ export interface MarginReadout {
   readonly halfPoints: number;
 }
 
-export function marginReadout(scores: ScoreByPlayer): MarginReadout {
-  const halfPoints = marginHalfPoints(scores);
+export function marginReadout(scores: ScoreByPlayer, handicapHalfPoints: number): MarginReadout {
+  const halfPoints = marginHalfPoints(scores, handicapHalfPoints);
   return {
     leader: halfPoints > 0 ? 1 : 2,
     lead: formatHalfPoints(halfPoints),

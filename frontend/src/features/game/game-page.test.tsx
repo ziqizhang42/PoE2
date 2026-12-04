@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { AuthUser, GameSnapshot } from "@poe2/protocol";
-import { PLAYER_TWO } from "@poe2/rules";
+import { allSquares, formatSquare, PLAYER_TWO } from "@poe2/rules";
 
 import { gamePath } from "../../app/routes.ts";
 import { GamesRequestError } from "../../games/errors.ts";
@@ -32,6 +32,10 @@ import { TABLE_SCROLL } from "../../ui/classes.ts";
 
 /** P1: d4/d6; P2: a1/a2; P1 to move. */
 const MIDGAME = ["d4", "a1", "d6", "a2"];
+
+const FIVE_BY_FIVE = { boardSize: 5, handicapHalfPoints: 16 };
+/** Filled row by row, 5×5 is a checkerboard: 48 to 40, so level after 8 points. */
+const FULL_FIVE_BY_FIVE = allSquares(5).map(formatSquare);
 
 function signedIn(user: AuthUser = USER_ONE): TestRuntime {
   return createTestRuntime({
@@ -360,6 +364,35 @@ describe("GamePage", () => {
       expect(screen.getByText("168 + 5½")).toBeInTheDocument();
       expect(screen.getByText("49 played")).toBeInTheDocument();
       expect(cell("a1")).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("plays a 5×5 game on its own board, with its own handicap", async () => {
+      holding(runtime, playedGame([], { variant: FIVE_BY_FIVE }));
+      await openGame(runtime);
+
+      expect(screen.getByRole("grid")).toHaveAccessibleName(
+        "Game board, 5 by 5. 0 of 25 squares played.",
+      );
+      expect(screen.getAllByRole("gridcell")).toHaveLength(25);
+      expect(cell("e5")).toBeInTheDocument();
+      expect(screen.queryByRole("gridcell", { name: /^f1,/u })).not.toBeInTheDocument();
+      expect(screen.getByText("5×5, 8-point handicap")).toBeInTheDocument();
+      expect(screen.getByText(/Move 1 of 25\./u)).toBeInTheDocument();
+      expect(screen.getByText("0 + 8")).toBeInTheDocument();
+      expect(screen.getByRole("rowheader", { name: "16" })).toBeInTheDocument();
+      expect(screen.queryByRole("rowheader", { name: "32" })).not.toBeInTheDocument();
+    });
+
+    it("calls a full board the handicap leaves level a draw", async () => {
+      holding(runtime, playedGame(FULL_FIVE_BY_FIVE, { variant: FIVE_BY_FIVE }));
+      await openGame(runtime);
+
+      expect(screen.getAllByText("A draw").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("48")).toHaveLength(2);
+      expect(screen.getByText("40 + 8")).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: /Who leads/u })).toHaveAccessibleName(
+        /finished level with the board full/u,
+      );
     });
 
     it("keeps outcome prose out of the player score panel", async () => {

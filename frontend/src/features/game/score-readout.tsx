@@ -30,6 +30,7 @@ function ScoreReadoutForGame({ game, seat, receivedAtMs = null }: ScoreReadoutPr
     <ScorePanel
       titleId="margin-title"
       scores={game.scores}
+      handicapHalfPoints={game.variant.handicapHalfPoints}
       nameOne={
         players.playerOne === null ? null : <PlayerLink username={players.playerOne.username} />
       }

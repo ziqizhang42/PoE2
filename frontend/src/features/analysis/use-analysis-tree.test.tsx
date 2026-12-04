@@ -10,7 +10,7 @@ import {
 } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { allSquares } from "@poe2/rules";
+import { allSquares, STANDARD_VARIANT } from "@poe2/rules";
 
 import { RuntimeContext } from "../../runtime/context.ts";
 import { createTestRuntime } from "../../test/fakes.ts";
@@ -98,8 +98,10 @@ function delayedRouter(initialPath: string): {
 describe("useAnalysisTree", () => {
   it("does not discard future moves when older scrub URLs arrive late", () => {
     const moves = allSquares().slice(0, 30);
-    const { Wrapper, routeUpdates } = delayedRouter(analysisPath(moves));
-    const { result } = renderHook(() => useAnalysisTree(null), { wrapper: Wrapper });
+    const { Wrapper, routeUpdates } = delayedRouter(analysisPath(STANDARD_VARIANT, moves));
+    const { result } = renderHook(() => useAnalysisTree(STANDARD_VARIANT, null), {
+      wrapper: Wrapper,
+    });
 
     act(() => result.current.seek(23));
     act(() => result.current.seek(30));

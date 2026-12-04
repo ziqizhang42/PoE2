@@ -1,7 +1,14 @@
-import { formatSquare, squareIndex } from "@poe2/rules";
+import { BOARD_SIZE, formatSquare, squareIndex } from "@poe2/rules";
 
 import { BoardFrame } from "../../board/board-frame.tsx";
-import { FILES, pieceAt, RANKS, sameSquare } from "../../board/board-model.ts";
+import {
+  filesOf,
+  gridColumns,
+  gridRows,
+  pieceAt,
+  ranksOf,
+  sameSquare,
+} from "../../board/board-model.ts";
 import { Counter } from "../../board/counter.tsx";
 import { RunBands } from "../../board/run-bands.tsx";
 import type { ReplayFrame } from "../../board/replay-script.ts";
@@ -13,14 +20,15 @@ export function DemoBoard({ frame }: { frame: ReplayFrame }) {
   return (
     <div aria-hidden="true">
       <BoardFrame
+        size={BOARD_SIZE}
         labelled={false}
         sizeClass="max-w-[380px]"
-        overlay={<RunBands runs={frame.runs.runs} />}
+        overlay={<RunBands runs={frame.runs.runs} size={BOARD_SIZE} />}
       >
-        <div className="absolute inset-[5px] grid grid-rows-7">
-          {RANKS.map((row) => (
-            <div key={row} className="grid grid-cols-7">
-              {FILES.map((col) => {
+        <div className="absolute inset-[5px] grid" style={gridRows(BOARD_SIZE)}>
+          {ranksOf(BOARD_SIZE).map((row) => (
+            <div key={row} className="grid" style={gridColumns(BOARD_SIZE)}>
+              {filesOf(BOARD_SIZE).map((col) => {
                 const square = { row, col };
                 const piece = pieceAt(frame.board, square);
 

@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties } from "react";
 
-import { CELL_COUNT, type Square } from "@poe2/rules";
+import type { Square, Variant } from "@poe2/rules";
 
 import {
   describeProgression,
@@ -16,7 +16,7 @@ type LeadStripProps = {
   currentPly: number;
   /** Last ply drawn. Defaults to the selected ply for live or editable lines. */
   visibleThroughPly?: number;
-  /** Last ply on the horizontal axis. Defaults to the board's full 49-move capacity. */
+  /** Last ply on the horizontal axis. Defaults to the move that fills the board. */
   axisFinalPly?: number;
   /** True only when the current position is the full-board result. */
   boardFull: boolean;
@@ -32,7 +32,7 @@ export function LeadStrip({
   progression,
   currentPly,
   visibleThroughPly = currentPly,
-  axisFinalPly = CELL_COUNT,
+  axisFinalPly = progression.capacity,
   boardFull,
 }: LeadStripProps) {
   const description = describeProgression(progression, currentPly, boardFull);
@@ -61,12 +61,14 @@ export function LeadStrip({
 
 export function MoveLeadStrip({
   moves,
+  variant,
   boardFull,
 }: {
   moves: readonly Square[];
+  variant: Variant;
   boardFull: boolean;
 }) {
-  const derived = useMemo(() => progression(moves), [moves]);
+  const derived = useMemo(() => progression(moves, variant), [moves, variant]);
 
   return <LeadStrip progression={derived} currentPly={lastPly(derived)} boardFull={boardFull} />;
 }
@@ -88,7 +90,9 @@ function Segment({ ply, progression, currentPly, visibleThroughPly, peak }: Segm
   const point = pointAt(progression, ply);
   const share = peak === 0 ? 0 : Math.abs(point.marginHalfPoints) / peak;
   const height = `${String(Math.max(MIN_BAR_PERCENT, share * 100))}%`;
+  // Level after a whole-point handicap draws no bar on either side.
   const leadsAbove = point.leader === 1;
+  const leadsBelow = point.leader === 2;
 
   return (
     <span aria-hidden="true" className="relative flex min-w-0 flex-1 flex-col">
@@ -105,12 +109,12 @@ function Segment({ ply, progression, currentPly, visibleThroughPly, peak }: Segm
         ) : null}
       </span>
       <span className="flex h-1/2 items-start">
-        {leadsAbove ? null : (
+        {leadsBelow ? (
           <span
             className="lead-bar w-full rounded-b-[1px] bg-pen-2"
             style={{ "--lead-height": height } as CSSProperties}
           />
-        )}
+        ) : null}
       </span>
     </span>
   );

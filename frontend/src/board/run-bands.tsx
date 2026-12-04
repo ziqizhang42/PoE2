@@ -2,18 +2,18 @@ import type { CSSProperties } from "react";
 
 import type { Run } from "@poe2/rules";
 
-import { BOARD_VIEWBOX, runBand, runKey, type RunMark } from "./board-model.ts";
+import { boardViewBox, runBand, runKey, type RunMark } from "./board-model.ts";
 
 /** Decorative blended strokes for maximal runs; the run list carries the text. */
-export function RunBands({ runs }: { runs: readonly Run[] }) {
+export function RunBands({ runs, size }: { runs: readonly Run[]; size: number }) {
   return (
     <svg
       className="run-band pointer-events-none absolute inset-[5px] z-2"
-      viewBox={`0 0 ${BOARD_VIEWBOX} ${BOARD_VIEWBOX}`}
+      viewBox={boardViewBox(size)}
       aria-hidden="true"
     >
       {runs.map((run) => {
-        const band = runBand(run);
+        const band = runBand(run, size);
         return (
           <line
             key={runKey(run)}
@@ -34,7 +34,7 @@ export function RunBands({ runs }: { runs: readonly Run[] }) {
 }
 
 /** Non-blended labels for the largest runs, positioned between counters. */
-export function RunMarks({ marks }: { marks: readonly RunMark[] }) {
+export function RunMarks({ marks, size }: { marks: readonly RunMark[]; size: number }) {
   if (marks.length === 0) {
     return null;
   }
@@ -42,7 +42,7 @@ export function RunMarks({ marks }: { marks: readonly RunMark[] }) {
   return (
     <svg
       className="pointer-events-none absolute inset-[5px] z-4 hidden overflow-visible sm:block"
-      viewBox={`0 0 ${BOARD_VIEWBOX} ${BOARD_VIEWBOX}`}
+      viewBox={boardViewBox(size)}
       aria-hidden="true"
     >
       {marks.map((mark) => (

@@ -25,12 +25,12 @@ describe("topRunMarks", () => {
     const { runs } = boardRuns(boardAfter(["a1", "g7", "b1", "g6"]));
 
     expect(runs).not.toHaveLength(0);
-    expect(topRunMarks(runs)).toHaveLength(0);
+    expect(topRunMarks(runs, 7)).toHaveLength(0);
   });
 
   it("labels a run once it pays enough to be worth naming", () => {
     const { runs } = boardRuns(boardAfter(["a1", "g7", "b1", "g6", "c1", "g5", "d1"]));
-    const marks = topRunMarks(runs);
+    const marks = topRunMarks(runs, 7);
 
     expect(marks).toHaveLength(1);
     expect(marks.at(0)?.value).toBe(8);
@@ -39,7 +39,7 @@ describe("topRunMarks", () => {
 
   it("keeps only the biggest few, so a full board is not covered in numbers", () => {
     const { runs } = boardRuns(boardAfter(allSquares().map(formatSquare)));
-    const marks = topRunMarks(runs);
+    const marks = topRunMarks(runs, 7);
 
     expect(runs.length).toBeGreaterThan(MARK_LIMIT);
     expect(marks).toHaveLength(MARK_LIMIT);
@@ -47,14 +47,14 @@ describe("topRunMarks", () => {
 
   it("ranks by what a run pays, biggest first", () => {
     const { runs } = boardRuns(boardAfter(allSquares().map(formatSquare)));
-    const values = topRunMarks(runs).map((mark) => mark.value);
+    const values = topRunMarks(runs, 7).map((mark) => mark.value);
 
     expect([...values]).toStrictEqual([...values].sort((a, b) => b - a));
   });
 
   it("gives every mark a distinct key, so two runs never collide", () => {
     const { runs } = boardRuns(boardAfter(allSquares().map(formatSquare)));
-    const keys = topRunMarks(runs).map((mark) => mark.key);
+    const keys = topRunMarks(runs, 7).map((mark) => mark.key);
 
     expect(new Set(keys).size).toBe(keys.length);
   });

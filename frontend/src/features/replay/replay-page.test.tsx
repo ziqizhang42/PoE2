@@ -622,6 +622,26 @@ describe("replay screen", () => {
     }
   });
 
+  it("replays a drawn 5×5 game on its own board, without an engine for it", async () => {
+    runtime.gamesClient.fetchReplay.mockResolvedValue(
+      gameReplay(allSquares(5).map(formatSquare), {
+        variant: { boardSize: 5, handicapHalfPoints: 16 },
+      }),
+    );
+    await openReplay();
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      `${USER_ONE.username} drew with ${USER_TWO.username}`,
+    );
+    expect(screen.getByText("5×5, 8-point handicap")).toBeInTheDocument();
+    expect(screen.getAllByRole("gridcell")).toHaveLength(25);
+    expect(scrubber()).toHaveAttribute("max", "25");
+    expect(screen.getByText("40 + 8")).toBeInTheDocument();
+    expect(screen.getByText(/cannot analyze this board/u)).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Engine" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Analyze game" })).toBeDisabled();
+  });
+
   it("says a game in play is simply not there, without hinting that it exists", async () => {
     runtime.gamesClient.fetchReplay.mockRejectedValue(
       new GamesRequestError({

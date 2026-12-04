@@ -7,7 +7,7 @@
  * and cannot be removed, so exploring a replay never changes the record.
  */
 
-import { formatSquare, replay, type Game, type Square } from "@poe2/rules";
+import { formatSquare, replay, type Game, type Square, type Variant } from "@poe2/rules";
 
 import { sameSquare } from "../../board/board-model.ts";
 
@@ -300,9 +300,9 @@ export function addLineAt(
   return { tree: grown, cursor: { line: through.line, ply: path.length } };
 }
 
-/** The game at a position in the tree; every path in a tree is legal. */
-export function gameAt(path: readonly Square[]): Game {
-  const rebuilt = replay(path);
+/** The game at a position in the tree; every path in a tree is legal on its board. */
+export function gameAt(path: readonly Square[], variant: Variant): Game {
+  const rebuilt = replay(path, variant);
   if (!rebuilt.ok) {
     throw new RangeError(`move ${String(rebuilt.index + 1)} of a tree line is ${rebuilt.error}`);
   }

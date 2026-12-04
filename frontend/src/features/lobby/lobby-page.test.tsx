@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { UNTIMED } from "@poe2/protocol";
-import { PLAYER_ONE, PLAYER_TWO } from "@poe2/rules";
+import { PLAYER_ONE, PLAYER_TWO, STANDARD_VARIANT } from "@poe2/rules";
 
 import {
   ACCEPTED,
@@ -116,6 +116,24 @@ describe("LobbyPage", () => {
     expect(panel.getByText(USER_TWO.username)).toBeInTheDocument();
     expect(panel.queryByText(USER_ONE.username)).not.toBeInTheDocument();
     expect(panel.getAllByRole("button", { name: "Join" })).toHaveLength(1);
+  });
+
+  it("names the board and handicap of a room that is not the standard game", async () => {
+    ready(runtime);
+    runtime.live.store.setState({
+      lobbies: [
+        {
+          ...lobbyEntry(OTHER_GAME_ID, USER_TWO),
+          variant: { boardSize: 5, handicapHalfPoints: 16 },
+        },
+        lobbyEntry("3d0a1f2e-5b4c-4d6e-9f70-8b9cad0e1f30", USER_TWO),
+      ],
+    });
+    await openLobby(runtime);
+
+    const panel = within(screen.getByRole("region", { name: /Open rooms/ }));
+    expect(panel.getAllByText("5×5, 8-point handicap")).toHaveLength(1);
+    expect(panel.queryByText(/7×7/u)).not.toBeInTheDocument();
   });
 
   it("refreshes relative lobby ages while the screen is otherwise quiet", async () => {
@@ -535,7 +553,7 @@ describe("LobbyPage", () => {
       }
     });
 
-    it("offers a seat, stakes, and a clock typed in, not chosen from a list", async () => {
+    it("offers a seat, a board, stakes, and a clock typed in, not chosen from a list", async () => {
       ready(runtime);
       await openLobby(runtime);
 
@@ -547,11 +565,16 @@ describe("LobbyPage", () => {
       expect(choices.map((choice) => choice.closest("label")?.textContent)).toStrictEqual([
         "Player 1",
         "Player 2",
+        "5×5",
+        "7×7",
         "Casual",
         "Rated",
       ]);
 
-      expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+      // The one list is the handicap, which has a closed set of half-point steps.
+      expect(dialog.getAllByRole("combobox")).toStrictEqual([
+        dialog.getByRole("combobox", { name: "Player 2's head start, in points" }),
+      ]);
       expect(screen.getByRole("checkbox", { name: "No clock" })).not.toBeChecked();
       expect(screen.queryByRole("slider")).not.toBeInTheDocument();
     });
@@ -568,6 +591,7 @@ describe("LobbyPage", () => {
         false,
         { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
         PLAYER_ONE,
+        STANDARD_VARIANT,
       );
     });
 
@@ -584,6 +608,7 @@ describe("LobbyPage", () => {
         false,
         { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
         PLAYER_TWO,
+        STANDARD_VARIANT,
       );
     });
 
@@ -605,6 +630,7 @@ describe("LobbyPage", () => {
         false,
         { kind: "timed", initialMs: 150_000, incrementMs: 1_000 },
         PLAYER_ONE,
+        STANDARD_VARIANT,
       );
     });
 
@@ -624,6 +650,7 @@ describe("LobbyPage", () => {
         false,
         { kind: "timed", initialMs: 180_000, incrementMs: 2_000 },
         PLAYER_ONE,
+        STANDARD_VARIANT,
       );
     });
 
@@ -661,6 +688,7 @@ describe("LobbyPage", () => {
         true,
         { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
         PLAYER_ONE,
+        STANDARD_VARIANT,
       );
     });
 
@@ -677,7 +705,70 @@ describe("LobbyPage", () => {
       expect(screen.getByRole("status")).toHaveTextContent(/cannot be rated/u);
 
       await userEvent.click(screen.getByRole("button", { name: "Create game" }));
-      expect(runtime.live.createLobby).toHaveBeenCalledWith(false, UNTIMED, PLAYER_ONE);
+      expect(runtime.live.createLobby).toHaveBeenCalledWith(
+        false,
+        UNTIMED,
+        PLAYER_ONE,
+        STANDARD_VARIANT,
+      );
+    });
+
+    it("opens a casual 5×5 game on that board's own handicap", async () => {
+      ready(runtime);
+      runtime.live.createLobby.mockResolvedValue(ACCEPTED);
+      await openLobby(runtime);
+      await showNewGame();
+
+      await userEvent.click(screen.getByRole("radio", { name: "5×5" }));
+
+      const handicap = screen.getByRole("combobox", { name: "Player 2's head start, in points" });
+      expect(handicap).toHaveDisplayValue("8");
+      expect(
+        screen.getByText(/whole-point handicap lets a full board finish level/u),
+      ).toBeVisible();
+      expect(
+        screen.getByText(/whoever joins plays second with a 8-point head start/u),
+      ).toBeVisible();
+
+      await userEvent.selectOptions(handicap, screen.getByRole("option", { name: "7½" }));
+      await userEvent.click(screen.getByRole("button", { name: "Create game" }));
+      expect(runtime.live.createLobby).toHaveBeenCalledWith(
+        false,
+        { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
+        PLAYER_ONE,
+        { boardSize: 5, handicapHalfPoints: 15 },
+      );
+    });
+
+    it("puts a rated game back on the standard board, and makes another board casual", async () => {
+      ready(runtime);
+      runtime.live.createLobby.mockResolvedValue(ACCEPTED);
+      await openLobby(runtime);
+      await showNewGame();
+
+      await userEvent.click(screen.getByRole("radio", { name: "5×5" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Rated" }));
+
+      expect(screen.getByRole("radio", { name: "7×7" })).toBeChecked();
+      expect(
+        screen.getByRole("combobox", { name: "Player 2's head start, in points" }),
+      ).toHaveDisplayValue("5½");
+      expect(screen.getByRole("status")).toHaveTextContent(/Rated games are 7×7/u);
+
+      await userEvent.selectOptions(
+        screen.getByRole("combobox", { name: "Player 2's head start, in points" }),
+        screen.getByRole("option", { name: "6" }),
+      );
+
+      expect(screen.getByRole("radio", { name: "Casual" })).toBeChecked();
+      expect(screen.getByRole("status")).toHaveTextContent(/can be rated, so this one is casual/u);
+      await userEvent.click(screen.getByRole("button", { name: "Create game" }));
+      expect(runtime.live.createLobby).toHaveBeenCalledWith(
+        false,
+        { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
+        PLAYER_ONE,
+        { boardSize: 7, handicapHalfPoints: 12 },
+      );
     });
 
     it("has no disabled placeholder standing in for a missing feature", async () => {

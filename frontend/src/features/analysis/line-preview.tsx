@@ -3,10 +3,17 @@
 import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { formatSquare, squareIndex } from "@poe2/rules";
+import { boardSize, formatSquare, squareIndex } from "@poe2/rules";
 
 import { BoardFrame } from "../../board/board-frame.tsx";
-import { FILES, pieceAt, RANKS } from "../../board/board-model.ts";
+import {
+  filesOf,
+  gridColumns,
+  gridRows,
+  pieceAt,
+  ranksOf,
+  sameSquare,
+} from "../../board/board-model.ts";
 import { formatHalfPoints } from "../../board/half-points.ts";
 import { RunBands } from "../../board/run-bands.tsx";
 import { placePopover, type LinePreviewPosition } from "./line-preview-model.ts";
@@ -83,20 +90,25 @@ export function LinePreview({
 
 function PreviewBoard({ position }: { readonly position: LinePreviewPosition }) {
   const { frame, lineMoves } = position;
-  const order = new Map(lineMoves.map((square, index) => [squareIndex(square), index + 1]));
+  const size = boardSize(frame.board);
+  const order = new Map(lineMoves.map((square, index) => [squareIndex(square, size), index + 1]));
   const hovered = lineMoves.at(-1);
 
   return (
-    <BoardFrame labelled={false} sizeClass="" overlay={<RunBands runs={frame.runs.runs} />}>
-      <div className="absolute inset-[5px] grid grid-rows-7">
-        {RANKS.map((row) => (
-          <div key={row} className="grid grid-cols-7">
-            {FILES.map((col) => {
+    <BoardFrame
+      size={size}
+      labelled={false}
+      sizeClass=""
+      overlay={<RunBands runs={frame.runs.runs} size={size} />}
+    >
+      <div className="absolute inset-[5px] grid" style={gridRows(size)}>
+        {ranksOf(size).map((row) => (
+          <div key={row} className="grid" style={gridColumns(size)}>
+            {filesOf(size).map((col) => {
               const square = { row, col };
               const piece = pieceAt(frame.board, square);
-              const step = order.get(squareIndex(square));
-              const isHovered =
-                hovered !== undefined && squareIndex(hovered) === squareIndex(square);
+              const step = order.get(squareIndex(square, size));
+              const isHovered = hovered !== undefined && sameSquare(hovered, square);
 
               return (
                 <div

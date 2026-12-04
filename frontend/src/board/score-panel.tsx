@@ -9,6 +9,8 @@ import { ScoreBlobs } from "./score-blobs.tsx";
 
 export interface ScorePanelProps {
   readonly scores: ScoreByPlayer;
+  /** Player 2's head start in this game. */
+  readonly handicapHalfPoints: number;
   readonly nameOne: ReactNode | null;
   readonly nameTwo: ReactNode | null;
   readonly viewerSeat?: Player;
@@ -22,6 +24,7 @@ export interface ScorePanelProps {
 
 export function ScorePanel({
   scores,
+  handicapHalfPoints,
   nameOne,
   nameTwo,
   viewerSeat,
@@ -40,6 +43,7 @@ export function ScorePanel({
 
       <ScoreBlobs
         scores={scores}
+        handicapHalfPoints={handicapHalfPoints}
         nameOne={nameOne ?? "Player 1"}
         nameTwo={nameTwo ?? "Player 2"}
         {...(viewerSeat === undefined ? {} : { viewerSeat })}

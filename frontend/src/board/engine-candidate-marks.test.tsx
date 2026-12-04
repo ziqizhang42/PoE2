@@ -21,7 +21,9 @@ const GROUPS: readonly CandidatePlacementGroup[] = [
 
 describe("EngineCandidateMarks", () => {
   it("puts one shared rank on every equivalent placement", () => {
-    const view = render(<EngineCandidateMarks groups={GROUPS} selectedRank={2} rootPlayer={2} />);
+    const view = render(
+      <EngineCandidateMarks size={7} groups={GROUPS} selectedRank={2} rootPlayer={2} />,
+    );
 
     expect(view.container.querySelectorAll('[data-engine-rank="1"]')).toHaveLength(2);
     expect(view.container.querySelectorAll('[data-engine-rank="2"]')).toHaveLength(1);

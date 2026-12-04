@@ -1,16 +1,13 @@
 import type { ReactNode } from "react";
 
-import {
-  marginHalfPoints,
-  PLAYER_TWO_HANDICAP_HALF_POINTS,
-  type Player,
-  type ScoreByPlayer,
-} from "@poe2/rules";
+import { marginHalfPoints, type Player, type ScoreByPlayer } from "@poe2/rules";
 
 import { formatHalfPoints } from "./half-points.ts";
 
 type ScoreBlobsProps = {
   readonly scores: ScoreByPlayer;
+  /** Player 2's head start in this game. */
+  readonly handicapHalfPoints: number;
   readonly nameOne?: ReactNode;
   readonly nameTwo?: ReactNode;
   readonly clockOne?: string;
@@ -24,6 +21,7 @@ type ScoreBlobsProps = {
 /** Comparable post-handicap totals, with the raw arithmetic shown beneath. */
 export function ScoreBlobs({
   scores,
+  handicapHalfPoints,
   nameOne,
   nameTwo,
   clockOne,
@@ -32,8 +30,8 @@ export function ScoreBlobs({
   thinking,
   viewerSeat,
 }: ScoreBlobsProps) {
-  const leader: Player = marginHalfPoints(scores) > 0 ? 1 : 2;
-  const playerTwoTotal = scores.playerTwo * 2 + PLAYER_TWO_HANDICAP_HALF_POINTS;
+  const leader = leaderOf(marginHalfPoints(scores, handicapHalfPoints));
+  const playerTwoTotal = scores.playerTwo * 2 + handicapHalfPoints;
 
   return (
     <dl className="grid gap-2 sm:grid-cols-2">
@@ -54,7 +52,11 @@ export function ScoreBlobs({
         leads={leader === 2}
         isViewer={viewerSeat === 2}
         total={formatHalfPoints(playerTwoTotal)}
-        derivation={`${String(scores.playerTwo)} + 5½`}
+        derivation={
+          handicapHalfPoints === 0
+            ? "no handicap"
+            : `${String(scores.playerTwo)} + ${formatHalfPoints(handicapHalfPoints)}`
+        }
         running={running === 2}
         thinking={thinking === 2}
         {...(clockTwo === undefined ? {} : { clock: clockTwo })}
@@ -126,33 +128,45 @@ function Blob({
   );
 }
 
+/** The player ahead after the handicap, or null when a whole-point handicap leaves them level. */
+function leaderOf(halfPoints: number): Player | null {
+  return halfPoints > 0 ? 1 : halfPoints < 0 ? 2 : null;
+}
+
 /** Text equivalent of the margin represented by the score blobs. */
 export function LeadLine({
   scores,
+  handicapHalfPoints,
   finished,
   detail,
   nameOne,
   nameTwo,
 }: {
   readonly scores: ScoreByPlayer;
+  readonly handicapHalfPoints: number;
   readonly finished: boolean;
   readonly detail?: ReactNode;
   readonly nameOne?: string;
   readonly nameTwo?: string;
 }) {
-  const halfPoints = marginHalfPoints(scores);
-  const leader = halfPoints > 0 ? 1 : 2;
-  const leaderName = (leader === 1 ? nameOne : nameTwo) ?? `Player ${String(leader)}`;
+  const halfPoints = marginHalfPoints(scores, handicapHalfPoints);
+  const leader = leaderOf(halfPoints);
+  const leaderName =
+    leader === null ? null : ((leader === 1 ? nameOne : nameTwo) ?? `Player ${String(leader)}`);
 
   return (
     <p className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-      <span>
-        <b className={`font-semibold ${leader === 1 ? "text-pen-1-text" : "text-pen-2-text"}`}>
-          {leaderName}
-        </b>{" "}
-        <span className="text-ink-2">{finished ? "won by" : "ahead by"}</span>{" "}
-        <span className="num font-semibold">{formatHalfPoints(halfPoints)}</span>
-      </span>
+      {leader === null ? (
+        <span className="text-ink-2">{finished ? "Finished level" : "Level"}</span>
+      ) : (
+        <span>
+          <b className={`font-semibold ${leader === 1 ? "text-pen-1-text" : "text-pen-2-text"}`}>
+            {leaderName}
+          </b>{" "}
+          <span className="text-ink-2">{finished ? "won by" : "ahead by"}</span>{" "}
+          <span className="num font-semibold">{formatHalfPoints(halfPoints)}</span>
+        </span>
+      )}
       {detail === undefined ? null : <span className="num text-ink-3">{detail}</span>}
     </p>
   );

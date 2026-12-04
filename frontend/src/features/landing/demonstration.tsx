@@ -1,4 +1,4 @@
-import { CELL_COUNT } from "@poe2/rules";
+import { CELL_COUNT, PLAYER_TWO_HANDICAP_HALF_POINTS } from "@poe2/rules";
 
 import { LeadLine, ScoreBlobs } from "../../board/score-blobs.tsx";
 import { Scrubber } from "../../board/scrubber.tsx";
@@ -34,9 +34,10 @@ export function Demonstration() {
       </div>
 
       <div className="mt-4 border-t border-line pt-3">
-        <ScoreBlobs scores={scores} />
+        <ScoreBlobs scores={scores} handicapHalfPoints={PLAYER_TWO_HANDICAP_HALF_POINTS} />
         <LeadLine
           scores={scores}
+          handicapHalfPoints={PLAYER_TWO_HANDICAP_HALF_POINTS}
           finished={playback.finished}
           detail={`move ${String(playback.ply)} of ${String(CELL_COUNT)}`}
         />

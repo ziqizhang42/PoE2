@@ -1,6 +1,6 @@
 /** The position an engine line reaches, and where its hover preview sits. */
 
-import type { Square } from "@poe2/rules";
+import type { Square, Variant } from "@poe2/rules";
 
 import { finalPly, frameAt, replayScript, type ReplayFrame } from "../../board/replay-script.ts";
 
@@ -16,6 +16,7 @@ export interface LinePreviewPosition {
  * as when a report briefly outlives the position it was searched from.
  */
 export function linePreviewPosition(
+  variant: Variant,
   rootMoves: readonly Square[],
   principalVariation: readonly Square[],
   index: number,
@@ -25,7 +26,7 @@ export function linePreviewPosition(
   }
   const lineMoves = principalVariation.slice(0, index + 1);
   try {
-    const script = replayScript([...rootMoves, ...lineMoves]);
+    const script = replayScript([...rootMoves, ...lineMoves], variant);
     return { frame: frameAt(script, finalPly(script)), lineMoves };
   } catch (error) {
     if (error instanceof RangeError) {

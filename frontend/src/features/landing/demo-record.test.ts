@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { CELL_COUNT, isBoardFull, parseSquare, replay, resultIfFull } from "@poe2/rules";
+import {
+  CELL_COUNT,
+  isBoardFull,
+  parseSquare,
+  replay,
+  resultIfFull,
+  STANDARD_VARIANT,
+} from "@poe2/rules";
 
 import { progression } from "../../board/progression.ts";
 import { DEMO_MOVES, DEMO_NOTATION } from "./demo-record.ts";
@@ -48,7 +55,7 @@ describe("the demonstration record", () => {
   });
 
   it("changes hands more than once, so there is something to watch", () => {
-    expect(progression(DEMO_MOVES).leadChanges).toBeGreaterThan(1);
+    expect(progression(DEMO_MOVES, STANDARD_VARIANT).leadChanges).toBeGreaterThan(1);
   });
 
   it("carries no player, no game id and no score of its own", () => {

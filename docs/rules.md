@@ -9,6 +9,8 @@ The rules of Powers of Exponent 2 are as follows:
 - **Player 1** starts with a score of 0
 - **Player 2** starts with a handicap of 5.5 (effectively player 2 starts with +5 and wins ties).
 
+This is the standard game, and the only one that can be rated. A casual game may instead be played on any odd square board from 3×3 to 11×11, with Player 2's handicap anywhere from 0 to 20 points in half-point steps; the site offers 5×5 and 7×7. A board's default handicap is the standard 5.5 on 7×7 and 8 on 5×5, where perfect play leaves Player 1 exactly 8 points ahead. Squares are named by file letter and rank from `a1`, so the far corner of 11×11 is `k11`.
+
 ### Gameplay
 
 - Players alternate turns, with **Player 1** going first
@@ -46,4 +48,4 @@ Examples:
 
 ### Winning Condition
 
-When the board fills completely, the player with the higher total score wins.
+When the board fills completely, the player with the higher total score wins. A half-point handicap means a full board always has a winner; with a whole-point handicap, equal totals are a draw.

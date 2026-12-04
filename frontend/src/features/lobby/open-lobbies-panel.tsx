@@ -1,5 +1,5 @@
 import type { LobbyEntry } from "@poe2/protocol";
-import { PLAYER_ONE } from "@poe2/rules";
+import { isStandardVariant, PLAYER_ONE } from "@poe2/rules";
 
 import { Button } from "../../ui/button.tsx";
 import { PlayerLink } from "../../players/player-link.tsx";
@@ -7,6 +7,7 @@ import { CARD, CARD_TITLE, NOTE, TABLE, TABLE_SCROLL, TD, TH } from "../../ui/cl
 import { joinKey } from "./command-keys.ts";
 import { formatOpenedAt } from "./games.ts";
 import { formatTimeControl } from "../time-control.ts";
+import { formatVariant } from "../variant.ts";
 
 type OpenLobbiesPanelProps = {
   lobbies: readonly LobbyEntry[];
@@ -75,6 +76,12 @@ export function OpenLobbiesPanel({
                         <span className="font-medium text-pen-1-text">Rated</span>
                       ) : (
                         <span className="text-ink-3">Casual</span>
+                      )}
+                      {/* Only casual games can be played on other settings, so they say so. */}
+                      {isStandardVariant(lobby.variant) ? null : (
+                        <span className="block text-xs whitespace-nowrap text-ink-2">
+                          {formatVariant(lobby.variant)}
+                        </span>
                       )}
                     </td>
                     <td className={`${TD} whitespace-nowrap text-ink-3`}>

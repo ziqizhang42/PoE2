@@ -1,12 +1,11 @@
 /** Groups each player's scored runs by value. */
 
-import { BOARD_SIZE, lineScore, playerBreakdown, type Board, type Player } from "@poe2/rules";
+import { boardSize, lineScore, playerBreakdown, type Board, type Player } from "@poe2/rules";
 
-/** The longest line is as long as the board is wide. */
-export const RUNG_LENGTHS: readonly number[] = Array.from(
-  { length: BOARD_SIZE },
-  (_unused, index) => BOARD_SIZE - index,
-);
+/** Longest first: the longest line is as long as the board is wide. */
+export function rungLengths(size: number): readonly number[] {
+  return Array.from({ length: size }, (_unused, index) => size - index);
+}
 
 const SINGLETON_LENGTH = 1;
 
@@ -33,7 +32,7 @@ export function exponentLadder(board: Board): ExponentLadder {
   const one = playerBreakdown(board, 1);
   const two = playerBreakdown(board, 2);
 
-  const rungs = RUNG_LENGTHS.map((length) => ({
+  const rungs = rungLengths(boardSize(board)).map((length) => ({
     value: lineScore(length),
     length,
     playerOne: side(length, one),

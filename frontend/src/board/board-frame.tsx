@@ -2,9 +2,11 @@ import type { ReactNode } from "react";
 
 import { formatSquare } from "@poe2/rules";
 
-import { FILES, RANKS } from "./board-model.ts";
+import { filesOf, gridColumns, gridRows, ranksOf } from "./board-model.ts";
 
 type BoardFrameProps = {
+  /** Squares along each side. */
+  size: number;
   labelled: boolean;
   sizeClass: string;
   children: ReactNode;
@@ -12,7 +14,7 @@ type BoardFrameProps = {
 };
 
 /** Role-neutral board geometry shared by interactive and decorative boards. */
-export function BoardFrame({ labelled, sizeClass, children, overlay }: BoardFrameProps) {
+export function BoardFrame({ size, labelled, sizeClass, children, overlay }: BoardFrameProps) {
   return (
     <div
       className={`mx-auto grid w-full gap-1.5 ${sizeClass} ${
@@ -22,8 +24,8 @@ export function BoardFrame({ labelled, sizeClass, children, overlay }: BoardFram
       }`}
     >
       {labelled ? (
-        <div className="grid grid-rows-7" aria-hidden="true">
-          {RANKS.map((rank) => (
+        <div className="grid" style={gridRows(size)} aria-hidden="true">
+          {ranksOf(size).map((rank) => (
             <div key={rank} className="num flex items-center justify-center text-xs text-ink-3">
               {rank + 1}
             </div>
@@ -43,8 +45,8 @@ export function BoardFrame({ labelled, sizeClass, children, overlay }: BoardFram
       {labelled ? (
         <>
           <div />
-          <div className="col-start-2 grid grid-cols-7" aria-hidden="true">
-            {FILES.map((col) => (
+          <div className="col-start-2 grid" style={gridColumns(size)} aria-hidden="true">
+            {filesOf(size).map((col) => (
               <div key={col} className="num flex items-center justify-center text-xs text-ink-3">
                 {formatSquare({ row: 0, col }).slice(0, 1)}
               </div>

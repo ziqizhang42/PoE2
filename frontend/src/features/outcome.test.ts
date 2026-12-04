@@ -22,6 +22,7 @@ describe("describeMargin", () => {
       describeMargin(
         { reason: "board_full", winner: null, finishedAt: AT },
         { playerOne: 20, playerTwo: 12 },
+        16,
       ),
     ).toBe("level after the handicap");
   });

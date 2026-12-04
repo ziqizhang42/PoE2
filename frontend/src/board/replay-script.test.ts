@@ -4,6 +4,7 @@ import {
   formatSquare,
   parseSquare,
   replay,
+  STANDARD_VARIANT,
   type Square,
 } from "@poe2/rules";
 import { describe, expect, it } from "vitest";
@@ -24,7 +25,7 @@ const FULL_GAME = allSquares().map(formatSquare);
 
 describe("replayScript", () => {
   it("opens on the empty board, before anything was played", () => {
-    const script = replayScript([]);
+    const script = replayScript([], STANDARD_VARIANT);
 
     expect(script.frames).toHaveLength(1);
     expect(finalPly(script)).toBe(0);
@@ -33,14 +34,14 @@ describe("replayScript", () => {
   });
 
   it("holds one frame per position, including the one before the first move", () => {
-    const script = replayScript(squares(FULL_GAME));
+    const script = replayScript(squares(FULL_GAME), STANDARD_VARIANT);
 
     expect(script.frames).toHaveLength(CELL_COUNT + 1);
     expect(finalPly(script)).toBe(CELL_COUNT);
   });
 
   it("numbers each frame by the moves played to reach it", () => {
-    const script = replayScript(squares(["d4", "a1", "e4"]));
+    const script = replayScript(squares(["d4", "a1", "e4"]), STANDARD_VARIANT);
 
     for (const [index, frame] of script.frames.entries()) {
       expect(frame.ply).toBe(index);
@@ -49,7 +50,7 @@ describe("replayScript", () => {
   });
 
   it("changes exactly one cell between consecutive frames", () => {
-    const script = replayScript(squares(FULL_GAME));
+    const script = replayScript(squares(FULL_GAME), STANDARD_VARIANT);
 
     for (let ply = 1; ply <= finalPly(script); ply += 1) {
       const before = frameAt(script, ply - 1).board;
@@ -65,20 +66,20 @@ describe("replayScript", () => {
     const replayed = replay(moves);
 
     expect(replayed.ok).toBe(true);
-    expect(frameAt(replayScript(moves), CELL_COUNT).board).toEqual(
+    expect(frameAt(replayScript(moves, STANDARD_VARIANT), CELL_COUNT).board).toEqual(
       replayed.ok ? replayed.game.board : null,
     );
   });
 
   it("prices every frame from its own board rather than the last one", () => {
-    const script = replayScript(squares(["a1", "g7", "b1"]));
+    const script = replayScript(squares(["a1", "g7", "b1"]), STANDARD_VARIANT);
 
     expect(frameAt(script, 2).scores).toEqual({ playerOne: 1, playerTwo: 1 });
     expect(frameAt(script, 3).scores.playerOne).toBe(2);
   });
 
   it("carries the runs and the lead each position implies", () => {
-    const script = replayScript(squares(["a1", "g7", "b1", "g6"]));
+    const script = replayScript(squares(["a1", "g7", "b1", "g6"]), STANDARD_VARIANT);
     const frame = frameAt(script, 4);
 
     expect(frame.runs.runs).not.toHaveLength(0);
@@ -86,20 +87,20 @@ describe("replayScript", () => {
   });
 
   it("agrees with the progression it carries", () => {
-    const script = replayScript(squares(FULL_GAME));
+    const script = replayScript(squares(FULL_GAME), STANDARD_VARIANT);
 
     expect(script.progression.points).toHaveLength(CELL_COUNT + 1);
     expect(frameAt(script, 7).lead).toEqual(script.progression.points[7]);
   });
 
   it("refuses a ply that is not in the record", () => {
-    const script = replayScript(squares(["d4"]));
+    const script = replayScript(squares(["d4"]), STANDARD_VARIANT);
 
     expect(() => frameAt(script, 2)).toThrow(RangeError);
     expect(() => frameAt(script, -1)).toThrow(RangeError);
   });
 
   it("refuses a move list that is not a legal game rather than drawing it", () => {
-    expect(() => replayScript(squares(["d4", "d4"]))).toThrow(RangeError);
+    expect(() => replayScript(squares(["d4", "d4"]), STANDARD_VARIANT)).toThrow(RangeError);
   });
 });

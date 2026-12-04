@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { allSquares, formatSquare, parseSquare, type Square } from "@poe2/rules";
+import { allSquares, formatSquare, parseSquare, STANDARD_VARIANT, type Square } from "@poe2/rules";
 
 import { LeadStrip, MoveLeadStrip } from "./lead-strip.tsx";
 import { lastPly, progression } from "./progression.ts";
@@ -18,7 +18,7 @@ function squares(notation: readonly string[]): readonly Square[] {
 
 describe("LeadStrip", () => {
   it("is one image, not fifty things to read out", () => {
-    const derived = progression(squares(["d4", "a1"]));
+    const derived = progression(squares(["d4", "a1"]), STANDARD_VARIANT);
     render(<LeadStrip progression={derived} currentPly={2} boardFull={false} />);
 
     expect(screen.getAllByRole("img")).toHaveLength(1);
@@ -26,7 +26,7 @@ describe("LeadStrip", () => {
 
   it("labels itself with the move it is speaking about, not the length of a game", () => {
     const moves = squares(["d4", "a1", "d5", "a2", "d6", "a3"]);
-    const derived = progression(moves);
+    const derived = progression(moves, STANDARD_VARIANT);
 
     render(<LeadStrip progression={derived} currentPly={6} boardFull={false} />);
 
@@ -36,7 +36,7 @@ describe("LeadStrip", () => {
   });
 
   it("keeps its sentence to the label, since the screen already prints the standing", () => {
-    const derived = progression(squares(["d4", "a1"]));
+    const derived = progression(squares(["d4", "a1"]), STANDARD_VARIANT);
     render(<LeadStrip progression={derived} currentPly={2} boardFull={false} />);
 
     const label = screen.getByRole("img").getAttribute("aria-label");
@@ -45,7 +45,7 @@ describe("LeadStrip", () => {
   });
 
   it("can draw a completed history while describing an earlier selected ply", () => {
-    const derived = progression(squares(["d4", "a1", "d5", "a2"]));
+    const derived = progression(squares(["d4", "a1", "d5", "a2"]), STANDARD_VARIANT);
     const view = render(
       <LeadStrip
         progression={derived}
@@ -62,7 +62,7 @@ describe("LeadStrip", () => {
   });
 
   it("says who leads and by how much in words", () => {
-    const derived = progression([]);
+    const derived = progression([], STANDARD_VARIANT);
     render(<LeadStrip progression={derived} currentPly={0} boardFull={false} />);
 
     expect(screen.getByRole("img")).toHaveAccessibleName(/Player 2 is ahead by 5½/);
@@ -70,7 +70,7 @@ describe("LeadStrip", () => {
 
   it("speaks of a finished game as finished", () => {
     const moves = squares(allSquares().map(formatSquare));
-    const derived = progression(moves);
+    const derived = progression(moves, STANDARD_VARIANT);
 
     render(<LeadStrip progression={derived} currentPly={lastPly(derived)} boardFull />);
 
@@ -83,13 +83,13 @@ describe("MoveLeadStrip", () => {
   it("replays the move list it is given rather than being told the answer", () => {
     const moves = squares(["d4", "a1", "d5", "a2"]);
 
-    render(<MoveLeadStrip moves={moves} boardFull={false} />);
+    render(<MoveLeadStrip variant={STANDARD_VARIANT} moves={moves} boardFull={false} />);
 
     expect(screen.getByRole("img")).toHaveAccessibleName(/after move 4/);
   });
 
   it("shows the opening position before anything is played", () => {
-    render(<MoveLeadStrip moves={[]} boardFull={false} />);
+    render(<MoveLeadStrip variant={STANDARD_VARIANT} moves={[]} boardFull={false} />);
 
     expect(screen.getByRole("img")).toHaveAccessibleName(/No moves played yet/);
   });
@@ -97,13 +97,15 @@ describe("MoveLeadStrip", () => {
   it("reports a finished game's own margin", () => {
     const moves = squares(allSquares().map(formatSquare));
 
-    render(<MoveLeadStrip moves={moves} boardFull />);
+    render(<MoveLeadStrip variant={STANDARD_VARIANT} moves={moves} boardFull />);
 
     expect(screen.getByRole("img")).toHaveAccessibleName(/Player 1 finished ahead by 34½/);
   });
 
   it("does not turn an early resignation into a full-board result", () => {
-    render(<MoveLeadStrip moves={squares(["d4", "a1"])} boardFull={false} />);
+    render(
+      <MoveLeadStrip variant={STANDARD_VARIANT} moves={squares(["d4", "a1"])} boardFull={false} />,
+    );
 
     expect(screen.getByRole("img")).toHaveAccessibleName(/after move 2/);
     expect(screen.getByRole("img")).not.toHaveAccessibleName(/finished ahead|board full/);

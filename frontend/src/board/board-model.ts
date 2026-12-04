@@ -1,6 +1,7 @@
+import type { CSSProperties } from "react";
+
 import {
   applyMove,
-  BOARD_SIZE,
   boardSize,
   cellAt,
   EMPTY,
@@ -17,16 +18,41 @@ import {
   type Square,
 } from "@poe2/rules";
 
-export const RANKS: readonly number[] = Array.from(
-  { length: BOARD_SIZE },
-  (_unused, index) => BOARD_SIZE - 1 - index,
-);
+/** Rows from the top of the drawn board down: the highest rank first. */
+export function ranksOf(size: number): readonly number[] {
+  return Array.from({ length: size }, (_unused, index) => size - 1 - index);
+}
 
-export const FILES: readonly number[] = Array.from({ length: BOARD_SIZE }, (_unused, i) => i);
+/** Columns from left to right: file a first. */
+export function filesOf(size: number): readonly number[] {
+  return Array.from({ length: size }, (_unused, index) => index);
+}
 
-export const BOARD_VIEWBOX = 700;
+/** The middle square, where focus starts on an empty board. */
+export function centreSquare(size: number): Square {
+  const middle = (size - 1) / 2;
+  return { row: middle, col: middle };
+}
 
-export const CELL_SPAN = BOARD_VIEWBOX / BOARD_SIZE;
+/** Equal rows for a grid of squares; a stylesheet class exists only for fixed counts. */
+export function gridRows(size: number): CSSProperties {
+  return { gridTemplateRows: `repeat(${String(size)}, minmax(0, 1fr))` };
+}
+
+export function gridColumns(size: number): CSSProperties {
+  return { gridTemplateColumns: `repeat(${String(size)}, minmax(0, 1fr))` };
+}
+
+/**
+ * Each square is this many viewBox units wide on every size of board, so
+ * strokes and labels drawn in those units keep their size relative to a square.
+ */
+export const CELL_SPAN = 100;
+
+export function boardViewBox(size: number): string {
+  const span = size * CELL_SPAN;
+  return `0 0 ${String(span)} ${String(span)}`;
+}
 
 export interface BandGeometry {
   readonly x1: number;
@@ -35,15 +61,18 @@ export interface BandGeometry {
   readonly y2: number;
 }
 
-export function squareCentre(square: Square): { readonly x: number; readonly y: number } {
+export function squareCentre(
+  square: Square,
+  size: number,
+): { readonly x: number; readonly y: number } {
   return {
     x: square.col * CELL_SPAN + CELL_SPAN / 2,
-    y: (BOARD_SIZE - 1 - square.row) * CELL_SPAN + CELL_SPAN / 2,
+    y: (size - 1 - square.row) * CELL_SPAN + CELL_SPAN / 2,
   };
 }
 
 /** Run squares are ordered and collinear, so endpoints define the band. */
-export function runBand(run: Run): BandGeometry {
+export function runBand(run: Run, size: number): BandGeometry {
   const first = run.squares.at(0);
   const last = run.squares.at(-1);
 
@@ -51,8 +80,8 @@ export function runBand(run: Run): BandGeometry {
     throw new RangeError("a run always holds at least two squares");
   }
 
-  const start = squareCentre(first);
-  const end = squareCentre(last);
+  const start = squareCentre(first, size);
+  const end = squareCentre(last, size);
   return { x1: start.x, y1: start.y, x2: end.x, y2: end.y };
 }
 
@@ -72,17 +101,17 @@ export interface RunMark {
 export const MARK_LIMIT = 3;
 export const MARK_MIN_VALUE = 8;
 
-export function topRunMarks(runs: readonly Run[]): readonly RunMark[] {
+export function topRunMarks(runs: readonly Run[], size: number): readonly RunMark[] {
   return [...runs]
     .filter((run) => run.value >= MARK_MIN_VALUE)
     .sort((a, b) => b.value - a.value)
     .slice(0, MARK_LIMIT)
-    .map((run) => runMark(run, runKey(run)));
+    .map((run) => runMark(run, runKey(run), size));
 }
 
 /** Places a value between counters, shifting odd-length runs off their midpoint. */
-export function runMark(run: Run, key: string): RunMark {
-  const band = runBand(run);
+export function runMark(run: Run, key: string, size: number): RunMark {
+  const band = runBand(run, size);
   const span = Math.hypot(band.x2 - band.x1, band.y2 - band.y1);
   const unitX = span === 0 ? 0 : (band.x2 - band.x1) / span;
   const unitY = span === 0 ? 0 : (band.y2 - band.y1) / span;
@@ -105,9 +134,10 @@ export function boardRuns(board: Board): BoardRuns {
   const one = playerBreakdown(board, 1);
   const two = playerBreakdown(board, 2);
   const singletons = new Set<number>();
+  const size = boardSize(board);
 
   for (const square of [...one.singletons, ...two.singletons]) {
-    singletons.add(squareIndex(square));
+    singletons.add(squareIndex(square, size));
   }
 
   return { runs: [...one.runs, ...two.runs], singletons };
@@ -131,7 +161,10 @@ export function gainsForSideToMove(
   for (const square of legalMoves(game)) {
     const result = applyMove(game, square);
     if (result.accepted) {
-      gains.set(squareIndex(square), playerBreakdown(result.game.board, player).total - before);
+      gains.set(
+        squareIndex(square, game.variant.boardSize),
+        playerBreakdown(result.game.board, player).total - before,
+      );
     }
   }
 

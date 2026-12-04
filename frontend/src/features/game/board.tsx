@@ -1,22 +1,18 @@
 import { useMemo } from "react";
 
 import type { GameSnapshot } from "@poe2/protocol";
-import {
-  BOARD_SIZE,
-  CELL_COUNT,
-  formatSquare,
-  squareIndex,
-  type Player,
-  type Square,
-} from "@poe2/rules";
+import { cellCount, formatSquare, squareIndex, type Player, type Square } from "@poe2/rules";
 
 import { BoardFrame } from "../../board/board-frame.tsx";
 import {
   boardRuns,
-  FILES,
+  centreSquare,
+  filesOf,
   gainsForSideToMove,
+  gridColumns,
+  gridRows,
   pieceAt,
-  RANKS,
+  ranksOf,
   sameSquare,
   topRunMarks,
 } from "../../board/board-model.ts";
@@ -41,16 +37,17 @@ const NO_MARKS: readonly never[] = [];
 /** Interactive board grid with roving focus and non-authoritative pending outlines. */
 export function Board({ game, seat, gate, pendingSquare, onPlay }: BoardProps) {
   const board = game.board;
+  const size = game.variant.boardSize;
   const lastMove = game.moves.at(-1) ?? null;
-  const focus = useBoardFocus(lastMove ?? { row: 3, col: 3 });
+  const focus = useBoardFocus(lastMove ?? centreSquare(size), size);
 
   const { runs, singletons } = useMemo(() => boardRuns(board), [board]);
 
   // Rated games suppress optional board aids for every player.
   const drawn = marksFor(useBoardMarks().chosen, game.rated);
   const marks = useMemo(
-    () => (drawn.runValues ? topRunMarks(runs) : NO_MARKS),
-    [drawn.runValues, runs],
+    () => (drawn.runValues ? topRunMarks(runs, size) : NO_MARKS),
+    [drawn.runValues, runs, size],
   );
 
   // Keep gains visible during a transient disconnect on the viewer's turn.
@@ -62,31 +59,33 @@ export function Board({ game, seat, gate, pendingSquare, onPlay }: BoardProps) {
 
   return (
     <BoardFrame
+      size={size}
       labelled
       sizeClass="max-w-[560px]"
       overlay={
         <>
-          <RunBands runs={runs} />
-          <RunMarks marks={marks} />
+          <RunBands runs={runs} size={size} />
+          <RunMarks marks={marks} size={size} />
         </>
       }
     >
       <div
         role="grid"
-        aria-label={`Game board, ${String(BOARD_SIZE)} by ${String(BOARD_SIZE)}. ${String(game.moves.length)} of ${String(CELL_COUNT)} squares played.`}
+        aria-label={`Game board, ${String(size)} by ${String(size)}. ${String(game.moves.length)} of ${String(cellCount(size))} squares played.`}
         aria-readonly={!gate.allowed}
         ref={focus.gridRef}
         onKeyDown={focus.onKeyDown}
         onFocus={focus.onFocus}
-        className="absolute inset-[5px] grid grid-rows-7"
+        className="absolute inset-[5px] grid"
+        style={gridRows(size)}
       >
-        {RANKS.map((row) => (
-          <div key={row} role="row" className="grid grid-cols-7">
-            {FILES.map((col) => {
+        {ranksOf(size).map((row) => (
+          <div key={row} role="row" className="grid" style={gridColumns(size)}>
+            {filesOf(size).map((col) => {
               const square = { row, col };
               const notation = formatSquare(square);
               const piece = pieceAt(board, square);
-              const index = squareIndex(square);
+              const index = squareIndex(square, size);
               // Authoritative occupancy supersedes an outstanding local outline.
               const isPending =
                 piece === null && pendingSquare !== null && sameSquare(pendingSquare, square);

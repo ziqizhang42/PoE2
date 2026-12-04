@@ -6,7 +6,7 @@ import {
   exponentLadder,
   playerSide,
   rungBarPercent,
-  RUNG_LENGTHS,
+  rungLengths,
   type LadderRung,
 } from "./exponent-ladder-model.ts";
 
@@ -38,9 +38,19 @@ describe("exponentLadder", () => {
   it("has one rung per run length, longest first", () => {
     const { rungs } = exponentLadder(createEmptyBoard());
 
-    expect([...RUNG_LENGTHS]).toStrictEqual([7, 6, 5, 4, 3, 2, 1]);
+    expect([...rungLengths(7)]).toStrictEqual([7, 6, 5, 4, 3, 2, 1]);
     expect(rungs.map((r) => r.value)).toStrictEqual([64, 32, 16, 8, 4, 2, 1]);
     expect(rungs.map((r) => r.length)).toStrictEqual([7, 6, 5, 4, 3, 2, 1]);
+  });
+
+  it("stops at the longest line the board can hold", () => {
+    expect(exponentLadder(createEmptyBoard(5)).rungs.map((r) => r.length)).toStrictEqual([
+      5, 4, 3, 2, 1,
+    ]);
+    expect(exponentLadder(createEmptyBoard(11)).rungs[0]).toMatchObject({
+      length: 11,
+      value: 1024,
+    });
   });
 
   it("is empty on an empty board, and scales to nothing", () => {

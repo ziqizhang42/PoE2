@@ -7,7 +7,7 @@ import {
   type PointerEvent,
 } from "react";
 
-import { formatSquare, type Player, type Square } from "@poe2/rules";
+import { formatSquare, type Game, type Player, type Square } from "@poe2/rules";
 
 import {
   engineEvaluationToneClass,
@@ -18,6 +18,7 @@ import { NOTE } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
 import { EngineAnalysisCard, type EngineAnalysisCardControls } from "./engine-analysis-card.tsx";
 import type { EngineAnalysisReport, EngineAnalysisState } from "./engine-analysis.ts";
+import { ENGINE_UNSUPPORTED_MESSAGE } from "./engine-support.ts";
 import {
   candidateLineAt,
   candidateLossHalfPoints,
@@ -30,7 +31,7 @@ import { linePreviewPosition } from "./line-preview-model.ts";
 export function AnalysisReadout({
   state,
   rootPlayer = 1,
-  rootMoves,
+  rootGame,
   selectedRank = 1,
   onSelectLine,
   onPlayLine,
@@ -38,8 +39,8 @@ export function AnalysisReadout({
 }: {
   readonly state: EngineAnalysisState;
   readonly rootPlayer?: Player;
-  /** The analyzed position's moves; with them, hovering a line's move previews its board. */
-  readonly rootMoves?: readonly Square[];
+  /** The analyzed position; with it, hovering a line's move previews its board. */
+  readonly rootGame?: Game;
   readonly selectedRank?: number;
   readonly onSelectLine?: (rank: number) => void;
   /** Plays a line onto the board through the clicked move. */
@@ -52,9 +53,7 @@ export function AnalysisReadout({
     <EngineAnalysisCard titleId="engine-analysis-title" controls={controls}>
       <div aria-live="polite" aria-atomic="true">
         {state.status === "unavailable" ? (
-          <p className={NOTE}>
-            The analysis board is ready, but the engine is not connected in this build yet.
-          </p>
+          <p className={NOTE}>{ENGINE_UNSUPPORTED_MESSAGE}</p>
         ) : state.status === "idle" ? (
           <p className={NOTE}>Turn on Engine to analyze this position.</p>
         ) : state.status === "terminal" ? (
@@ -79,7 +78,7 @@ export function AnalysisReadout({
             <EngineReport
               report={report}
               rootPlayer={rootPlayer}
-              {...(rootMoves === undefined ? {} : { rootMoves })}
+              {...(rootGame === undefined ? {} : { rootGame })}
               selectedRank={selectedRank}
               {...(state.status === "analyzing" ? { nodesPerSecond: state.nodesPerSecond } : {})}
               {...(onSelectLine === undefined ? {} : { onSelectLine })}
@@ -95,7 +94,7 @@ export function AnalysisReadout({
 export function EngineReport({
   report,
   rootPlayer,
-  rootMoves,
+  rootGame,
   selectedRank,
   nodesPerSecond,
   onSelectLine,
@@ -103,8 +102,8 @@ export function EngineReport({
 }: {
   readonly report: EngineAnalysisReport;
   readonly rootPlayer: Player;
-  /** The analyzed position's moves; with them, hovering a line's move previews its board. */
-  readonly rootMoves?: readonly Square[];
+  /** The analyzed position; with it, hovering a line's move previews its board. */
+  readonly rootGame?: Game;
   readonly selectedRank: number;
   readonly nodesPerSecond?: number | null;
   readonly onSelectLine?: (rank: number) => void;
@@ -120,10 +119,10 @@ export function EngineReport({
   const hoveredVariation = hoveredLine === null ? null : variationOf(hoveredLine);
   const preview = useMemo(
     () =>
-      rootMoves === undefined || hovered === null || hoveredVariation === null
+      rootGame === undefined || hovered === null || hoveredVariation === null
         ? null
-        : linePreviewPosition(rootMoves, hoveredVariation, hovered.index),
-    [hovered, hoveredVariation, rootMoves],
+        : linePreviewPosition(rootGame.variant, rootGame.moves, hoveredVariation, hovered.index),
+    [hovered, hoveredVariation, rootGame],
   );
 
   // A fixed-position preview would drift from its move, so scrolling closes it.
@@ -142,7 +141,7 @@ export function EngineReport({
     };
   }, [hovered]);
 
-  const previewable = rootMoves !== undefined;
+  const previewable = rootGame !== undefined;
   const show = (rank: number, index: number, anchor: HTMLElement): void => {
     setHovered({ rank, index, anchor });
   };

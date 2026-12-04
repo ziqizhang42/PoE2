@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 
 import type { GameSnapshot } from "@poe2/protocol";
-import type { Square } from "@poe2/rules";
+import { isStandardVariant, type Square } from "@poe2/rules";
 
 import { GAME_TITLE, useDocumentTitle } from "../../app/document-title.ts";
 import { LOBBY_PATH, replayPath } from "../../app/routes.ts";
@@ -47,6 +47,7 @@ import { GameResultDialog } from "./game-result-dialog.tsx";
 import { ResignControl } from "./resign-control.tsx";
 import { ScoreReadout } from "./score-readout.tsx";
 import { formatTimeControl } from "../time-control.ts";
+import { formatVariant } from "../variant.ts";
 
 const RESIGN_KEY = "resign";
 const WITHDRAW_KEY = "withdraw";
@@ -183,6 +184,7 @@ export function GamePage() {
               {game.rated ? "Rated" : "Casual"}
             </Chip>
             <Chip>{formatTimeControl(game.timeControl)}</Chip>
+            {isStandardVariant(game.variant) ? null : <Chip>{formatVariant(game.variant)}</Chip>}
           </div>
         </div>
 
@@ -230,6 +232,7 @@ export function GamePage() {
             <div className="mt-4 border-t border-line pt-4">
               <MoveLeadStrip
                 moves={game.moves}
+                variant={game.variant}
                 boardFull={game.status === "finished" && game.outcome.reason === "board_full"}
               />
             </div>
