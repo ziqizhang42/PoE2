@@ -16,6 +16,7 @@ const profile = {
     totalFinishedGames: 3,
     wins: 1,
     losses: 2,
+    draws: 0,
     ratedWins: 1,
     ratedLosses: 1,
     ratedGames: 2,

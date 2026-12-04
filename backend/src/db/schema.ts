@@ -95,6 +95,10 @@ export const games = pgTable(
     status: gameStatus("status").notNull().default("waiting"),
     revision: integer("revision").notNull().default(0),
     rated: boolean("rated").notNull().default(false),
+    // The variant: the board is board_size squares a side, and Player 2 starts
+    // handicap_half_points / 2 points ahead. Defaults are the standard game.
+    boardSize: smallint("board_size").notNull().default(7),
+    handicapHalfPoints: smallint("handicap_half_points").notNull().default(11),
     // Waiting games keep their sole occupant in player_one_id; creatorSeat records
     // the physical seat to use after a join and creatorId survives seat rewrites.
     creatorId: uuid("creator_id")
@@ -150,9 +154,25 @@ export const games = pgTable(
       "games_creator_holds_their_seat",
       sql`${table.creatorId} = case when ${table.playerTwoId} is null or ${table.creatorSeat} = 1 then ${table.playerOneId} else ${table.playerTwoId} end`,
     ),
+    // A finished game has a winner unless a full board ended level: a draw.
     check(
       "games_outcome_matches_status",
-      sql`(${table.status} = 'finished') = (${table.finishedAt} is not null and ${table.outcomeReason} is not null and ${table.winner} is not null)`,
+      sql`(${table.status} = 'finished') = (${table.finishedAt} is not null and ${table.outcomeReason} is not null and (${table.winner} is not null or ${table.outcomeReason} = 'board_full'))`,
+    ),
+    check(
+      "games_only_a_full_board_draws",
+      sql`${table.winner} is not null or ${table.outcomeReason} is null or ${table.outcomeReason} = 'board_full'`,
+    ),
+    // Frozen migrations repeat these rules bounds; integration tests compare them.
+    check(
+      "games_board_size_range",
+      sql`${table.boardSize} between 3 and 11 and mod(${table.boardSize}, 2) = 1`,
+    ),
+    check("games_handicap_range", sql`${table.handicapHalfPoints} between 0 and 40`),
+    // Ratings compare like with like: only the standard game, which cannot draw.
+    check(
+      "games_rated_is_standard",
+      sql`not ${table.rated} or (${table.boardSize} = 7 and ${table.handicapHalfPoints} = 11)`,
     ),
     // Frozen migrations repeat these protocol bounds; integration tests compare them.
     check(
@@ -299,9 +319,10 @@ export const gameMoves = pgTable(
   (table) => [
     primaryKey({ columns: [table.gameId, table.ply] }),
     uniqueIndex("game_moves_square_unique").on(table.gameId, table.row, table.col),
-    check("game_moves_ply_range", sql`${table.ply} >= 0 and ${table.ply} < 49`),
-    check("game_moves_row_range", sql`${table.row} >= 0 and ${table.row} < 7`),
-    check("game_moves_col_range", sql`${table.col} >= 0 and ${table.col} < 7`),
+    // Bounds of the largest board; the server replays each game on its own board.
+    check("game_moves_ply_range", sql`${table.ply} >= 0 and ${table.ply} < 121`),
+    check("game_moves_row_range", sql`${table.row} >= 0 and ${table.row} < 11`),
+    check("game_moves_col_range", sql`${table.col} >= 0 and ${table.col} < 11`),
   ],
 );
 

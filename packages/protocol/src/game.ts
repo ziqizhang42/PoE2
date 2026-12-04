@@ -1,7 +1,12 @@
 import {
-  BOARD_SIZE,
-  CELL_COUNT,
+  cellCount,
   EMPTY,
+  isValidBoardSize,
+  isValidSquare,
+  MAX_BOARD_SIZE,
+  MAX_HANDICAP_HALF_POINTS,
+  MIN_BOARD_SIZE,
+  MIN_HANDICAP_HALF_POINTS,
   PLAYER_ONE,
   PLAYER_TWO,
   type Board,
@@ -10,6 +15,7 @@ import {
   type Player,
   type ScoreByPlayer,
   type Square,
+  type Variant,
 } from "@poe2/rules";
 import { z } from "zod";
 
@@ -27,7 +33,7 @@ export const GAME_STATUSES: readonly GameStatus[] = [
 /** Shared lifecycle duration so clients and servers describe the same ready window. */
 export const READY_CHECK_MS = 60_000;
 
-/** Only board_full derives its winner from the final score. */
+/** Only board_full derives its winner from the final score, and only it can draw. */
 export type GameOutcomeReason = "board_full" | "resignation" | "timeout";
 
 export const GAME_OUTCOME_REASONS: readonly GameOutcomeReason[] = [
@@ -109,7 +115,8 @@ export interface FinishedGameSnapshotClock extends FinishedGameClock {
 /** Recorded outcome; scores and margins remain derived from moves. */
 export interface GameOutcome {
   readonly reason: GameOutcomeReason;
-  readonly winner: Player;
+  /** `null` for a draw: a full board left level by a whole-point handicap. */
+  readonly winner: Player | null;
   readonly finishedAt: string;
 }
 
@@ -120,6 +127,7 @@ export interface LobbyEntry {
   readonly creatorSeat: Player;
   readonly rated: boolean;
   readonly timeControl: TimeControl;
+  readonly variant: Variant;
   readonly createdAt: string;
 }
 
@@ -129,6 +137,9 @@ interface GameSnapshotFields {
   readonly revision: number;
   readonly rated: boolean;
   readonly timeControl: TimeControl;
+  /** Board size and handicap, fixed when the lobby is opened. */
+  readonly variant: Variant;
+  /** `variant.boardSize` squared cells. */
   readonly board: Board;
   readonly moves: readonly Square[];
   /** Raw scores before Player 2's handicap. */
@@ -185,16 +196,39 @@ export type GameSnapshot =
 const cellSchema = z.union([z.literal(EMPTY), z.literal(PLAYER_ONE), z.literal(PLAYER_TWO)]);
 const playerSchema = z.union([z.literal(PLAYER_ONE), z.literal(PLAYER_TWO)]);
 
+/** Any square of the largest board; each game checks its own size. */
 const squareSchema = z.strictObject({
   row: z
     .int()
     .min(0)
-    .max(BOARD_SIZE - 1),
+    .max(MAX_BOARD_SIZE - 1),
   col: z
     .int()
     .min(0)
-    .max(BOARD_SIZE - 1),
+    .max(MAX_BOARD_SIZE - 1),
 });
+
+const variantSchema = z.strictObject({
+  boardSize: z.int().refine(isValidBoardSize, {
+    message: `Board size must be odd, from ${String(MIN_BOARD_SIZE)} through ${String(MAX_BOARD_SIZE)}`,
+  }),
+  handicapHalfPoints: z.int().min(MIN_HANDICAP_HALF_POINTS).max(MAX_HANDICAP_HALF_POINTS),
+});
+
+/** The most moves, and so the most clock entries, any game can have. */
+const MAX_MOVES = cellCount(MAX_BOARD_SIZE);
+
+const boardSchema = z
+  .array(cellSchema)
+  .min(cellCount(MIN_BOARD_SIZE))
+  .max(MAX_MOVES)
+  .refine(
+    (board) => {
+      const size = Math.round(Math.sqrt(board.length));
+      return isValidBoardSize(size) && cellCount(size) === board.length;
+    },
+    { message: "A board must have the cells of one valid board size" },
+  );
 
 const scoreByPlayerSchema = z.strictObject({
   playerOne: z.int().min(0),
@@ -203,8 +237,8 @@ const scoreByPlayerSchema = z.strictObject({
 
 const gameResultSchema = z.strictObject({
   scores: scoreByPlayerSchema,
-  winner: playerSchema,
-  // The half-point handicap makes a point-decided draw impossible.
+  // Null only when a whole-point handicap leaves the full board level.
+  winner: z.union([playerSchema, z.null()]),
   marginHalfPoints: z.int(),
 });
 
@@ -252,7 +286,7 @@ const activeGameClockSchema = z.strictObject({
   turnStartedAt: z.iso.datetime(),
   deadline: z.iso.datetime(),
   serverNow: z.iso.datetime(),
-  afterMoves: z.array(remainingClockTimeSchema).max(CELL_COUNT),
+  afterMoves: z.array(remainingClockTimeSchema).max(MAX_MOVES),
 });
 
 const finishedGameClockSchema = z.strictObject({
@@ -263,14 +297,19 @@ const finishedGameClockSchema = z.strictObject({
 const finishedGameSnapshotClockSchema = z.strictObject({
   remainingMs: remainingClockTimeSchema,
   stoppedAt: z.iso.datetime(),
-  afterMoves: z.array(remainingClockTimeSchema).max(CELL_COUNT),
+  afterMoves: z.array(remainingClockTimeSchema).max(MAX_MOVES),
 });
 
-const gameOutcomeSchema = z.strictObject({
-  reason: outcomeReasonSchema,
-  winner: playerSchema,
-  finishedAt: z.iso.datetime(),
-});
+const gameOutcomeSchema = z
+  .strictObject({
+    reason: outcomeReasonSchema,
+    winner: z.union([playerSchema, z.null()]),
+    finishedAt: z.iso.datetime(),
+  })
+  .refine((outcome) => outcome.winner !== null || outcome.reason === "board_full", {
+    path: ["winner"],
+    message: "Only a full board can end in a draw",
+  });
 
 const pairedPlayersSchema = z.strictObject({
   playerOne: AuthUserSchema,
@@ -282,8 +321,9 @@ const snapshotFields = {
   revision: z.int().min(0),
   rated: z.boolean(),
   timeControl: timeControlSchema,
-  board: z.array(cellSchema).length(CELL_COUNT),
-  moves: z.array(squareSchema).max(CELL_COUNT),
+  variant: variantSchema,
+  board: boardSchema,
+  moves: z.array(squareSchema).max(MAX_MOVES),
   scores: scoreByPlayerSchema,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -335,9 +375,10 @@ const finishedGameSnapshotSchema = z.strictObject({
 export const CellSchema: z.ZodType<Cell> = cellSchema;
 export const PlayerSchema: z.ZodType<Player> = playerSchema;
 export const SquareSchema: z.ZodType<Square> = squareSchema;
+export const VariantSchema: z.ZodType<Variant> = variantSchema;
 
-/** Exactly `CELL_COUNT` cells in rules-owned row-major order. */
-export const BoardSchema: z.ZodType<Board> = snapshotFields.board;
+/** The cells of one valid board size in rules-owned row-major order. */
+export const BoardSchema: z.ZodType<Board> = boardSchema;
 
 export const ScoreByPlayerSchema: z.ZodType<ScoreByPlayer> = scoreByPlayerSchema;
 export const GameResultSchema: z.ZodType<GameResult> = gameResultSchema;
@@ -356,6 +397,7 @@ export const LobbyEntrySchema: z.ZodType<LobbyEntry> = z.strictObject({
   creatorSeat: playerSchema,
   rated: z.boolean(),
   timeControl: timeControlSchema,
+  variant: variantSchema,
   createdAt: z.iso.datetime(),
 });
 
@@ -376,6 +418,15 @@ export const GameSnapshotSchema: z.ZodType<GameSnapshot> = z
   ])
   .superRefine((game, context) => {
     const timed = game.timeControl.kind === "timed";
+
+    checkMovesFitVariant(game.variant, game.moves, context);
+    if (game.board.length !== cellCount(game.variant.boardSize)) {
+      context.addIssue({
+        code: "custom",
+        path: ["board"],
+        message: "The board must have one cell per square of the game's board size",
+      });
+    }
 
     // The second confirmation must transition the snapshot to active.
     if (
@@ -443,3 +494,30 @@ export const GameSnapshotSchema: z.ZodType<GameSnapshot> = z
       }
     }
   });
+
+/**
+ * Moves must fit the game's own board: no more of them than it has squares,
+ * and each one on it. Shared with the history schemas.
+ */
+export function checkMovesFitVariant(
+  variant: Variant,
+  moves: readonly Square[],
+  context: z.RefinementCtx,
+): void {
+  if (moves.length > cellCount(variant.boardSize)) {
+    context.addIssue({
+      code: "custom",
+      path: ["moves"],
+      message: "A game cannot have more moves than its board has squares",
+    });
+  }
+  for (const [index, move] of moves.entries()) {
+    if (!isValidSquare(move, variant.boardSize)) {
+      context.addIssue({
+        code: "custom",
+        path: ["moves", index],
+        message: "Every move must be on the game's board",
+      });
+    }
+  }
+}

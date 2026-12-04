@@ -86,6 +86,7 @@ export function PlayerPage() {
             <Stat label="Games" value={statistics.totalFinishedGames} />
             <Stat label="Wins" value={statistics.wins} />
             <Stat label="Losses" value={statistics.losses} />
+            {statistics.draws === 0 ? null : <Stat label="Draws" value={statistics.draws} />}
             <Stat label="Rated" value={statistics.ratedGames} />
             <Stat label="Casual" value={statistics.casualGames} />
             {ratedWinrate === null ? null : (

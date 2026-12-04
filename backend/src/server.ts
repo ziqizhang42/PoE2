@@ -24,6 +24,7 @@ import { createWebSocketLimits } from "./limits/websocket-limits.js";
 import { createRatingDecay } from "./rating/decay.js";
 import { startRatingDecay } from "./rating/decay-supervisor.js";
 import { createRatingLedger } from "./rating/ledger.js";
+import { rateFinishedGames } from "./game/rate-finished-game.js";
 import { createGameRepository } from "./game/repository.js";
 import { createGameService } from "./game/service.js";
 import { createHistoryService } from "./game/history-service.js";
@@ -85,18 +86,7 @@ try {
 
   // Finish and rating changes share the repository transaction.
   const gameRepository = createGameRepository(database.db, {
-    onGameFinished: async (executor, game, finish) => {
-      if (!game.rated || game.playerTwo === null) {
-        return;
-      }
-
-      await ratingLedger.applyFinishedGame(executor, {
-        gameId: game.id,
-        playerOneId: game.playerOne.id,
-        playerTwoId: game.playerTwo.id,
-        winner: finish.winner,
-      });
-    },
+    onGameFinished: rateFinishedGames(ratingLedger),
   });
 
   let gameService: GameService;

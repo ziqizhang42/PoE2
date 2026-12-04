@@ -38,12 +38,16 @@ const PLAYER_ONE_USER = { id: "e4aa457e-7620-4f14-ae26-6c20f3995ee1", username: 
 const PLAYER_TWO_USER = { id: "1b5d1bfe-2d8c-4a0e-9d34-9ff5f2f0c8d3", username: "Player_Two" };
 const CREATED_AT = "2026-08-04T10:00:00.000Z";
 
+const STANDARD = { boardSize: 7, handicapHalfPoints: 11 };
+const FIVE_BY_FIVE = { boardSize: 5, handicapHalfPoints: 16 };
+
 const lobbyCreate = {
   type: "lobby.create",
   requestId: REQUEST_ID,
   rated: true,
   creatorSeat: PLAYER_ONE,
   timeControl: { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
+  variant: STANDARD,
 };
 
 const untimedControl = { kind: "untimed", initialMs: null, incrementMs: null } as const;
@@ -75,6 +79,7 @@ function waitingGame(): unknown {
     revision: 0,
     rated: false,
     timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+    variant: STANDARD,
     status: "waiting",
     players: { playerOne: PLAYER_ONE_USER, playerTwo: null },
     creatorSeat: PLAYER_ONE,
@@ -102,6 +107,7 @@ function finishedGame(): unknown {
     revision: CELL_COUNT + 1,
     rated: true,
     timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+    variant: STANDARD,
     status: "finished",
     players: { playerOne: PLAYER_ONE_USER, playerTwo: PLAYER_TWO_USER },
     board: replayed.game.board,
@@ -121,8 +127,8 @@ function finishedGame(): unknown {
 }
 
 describe("protocol version", () => {
-  it("is version 2, since live clocks carry their per-move history", () => {
-    expect(WS_PROTOCOL_VERSION).toBe(2);
+  it("is version 3, since games carry their board size and handicap and can draw", () => {
+    expect(WS_PROTOCOL_VERSION).toBe(3);
   });
 });
 
@@ -143,6 +149,19 @@ describe("WsClientMessageSchema", () => {
     const casual = { ...lobbyCreate, rated: false, timeControl: untimedControl };
     expect(WsClientMessageSchema.safeParse(casual).success).toBe(true);
     expect(WsLobbyCreateMessageSchema.safeParse(casual).success).toBe(true);
+  });
+
+  it("accepts a casual game on another board with another handicap", () => {
+    const casual = { ...lobbyCreate, rated: false, variant: FIVE_BY_FIVE };
+    expect(WsClientMessageSchema.safeParse(casual).success).toBe(true);
+    expect(WsLobbyCreateMessageSchema.safeParse(casual).success).toBe(true);
+  });
+
+  it("refuses a rated game on anything but the standard board and handicap", () => {
+    for (const variant of [FIVE_BY_FIVE, { boardSize: 7, handicapHalfPoints: 12 }]) {
+      expect(WsClientMessageSchema.safeParse({ ...lobbyCreate, variant }).success).toBe(false);
+      expect(WsLobbyCreateMessageSchema.safeParse({ ...lobbyCreate, variant }).success).toBe(false);
+    }
   });
 
   it("refuses a rated game with no clock through the message's own schema too", () => {
@@ -167,6 +186,23 @@ describe("WsClientMessageSchema", () => {
     ["a seat that is not one of the two", { ...lobbyCreate, creatorSeat: 3 }],
     ["a non-UUID request ID", { type: "lobby.create", requestId: "request-1", rated: true }],
     ["a rated game with no clock", { ...lobbyCreate, timeControl: untimedControl }],
+    ["a missing variant", { ...lobbyCreate, rated: false, variant: undefined }],
+    [
+      "an even board size",
+      { ...lobbyCreate, rated: false, variant: { ...FIVE_BY_FIVE, boardSize: 6 } },
+    ],
+    [
+      "a board above 11",
+      { ...lobbyCreate, rated: false, variant: { ...FIVE_BY_FIVE, boardSize: 13 } },
+    ],
+    [
+      "a negative handicap",
+      { ...lobbyCreate, rated: false, variant: { ...FIVE_BY_FIVE, handicapHalfPoints: -1 } },
+    ],
+    [
+      "a handicap over 20 points",
+      { ...lobbyCreate, rated: false, variant: { ...FIVE_BY_FIVE, handicapHalfPoints: 41 } },
+    ],
     ["a non-UUID game ID", { type: "lobby.join", requestId: REQUEST_ID, gameId: "game-1" }],
     ["a missing game ID", { type: "lobby.cancel", requestId: REQUEST_ID }],
     ["a null body", null],
@@ -178,8 +214,8 @@ describe("WsClientMessageSchema", () => {
 
   it.each([
     { row: -1, col: 0 },
-    { row: 7, col: 0 },
-    { row: 0, col: 7 },
+    { row: 11, col: 0 },
+    { row: 0, col: 11 },
     { row: 0.5, col: 0 },
     { row: 0 },
     "a1",
@@ -233,6 +269,7 @@ describe("WsServerMessageSchema", () => {
         creatorSeat: PLAYER_TWO,
         rated: false,
         timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+        variant: STANDARD,
         createdAt: CREATED_AT,
       },
     ],

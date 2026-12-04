@@ -62,6 +62,18 @@ describe("describeStanding", () => {
     expect(describeStanding(game, 2).title).toBe("You lost by 34½");
   });
 
+  it("calls a full board left level a draw, for both seats", () => {
+    const game = finishedGame();
+    if (game.status !== "finished") {
+      throw new Error("expected a finished game");
+    }
+    const drawn = { ...game, outcome: { ...game.outcome, winner: null } };
+
+    expect(describeStanding(drawn, 1).title).toBe("A draw");
+    expect(describeStanding(drawn, 2).title).toBe("A draw");
+    expect(describeStanding(drawn, 2).detail).toContain("exactly level");
+  });
+
   it("uses a possessive opponent name when their clock expires", () => {
     expect(describeStanding(timedOutGame(), 2).detail).toContain(
       `${USER_ONE.username}'s clock expired`,

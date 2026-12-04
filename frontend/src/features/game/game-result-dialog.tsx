@@ -7,7 +7,7 @@ import { ratingScale } from "../../players/rating-tier.ts";
 import { Button, LinkButton } from "../../ui/button.tsx";
 import { HINT, NOTE } from "../../ui/classes.ts";
 import { Modal } from "../../ui/modal.tsx";
-import { describeMargin, isDecidedOnPoints } from "../outcome.ts";
+import { describeMargin, isDecidedOnPoints, resultFor } from "../outcome.ts";
 import { opponentOf } from "./game-state.ts";
 import { ratingMove } from "../../players/rating-change.ts";
 import { useRatingChange } from "./use-rating-change.ts";
@@ -23,7 +23,8 @@ export function GameResultDialog({
   readonly viewer: AuthUser;
   readonly onDismiss: () => void;
 }) {
-  const won = game.outcome.winner === seat;
+  const result = resultFor(game.outcome, seat);
+  const won = result === "won";
   const opponent = opponentOf(game, seat)?.username ?? "your opponent";
   const margin = describeMargin(game.outcome, game.scores);
 
@@ -42,7 +43,7 @@ export function GameResultDialog({
             won ? "text-pen-1-text" : "text-ink"
           }`}
         >
-          {won ? "You won" : "You lost"}
+          {result === "won" ? "You won" : result === "lost" ? "You lost" : "A draw"}
         </h2>
         <p className="mt-2 text-lg text-ink">{margin}</p>
         <p className={`${NOTE} mt-1 text-sm`}>{explain(game, won, opponent)}</p>
@@ -72,6 +73,9 @@ export function GameResultDialog({
 }
 
 function explain(game: FinishedGameSnapshot, won: boolean, opponent: string): string {
+  if (game.outcome.winner === null) {
+    return `The board filled after ${String(game.moves.length)} moves, and the handicap left the scores exactly level.`;
+  }
   if (isDecidedOnPoints(game.outcome)) {
     return `The board filled after ${String(CELL_COUNT)} moves.`;
   }

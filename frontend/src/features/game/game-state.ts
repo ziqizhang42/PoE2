@@ -10,7 +10,7 @@ import {
 
 import type { StatusTone } from "../../ui/status-tone.ts";
 import { formatHalfPoints } from "../../board/half-points.ts";
-import { describeMargin, isDecidedOnPoints } from "../outcome.ts";
+import { describeMargin, isDecidedOnPoints, resultFor } from "../outcome.ts";
 
 export interface PlayersBySeat {
   readonly playerOne: AuthUser | null;
@@ -95,6 +95,14 @@ export function describeStanding(game: GameSnapshot, seat: Player): Standing {
           title: "Their turn",
           detail: `Move ${ply} of ${CELL_COUNT}. The board updates as soon as ${opponent} plays.`,
         };
+  }
+
+  if (resultFor(game.outcome, seat) === "drew") {
+    return {
+      tone: "wait",
+      title: "A draw",
+      detail: `The board is full. ${String(game.moves.length)} moves played, and the handicap left the scores exactly level.`,
+    };
   }
 
   const won = game.outcome.winner === seat;

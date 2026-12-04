@@ -9,13 +9,15 @@ import {
 } from "@poe2/protocol";
 import {
   applyMove,
+  isStandardVariant,
   PLAYER_ONE,
   PLAYER_TWO,
   sideToMove,
-  type GameResult,
+  STANDARD_VARIANT,
   type MoveError,
   type Player,
   type Square,
+  type Variant,
 } from "@poe2/rules";
 
 import type {
@@ -47,6 +49,7 @@ export type GameErrorCode =
   | "game_over"
   | "lobby_already_open"
   | "rated_requires_clock"
+  | "rated_requires_standard_variant"
   | "deadline_capacity"
   | "invalid_square";
 
@@ -64,6 +67,8 @@ export interface CreateGameInput {
   readonly rated: boolean;
   readonly timeControl?: TimeControl;
   readonly creatorSeat?: Player;
+  /** Board size and handicap; the standard game when omitted. */
+  readonly variant?: Variant;
 }
 
 export interface JoinGameInput {
@@ -251,13 +256,28 @@ export function createGameService(
       return (await repository.listOpenGamesForUser(actorId)).map(toGameSnapshot);
     },
 
-    async createGame({ actorId, rated, timeControl = UNTIMED, creatorSeat = PLAYER_ONE }) {
-      // Direct callers still need the invariant enforced below the wire schema.
+    async createGame({
+      actorId,
+      rated,
+      timeControl = UNTIMED,
+      creatorSeat = PLAYER_ONE,
+      variant = STANDARD_VARIANT,
+    }) {
+      // Direct callers still need these invariants enforced below the wire schema.
       if (rated && timeControl.kind === "untimed") {
         return { ok: false, code: "rated_requires_clock" };
       }
+      if (rated && !isStandardVariant(variant)) {
+        return { ok: false, code: "rated_requires_standard_variant" };
+      }
 
-      const created = await repository.createWaitingGame(actorId, rated, timeControl, creatorSeat);
+      const created = await repository.createWaitingGame(
+        actorId,
+        rated,
+        timeControl,
+        creatorSeat,
+        variant,
+      );
       return created.ok
         ? { ok: true, value: toGameSnapshot(created.game) }
         : { ok: false, code: "lobby_already_open" };
@@ -412,7 +432,11 @@ export function createGameService(
           return rejected(MOVE_ERROR_CODES[applied.error]);
         }
 
-        const finish = applied.result === null ? null : boardFullOutcome(applied.result);
+        // A level full board is a draw, which the outcome records as no winner.
+        const finish =
+          applied.result === null
+            ? null
+            : ({ reason: "board_full", winner: applied.result.winner } as const);
 
         return {
           ok: true,
@@ -674,17 +698,6 @@ function chargedBalances(
         playerOneRemainingMs: clock.playerOneRemainingMs,
         playerTwoRemainingMs: clock.playerTwoRemainingMs - elapsedMs + incrementMs,
       };
-}
-
-/**
- * Stored games are all played with the standard 5½-point handicap, so a full
- * board always has a winner. Draws arrive with games that store their variant.
- */
-function boardFullOutcome(result: GameResult): { reason: "board_full"; winner: Player } {
-  if (result.winner === null) {
-    throw new Error("a full board ended level, but stored games cannot record a draw yet");
-  }
-  return { reason: "board_full", winner: result.winner };
 }
 
 function opponent(player: Player): Player {

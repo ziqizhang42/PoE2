@@ -430,6 +430,7 @@ describe("commands", () => {
         rated: false,
         timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
         creatorSeat: PLAYER_ONE,
+        variant: { boardSize: 7, handicapHalfPoints: 11 },
       },
       { type: "lobby.join", requestId: requestId(1), gameId: GAME_ID },
       { type: "lobby.cancel", requestId: requestId(2), gameId: GAME_ID },
@@ -460,7 +461,25 @@ describe("commands", () => {
         rated: true,
         timeControl: { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
         creatorSeat: PLAYER_TWO,
+        variant: { boardSize: 7, handicapHalfPoints: 11 },
       },
+    ]);
+  });
+
+  it("carries a chosen board size and handicap on a casual lobby", () => {
+    const harness = connected();
+
+    void harness.client.createLobby(false, undefined, PLAYER_ONE, {
+      boardSize: 5,
+      handicapHalfPoints: 16,
+    });
+
+    expect(harness.sent()).toEqual([
+      expect.objectContaining({
+        type: "lobby.create",
+        rated: false,
+        variant: { boardSize: 5, handicapHalfPoints: 16 },
+      }),
     ]);
   });
 

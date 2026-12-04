@@ -7,7 +7,14 @@ import {
   type GameStatus,
   type TimeControl,
 } from "@poe2/protocol";
-import { PLAYER_ONE, PLAYER_TWO, type Player, type Square } from "@poe2/rules";
+import {
+  isValidVariant,
+  PLAYER_ONE,
+  PLAYER_TWO,
+  type Player,
+  type Square,
+  type Variant,
+} from "@poe2/rules";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
@@ -59,7 +66,8 @@ export type CreateWaitingGameResult =
 /** `finishedAt` is assigned from the database clock during persistence. */
 export interface GameFinish {
   readonly reason: GameOutcomeReason;
-  readonly winner: Player;
+  /** `null` for a draw, which only a full board can be. */
+  readonly winner: Player | null;
 }
 
 export interface ClockTransition {
@@ -148,6 +156,7 @@ export interface GameRepository {
     rated: boolean,
     timeControl: TimeControl,
     creatorSeat: Player,
+    variant: Variant,
   ): Promise<CreateWaitingGameResult>;
   /** Applies `decide` under a row lock; a rejection without a change writes nothing. */
   updateGame<TError>(
@@ -174,6 +183,8 @@ interface GameRow {
   readonly status: GameStatus;
   readonly revision: number;
   readonly rated: boolean;
+  readonly boardSize: number;
+  readonly handicapHalfPoints: number;
   readonly playerOneReady: boolean;
   readonly playerTwoReady: boolean;
   readonly readyDeadlineAt: Date | null;
@@ -216,6 +227,8 @@ function selectGames(executor: DatabaseExecutor) {
       status: games.status,
       revision: games.revision,
       rated: games.rated,
+      boardSize: games.boardSize,
+      handicapHalfPoints: games.handicapHalfPoints,
       playerOneReady: games.playerOneReady,
       playerTwoReady: games.playerTwoReady,
       readyDeadlineAt: games.readyDeadlineAt,
@@ -391,10 +404,25 @@ function toStoredGame(
       ? null
       : { id: row.playerTwoId, username: row.playerTwoUsername };
 
+  // The schema allows a missing winner only for a full board: a draw.
   const outcome =
-    row.finishedAt === null || row.outcomeReason === null || row.winner === null
+    row.finishedAt === null || row.outcomeReason === null
       ? null
-      : { reason: row.outcomeReason, winner: toSeat(row.winner), finishedAt: row.finishedAt };
+      : {
+          reason: row.outcomeReason,
+          winner: row.winner === null ? null : toSeat(row.winner),
+          finishedAt: row.finishedAt,
+        };
+
+  const variant: Variant = {
+    boardSize: row.boardSize,
+    handicapHalfPoints: row.handicapHalfPoints,
+  };
+  if (!isValidVariant(variant)) {
+    throw new Error(
+      `stored game ${row.id} has an invalid board size or handicap: ${JSON.stringify(variant)}`,
+    );
+  }
 
   return {
     id: row.id,
@@ -406,6 +434,7 @@ function toStoredGame(
     revision: row.revision,
     rated: row.rated,
     timeControl: toTimeControl(row),
+    variant,
     readyCheckGeneration: row.readyCheckGeneration,
     readyCheck: toReadyCheck(row),
     activatedRevision: row.activatedRevision,
@@ -671,7 +700,7 @@ export function createGameRepository(
         );
     },
 
-    async createWaitingGame(creatorId, rated, timeControl, creatorSeat) {
+    async createWaitingGame(creatorId, rated, timeControl, creatorSeat, variant) {
       let created: { readonly id: string } | undefined;
 
       try {
@@ -682,6 +711,8 @@ export function createGameRepository(
             creatorId,
             creatorSeat,
             rated,
+            boardSize: variant.boardSize,
+            handicapHalfPoints: variant.handicapHalfPoints,
             initialTimeMs: timeControl.initialMs,
             incrementMs: timeControl.incrementMs,
           })

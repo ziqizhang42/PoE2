@@ -66,6 +66,7 @@ export function createHistoryService(
         players: { playerOne: game.playerOne, playerTwo: game.playerTwo },
         rated: game.rated,
         timeControl: game.timeControl,
+        variant: game.variant,
         moves: game.moves,
         clockHistory: replayClockHistory(game),
         outcome: {
@@ -91,7 +92,7 @@ function toHistoryEntry(
     throw new Error(`game ${game.id} cannot be summarised for ${playerId}`);
   }
 
-  const replayed = replay(game.moves);
+  const replayed = replay(game.moves, game.variant);
   if (!replayed.ok) {
     throw new Error(`game ${game.id} has an illegal stored move at ${String(replayed.index)}`);
   }
@@ -102,6 +103,7 @@ function toHistoryEntry(
     opponent: opponentOf(game, seat),
     rated: game.rated,
     timeControl: game.timeControl,
+    variant: game.variant,
     outcome: {
       reason: outcome.reason,
       winner: outcome.winner,

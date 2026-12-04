@@ -6,6 +6,8 @@ export interface PublicPlayerStatistics {
   readonly totalFinishedGames: number;
   readonly wins: number;
   readonly losses: number;
+  /** Full boards left level by a whole-point handicap; rated games cannot draw. */
+  readonly draws: number;
   readonly ratedWins: number;
   readonly ratedLosses: number;
   readonly ratedGames: number;
@@ -66,6 +68,7 @@ const statisticsSchema = z
     totalFinishedGames: countSchema,
     wins: countSchema,
     losses: countSchema,
+    draws: countSchema,
     ratedWins: countSchema,
     ratedLosses: countSchema,
     ratedGames: countSchema,
@@ -76,7 +79,7 @@ const statisticsSchema = z
   })
   .superRefine((statistics, context) => {
     const totals = [
-      statistics.wins + statistics.losses,
+      statistics.wins + statistics.losses + statistics.draws,
       statistics.ratedGames + statistics.casualGames,
       statistics.boardFullGames + statistics.resignationGames + statistics.timeoutGames,
     ];

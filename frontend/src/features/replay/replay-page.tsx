@@ -234,18 +234,26 @@ function Replay({ game }: { game: GameReplay }) {
       <div className={STACK}>
         <div>
           <p className={EYEBROW}>A finished game</p>
-          <h1 className={H_XL}>
-            <PlayerLink
-              username={winnerName}
-              className={game.outcome.winner === 1 ? "text-pen-1-text" : "text-pen-2-text"}
-            />{" "}
-            <span className="text-ink-3">beat</span>{" "}
-            <PlayerLink
-              username={loserName}
-              className={game.outcome.winner === 1 ? "text-pen-2-text" : "text-pen-1-text"}
-            />{" "}
-            <span className="text-ink-3">{finalMargin}</span>
-          </h1>
+          {game.outcome.winner === null ? (
+            <h1 className={H_XL}>
+              <PlayerLink username={game.players.playerOne.username} className="text-pen-1-text" />{" "}
+              <span className="text-ink-3">drew with</span>{" "}
+              <PlayerLink username={game.players.playerTwo.username} className="text-pen-2-text" />
+            </h1>
+          ) : (
+            <h1 className={H_XL}>
+              <PlayerLink
+                username={winnerName}
+                className={game.outcome.winner === 1 ? "text-pen-1-text" : "text-pen-2-text"}
+              />{" "}
+              <span className="text-ink-3">beat</span>{" "}
+              <PlayerLink
+                username={loserName}
+                className={game.outcome.winner === 1 ? "text-pen-2-text" : "text-pen-1-text"}
+              />{" "}
+              <span className="text-ink-3">{finalMargin}</span>
+            </h1>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone={game.rated ? "player-1" : "neutral"}>
               {game.rated ? "Rated" : "Casual"}

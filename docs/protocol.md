@@ -16,17 +16,19 @@ Frames are text JSON, limited to 16 KiB, with compression disabled. Commands fro
 
 Every client message is a strict object with a UUID `requestId`.
 
-| Client type    | Additional fields                      |
-| -------------- | -------------------------------------- |
-| `lobby.create` | `rated`, `creatorSeat`, `timeControl`  |
-| `lobby.join`   | `gameId`                               |
-| `lobby.cancel` | `gameId`                               |
-| `game.ready`   | `gameId`, `readyCheckGeneration`       |
-| `game.decline` | `gameId`, `readyCheckGeneration`       |
-| `game.move`    | `gameId`, `expectedRevision`, `square` |
-| `game.resign`  | `gameId`, `expectedRevision`           |
+| Client type    | Additional fields                                |
+| -------------- | ------------------------------------------------ |
+| `lobby.create` | `rated`, `creatorSeat`, `timeControl`, `variant` |
+| `lobby.join`   | `gameId`                                         |
+| `lobby.cancel` | `gameId`                                         |
+| `game.ready`   | `gameId`, `readyCheckGeneration`                 |
+| `game.decline` | `gameId`, `readyCheckGeneration`                 |
+| `game.move`    | `gameId`, `expectedRevision`, `square`           |
+| `game.resign`  | `gameId`, `expectedRevision`                     |
 
-Time-control bounds and precision are exported by the game schema. A timed control stores its durations directly; there is no preset identifier. Rated games must be timed. Ready-check commands carry the stable generation from the snapshot; it changes when a declined or expired lobby is joined again. Repeated `game.ready` confirmations within that generation are idempotent. Moves and resignations act on a position and must carry the revision the client saw.
+Time-control bounds and precision are exported by the game schema. A timed control stores its durations directly; there is no preset identifier. Rated games must be timed.
+
+A `variant` is `{ boardSize, handicapHalfPoints }`: an odd board size from 3 through 11, and Player 2's head start in half-points from 0 through 40 (20 points). Rated games must use the standard variant, 7×7 with 11 half-points; anything else is rejected as `invalid_message` at the schema, and as `rated_requires_standard_variant` by the service for direct callers. Bounds live in `@poe2/rules`. Ready-check commands carry the stable generation from the snapshot; it changes when a declined or expired lobby is joined again. Repeated `game.ready` confirmations within that generation are idempotent. Moves and resignations act on a position and must carry the revision the client saw.
 
 | Server type        | Purpose                                                     |
 | ------------------ | ----------------------------------------------------------- |
@@ -71,7 +73,7 @@ Activity comes from authoritative unfinished games, independently of presence:
 
 `players.changed` carries no data. Registration and every finished rated result emit it so clients invalidate `GET /api/players`; casual results do not change the directory.
 
-Version 2 added `clock.afterMoves` to active and finished snapshots. Bump the version whenever a deployed schema changes, so open tabs from the previous build reload instead of failing on their first snapshot.
+Version 2 added `clock.afterMoves` to active and finished snapshots. Version 3 added `variant` to lobbies, snapshots, and `lobby.create`, and allowed a finished board to have no winner. Bump the version whenever a deployed schema changes, so open tabs from the previous build reload instead of failing on their first snapshot.
 
 ## Snapshot model
 
@@ -84,11 +86,11 @@ Snapshots are complete replacements, never patches.
 | `active`      | present       | 1 or 2       | none        | none    | running when timed |
 | `finished`    | present       | none         | none        | present | stopped when timed |
 
-Canonical state is the ordered move list. The server replays it through `@poe2/rules` to produce the board and raw scores. A client never submits a board, score, turn, status, or outcome.
+Canonical state is the ordered move list. The server replays it through `@poe2/rules`, on the game's own board size, to produce the board and raw scores. A client never submits a board, score, turn, status, or outcome. The board has `variant.boardSize` squared cells, and every move must lie on it.
 
 A timed game's clock carries `afterMoves`: both balances just after each move, increment included, one entry per move. Clients draw the remaining-time graph from it; the running balance between moves still comes from `remainingMs` and the deadline.
 
-The outcome stores `reason`, `winner`, and `finishedAt`, but no margin. Board-full games are decided on points; a resignation or timeout may be won by the player who trails on the board, so a stored margin could contradict the recorded winner.
+The outcome stores `reason`, `winner`, and `finishedAt`, but no margin. `winner` is `null` only for a draw: a `board_full` finish that a whole-point handicap left exactly level. Resignations and timeouts always have a winner. Board-full games are decided on points; a resignation or timeout may be won by the player who trails on the board, so a stored margin could contradict the recorded winner.
 
 While waiting, the sole occupant is represented in `players.playerOne` even when `creatorSeat` says they will play second. Joining settles the physical seats. Code interpreting a waiting snapshot must use `creatorSeat`, not the temporary field position.
 

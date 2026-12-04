@@ -17,6 +17,7 @@ describe("history time controls", () => {
       opponent: TWO,
       rated: false,
       timeControl: UNTIMED,
+      variant: { boardSize: 7, handicapHalfPoints: 11 },
       outcome: { reason: "resignation", winner: 1, finishedAt: STOPPED },
       scores: { playerOne: 2, playerTwo: 0 },
       plies: 1,
@@ -35,6 +36,7 @@ describe("history time controls", () => {
         players: { playerOne: ONE, playerTwo: TWO },
         rated: false,
         timeControl: UNTIMED,
+        variant: { boardSize: 7, handicapHalfPoints: 11 },
         moves: [{ row: 0, col: 0 }],
         clockHistory: null,
         outcome: { reason: "resignation", winner: 1, finishedAt: STOPPED },
@@ -49,6 +51,7 @@ describe("history time controls", () => {
       players: { playerOne: ONE, playerTwo: TWO },
       rated: true,
       timeControl: { kind: "timed", initialMs: 301_000, incrementMs: 4_000 },
+      variant: { boardSize: 7, handicapHalfPoints: 11 },
       moves: [{ row: 0, col: 0 }],
       clockHistory: {
         moves: [
@@ -98,11 +101,56 @@ describe("history time controls", () => {
         players: { playerOne: ONE, playerTwo: TWO },
         rated: false,
         timeControl: UNTIMED,
+        variant: { boardSize: 7, handicapHalfPoints: 11 },
         moves: [],
         clockHistory: timedHistory,
         outcome: { reason: "resignation", winner: 1, finishedAt: STOPPED },
         createdAt: AT,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("history on other boards", () => {
+  const fiveByFive = { boardSize: 5, handicapHalfPoints: 16 };
+  const entry = {
+    id: GAME_ID,
+    seat: 2,
+    opponent: ONE,
+    rated: false,
+    timeControl: UNTIMED,
+    variant: fiveByFive,
+    outcome: { reason: "board_full", winner: null, finishedAt: STOPPED },
+    scores: { playerOne: 30, playerTwo: 22 },
+    plies: 25,
+    ratingChange: null,
+    createdAt: AT,
+  };
+
+  it("summarises a drawn 5×5 game", () => {
+    expect(GameHistoryEntrySchema.safeParse(entry).success).toBe(true);
+  });
+
+  it("rejects more moves than the board has squares", () => {
+    expect(GameHistoryEntrySchema.safeParse({ ...entry, plies: 26 }).success).toBe(false);
+  });
+
+  it("rejects a replay move off the game's own board", () => {
+    const replay = {
+      id: GAME_ID,
+      players: { playerOne: ONE, playerTwo: TWO },
+      rated: false,
+      timeControl: UNTIMED,
+      variant: fiveByFive,
+      moves: [{ row: 4, col: 4 }],
+      clockHistory: null,
+      outcome: { reason: "resignation", winner: 2, finishedAt: STOPPED },
+      createdAt: AT,
+    };
+
+    expect(GameReplaySchema.safeParse(replay).success).toBe(true);
+    expect(GameReplaySchema.safeParse({ ...replay, moves: [{ row: 5, col: 0 }] }).success).toBe(
+      false,
+    );
   });
 });

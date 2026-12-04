@@ -1,14 +1,23 @@
-import { CELL_COUNT, type Player, type ScoreByPlayer, type Square } from "@poe2/rules";
+import {
+  cellCount,
+  MAX_BOARD_SIZE,
+  type Player,
+  type ScoreByPlayer,
+  type Square,
+  type Variant,
+} from "@poe2/rules";
 import { z } from "zod";
 
 import { AuthUserSchema, type AuthUser } from "./auth.js";
 import {
+  checkMovesFitVariant,
   FinishedGameClockSchema,
   GameOutcomeSchema,
   PlayerSchema,
   ScoreByPlayerSchema,
   SquareSchema,
   TimeControlSchema,
+  VariantSchema,
   type FinishedGameClock,
   type GameOutcome,
   type TimeControl,
@@ -26,6 +35,7 @@ export interface GameHistoryEntry {
   readonly opponent: AuthUser;
   readonly rated: boolean;
   readonly timeControl: TimeControl;
+  readonly variant: Variant;
   readonly outcome: GameOutcome;
   readonly scores: ScoreByPlayer;
   readonly plies: number;
@@ -44,6 +54,7 @@ export interface GameReplay {
   readonly players: { readonly playerOne: AuthUser; readonly playerTwo: AuthUser };
   readonly rated: boolean;
   readonly timeControl: TimeControl;
+  readonly variant: Variant;
   readonly moves: readonly Square[];
   readonly clockHistory: ReplayClockHistory | null;
   readonly outcome: GameOutcome;
@@ -74,6 +85,9 @@ export interface GamesErrorResponse {
   readonly message: string;
 }
 
+/** The most moves any game can have: one per square of the largest board. */
+const MAX_MOVES = cellCount(MAX_BOARD_SIZE);
+
 export const HISTORY_PAGE_LIMIT = 20;
 export const MAX_HISTORY_PAGE_LIMIT = 50;
 
@@ -89,13 +103,21 @@ const historyEntrySchema = z
     opponent: AuthUserSchema,
     rated: z.boolean(),
     timeControl: TimeControlSchema,
+    variant: VariantSchema,
     outcome: GameOutcomeSchema,
     scores: ScoreByPlayerSchema,
-    plies: z.int().min(0).max(CELL_COUNT),
+    plies: z.int().min(0).max(MAX_MOVES),
     ratingChange: z.union([ratingChangeSchema, z.null()]),
     createdAt: z.iso.datetime(),
   })
   .superRefine((game, context) => {
+    if (game.plies > cellCount(game.variant.boardSize)) {
+      context.addIssue({
+        code: "custom",
+        path: ["plies"],
+        message: "A game cannot have more moves than its board has squares",
+      });
+    }
     if (game.outcome.reason === "timeout" && game.timeControl.kind === "untimed") {
       context.addIssue({
         code: "custom",
@@ -119,13 +141,14 @@ export const GameReplaySchema: z.ZodType<GameReplay> = z
     players: z.strictObject({ playerOne: AuthUserSchema, playerTwo: AuthUserSchema }),
     rated: z.boolean(),
     timeControl: TimeControlSchema,
-    moves: z.array(SquareSchema).max(CELL_COUNT),
+    variant: VariantSchema,
+    moves: z.array(SquareSchema).max(MAX_MOVES),
     clockHistory: z.union([
       z
         .strictObject({
           moves: z.array(
             z.strictObject({
-              ply: z.int().min(1).max(CELL_COUNT),
+              ply: z.int().min(1).max(MAX_MOVES),
               acceptedAt: z.iso.datetime(),
               elapsedMs: z.int().min(0),
               incrementAppliedMs: z.int().min(0),
@@ -154,6 +177,8 @@ export const GameReplaySchema: z.ZodType<GameReplay> = z
     createdAt: z.iso.datetime(),
   })
   .superRefine((game, context) => {
+    checkMovesFitVariant(game.variant, game.moves, context);
+
     const timed = game.timeControl.kind === "timed";
     if (timed !== (game.clockHistory !== null)) {
       context.addIssue({

@@ -82,6 +82,8 @@ export const REJECTION_MESSAGES: Readonly<Record<WsErrorCode, string>> = {
   game_over: "That game has already finished",
   lobby_already_open: "You already have a lobby waiting for an opponent",
   rated_requires_clock: "A rated game needs a clock; choose a time control or open a casual game",
+  rated_requires_standard_variant:
+    "A rated game is 7×7 with a 5½-point handicap; open a casual game for other settings",
   rate_limited: "Too many commands; slow down and try again",
   internal_error: "The command could not be processed",
 };
@@ -99,6 +101,7 @@ const WS_ERROR_BY_GAME_ERROR: Readonly<Record<GameErrorCode, WsErrorCode>> = {
   game_over: "game_over",
   lobby_already_open: "lobby_already_open",
   rated_requires_clock: "rated_requires_clock",
+  rated_requires_standard_variant: "rated_requires_standard_variant",
   deadline_capacity: "rate_limited",
   invalid_square: "invalid_message",
 };
@@ -440,6 +443,7 @@ async function runCommand(
         rated: message.rated,
         timeControl: message.timeControl,
         creatorSeat: message.creatorSeat,
+        variant: message.variant,
       });
       if (!result.ok) {
         return result.committed === undefined

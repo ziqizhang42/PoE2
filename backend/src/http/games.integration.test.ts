@@ -18,6 +18,7 @@ import { readDatabaseConfig } from "../config/database.js";
 import { createDatabaseClient } from "../db/client.js";
 import { users } from "../db/schema.js";
 import { createHistoryService } from "../game/history-service.js";
+import { rateFinishedGames } from "../game/rate-finished-game.js";
 import { createGameRepository } from "../game/repository.js";
 import { createGameService } from "../game/service.js";
 import { unlimited } from "../limits/rate-limiter.js";
@@ -38,18 +39,7 @@ const authService = createAuthService(
 
 const ratingLedger = createRatingLedger();
 const repository = createGameRepository(database.db, {
-  onGameFinished: async (executor, game, finish) => {
-    if (!game.rated || game.playerTwo === null) {
-      return;
-    }
-
-    await ratingLedger.applyFinishedGame(executor, {
-      gameId: game.id,
-      playerOneId: game.playerOne.id,
-      playerTwoId: game.playerTwo.id,
-      winner: finish.winner,
-    });
-  },
+  onGameFinished: rateFinishedGames(ratingLedger),
 });
 const gameService = createGameService(repository);
 
@@ -195,6 +185,38 @@ describe("GET /api/games/:gameId", () => {
     expect(game.players).toEqual({ playerOne: alice.user, playerTwo: bob.user });
     expect(game.rated).toBe(true);
     expect(game.outcome.reason).toBe("board_full");
+  });
+
+  it("serves a drawn game on another board with its board size and handicap", async () => {
+    const lobby = unwrap(
+      await gameService.createGame({
+        actorId: alice.user.id,
+        rated: false,
+        timeControl: UNTIMED,
+        variant: { boardSize: 3, handicapHalfPoints: 0 },
+      }),
+    );
+    const active = await confirmBoth(lobby.id, alice, bob);
+    let revision = active.revision;
+    // Filled row by row, 3×3 leaves both players level with no handicap.
+    for (const [index, square] of allSquares(3).entries()) {
+      revision = unwrap(
+        await gameService.playMove({
+          actorId: (index % 2 === 0 ? alice : bob).user.id,
+          gameId: active.id,
+          expectedRevision: revision,
+          square,
+        }),
+      ).revision;
+    }
+
+    const response = await get(`/api/games/${active.id}`);
+
+    expect(response.statusCode).toBe(200);
+    const game = GameReplaySchema.parse(response.json());
+    expect(game.variant).toEqual({ boardSize: 3, handicapHalfPoints: 0 });
+    expect(game.moves).toHaveLength(9);
+    expect(game.outcome).toMatchObject({ reason: "board_full", winner: null });
   });
 
   it("reads the same for a stranger, a participant and a signed-out visitor", async () => {

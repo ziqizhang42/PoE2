@@ -10,7 +10,7 @@ import {
   type PlayerStatus,
   type WsServerMessage,
 } from "@poe2/protocol";
-import { PLAYER_ONE } from "@poe2/rules";
+import { PLAYER_ONE, STANDARD_VARIANT } from "@poe2/rules";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -440,6 +440,7 @@ describe("player presence and activity", () => {
       rated: false,
       creatorSeat: PLAYER_ONE,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
     });
     await aliceClient.next();
     await expectGameSnapshot(aliceClient);
@@ -476,6 +477,7 @@ describe("player presence and activity", () => {
       rated: false,
       creatorSeat: PLAYER_ONE,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
     });
     await aliceClient.next();
     const created = await expectGameSnapshot(aliceClient);
@@ -607,7 +609,7 @@ describe("frame handling", () => {
         requestId,
         gameId: randomUUID(),
         expectedRevision: 0,
-        square: { row: 9, col: 0 },
+        square: { row: 11, col: 0 },
       }),
     ],
     [
@@ -682,6 +684,7 @@ describe("lobby and game lifecycle", () => {
       rated: false,
       creatorSeat: PLAYER_ONE,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
     });
 
     expect(await aliceClient.next()).toEqual({ type: "command.accepted", requestId: createId });
@@ -701,6 +704,7 @@ describe("lobby and game lifecycle", () => {
         creatorSeat: PLAYER_ONE,
         rated: false,
         timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+        variant: STANDARD_VARIANT,
         createdAt: created.createdAt,
       },
     ]);
@@ -887,6 +891,7 @@ describe("lobby and game lifecycle", () => {
       rated: false,
       creatorSeat: PLAYER_ONE,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
     });
     await aliceClient.next();
     const created = await expectGameSnapshot(aliceClient);
@@ -917,6 +922,7 @@ describe("lobby and game lifecycle", () => {
       rated: false,
       creatorSeat: PLAYER_ONE,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
     });
     await aliceClient.next();
     const created = await expectGameSnapshot(aliceClient);
@@ -973,6 +979,7 @@ describe("lobby and game lifecycle", () => {
       rated: false,
       creatorSeat: PLAYER_ONE,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
     });
     await aliceClient.next();
     const created = await expectGameSnapshot(aliceClient);
@@ -1025,6 +1032,7 @@ describe("session lifetime", () => {
       rated: false,
       creatorSeat: PLAYER_ONE,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
     });
 
     // Policy violation, and no command was carried out.
@@ -1074,6 +1082,7 @@ describe("unexpected failures", () => {
         rated: false,
         creatorSeat: PLAYER_ONE,
         timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+        variant: STANDARD_VARIANT,
       });
 
       expect(await client.next()).toEqual({ type: "command.accepted", requestId });
@@ -1250,6 +1259,44 @@ describe("abuse controls", () => {
     }
   });
 
+  it("opens a casual 5×5 lobby and refuses a rated one", async () => {
+    const account = await register("small_board");
+    const client = await connect(account);
+    await readOpeningState(client, account.user);
+    const fiveByFive = { boardSize: 5, handicapHalfPoints: 16 };
+
+    const ratedId = randomUUID();
+    send(client, {
+      type: "lobby.create",
+      requestId: ratedId,
+      rated: true,
+      creatorSeat: PLAYER_ONE,
+      timeControl: { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
+      variant: fiveByFive,
+    });
+    expect(await client.next()).toMatchObject({
+      type: "command.rejected",
+      requestId: ratedId,
+      code: "invalid_message",
+    });
+
+    send(client, {
+      type: "lobby.create",
+      requestId: randomUUID(),
+      rated: false,
+      creatorSeat: PLAYER_ONE,
+      timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: fiveByFive,
+    });
+    expect(await client.next()).toMatchObject({ type: "command.accepted" });
+    const created = await expectGameSnapshot(client);
+    expect(created.variant).toEqual(fiveByFive);
+    expect(created.board).toHaveLength(25);
+    expect(await expectLobbySnapshot(client)).toEqual([
+      expect.objectContaining({ id: created.id, variant: fiveByFive }),
+    ]);
+  });
+
   it("refuses a second waiting lobby from the same player", async () => {
     const account = await register("one_lobby");
     const client = await connect(account);
@@ -1261,6 +1308,7 @@ describe("abuse controls", () => {
       rated: false,
       creatorSeat: PLAYER_ONE,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
     });
     expect(await client.next()).toMatchObject({ type: "command.accepted" });
     await expectGameSnapshot(client);
@@ -1273,6 +1321,7 @@ describe("abuse controls", () => {
       rated: false,
       creatorSeat: PLAYER_ONE,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
     });
 
     expect(await client.next()).toMatchObject({
@@ -1296,6 +1345,7 @@ describe("abuse controls", () => {
       rated: false,
       creatorSeat: PLAYER_ONE,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
     });
     send(second, {
       type: "lobby.create",
@@ -1303,6 +1353,7 @@ describe("abuse controls", () => {
       rated: false,
       creatorSeat: PLAYER_ONE,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
     });
 
     const outcomes = await Promise.all([
@@ -1421,6 +1472,7 @@ async function startGameThrough(
     rated: options.rated ?? false,
     creatorSeat: PLAYER_ONE,
     timeControl: options.timeControl ?? { kind: "untimed", initialMs: null, incrementMs: null },
+    variant: STANDARD_VARIANT,
   });
   await ownerClient.next();
   const created = await expectGameSnapshot(ownerClient);

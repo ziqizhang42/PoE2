@@ -6,7 +6,7 @@ import type { UseInfiniteQueryResult } from "@tanstack/react-query";
 
 import { replayPath } from "../app/routes.ts";
 import { formatHalfPoints } from "../board/half-points.ts";
-import { isDecidedOnPoints } from "../features/outcome.ts";
+import { isDecidedOnPoints, resultFor } from "../features/outcome.ts";
 import { formatTimeControl } from "../features/time-control.ts";
 import { Button, LinkButton } from "../ui/button.tsx";
 import { CARD, CARD_TITLE, NOTE, TABLE, TABLE_SCROLL, TD, TH } from "../ui/classes.ts";
@@ -142,7 +142,7 @@ function Body({ username, games }: GameHistoryListProps) {
 }
 
 function HistoryRow({ game }: { game: GameHistoryEntry }) {
-  const won = game.outcome.winner === game.seat;
+  const result = resultFor(game.outcome, game.seat);
 
   return (
     <tr>
@@ -152,8 +152,16 @@ function HistoryRow({ game }: { game: GameHistoryEntry }) {
           Player <span className="num">{game.seat}</span>
         </span>
       </td>
-      <td className={`${TD} font-semibold ${won ? "text-pen-1-text" : "text-pen-2-text"}`}>
-        {won ? "Won" : "Lost"}
+      <td
+        className={`${TD} font-semibold ${
+          result === "won"
+            ? "text-pen-1-text"
+            : result === "lost"
+              ? "text-pen-2-text"
+              : "text-ink-2"
+        }`}
+      >
+        {result === "won" ? "Won" : result === "lost" ? "Lost" : "Drew"}
       </td>
       <td className={TD}>
         {isDecidedOnPoints(game.outcome) ? (

@@ -12,6 +12,7 @@ import {
   PLAYER_ONE,
   PLAYER_TWO,
   replay,
+  STANDARD_VARIANT,
   type Square,
 } from "@poe2/rules";
 import { READY_CHECK_MS, UNTIMED, type GameSnapshot } from "@poe2/protocol";
@@ -78,7 +79,7 @@ function createFakeRepository(): FakeRepository {
     findGame: (gameId) => Promise.resolve(games.get(gameId) ?? null),
     listPendingDeadlines: () => Promise.resolve([]),
 
-    createWaitingGame(playerOneId, rated, timeControl, creatorSeat) {
+    createWaitingGame(playerOneId, rated, timeControl, creatorSeat, variant) {
       // Mirror the database's partial unique owner constraint.
       const alreadyWaiting = [...games.values()].some(
         (game) => game.status === "waiting" && game.playerOne.id === playerOneId,
@@ -98,6 +99,7 @@ function createFakeRepository(): FakeRepository {
         status: "waiting",
         rated,
         timeControl,
+        variant,
         readyCheckGeneration: 0,
         readyCheck: null,
         activatedRevision: null,
@@ -283,6 +285,7 @@ function activeGame(moves: readonly Square[] = []): StoredGame {
     status: "active",
     rated: false,
     timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+    variant: STANDARD_VARIANT,
     readyCheckGeneration: 1,
     readyCheck: null,
     activatedRevision: 1,

@@ -21,12 +21,14 @@ import {
   type Game,
   type Player,
   type Square,
+  type Variant,
 } from "@poe2/rules";
 import type { AuthUser } from "@poe2/protocol";
 
 export interface StoredOutcome {
   readonly reason: GameOutcomeReason;
-  readonly winner: Player;
+  /** `null` for a draw, which only a full board can be. */
+  readonly winner: Player | null;
   readonly finishedAt: Date;
 }
 
@@ -75,6 +77,8 @@ export interface StoredGame {
   readonly revision: number;
   readonly rated: boolean;
   readonly timeControl: TimeControl;
+  /** Board size and handicap, fixed when the lobby was opened. */
+  readonly variant: Variant;
   readonly readyCheckGeneration: number;
   readonly readyCheck: StoredReadyCheck | null;
   readonly activatedRevision: number | null;
@@ -114,7 +118,7 @@ export function seatOf(game: StoredGame, userId: string): Player | null {
 }
 
 export function replayStoredGame(game: StoredGame): Game {
-  const replayed = replay(game.moves);
+  const replayed = replay(game.moves, game.variant);
 
   if (!replayed.ok) {
     throw new CorruptGameError(game.id, `move ${replayed.index} is ${replayed.error}`);
@@ -130,6 +134,7 @@ export function toLobbyEntry(game: StoredGame): LobbyEntry {
     creatorSeat: game.creatorSeat,
     rated: game.rated,
     timeControl: game.timeControl,
+    variant: game.variant,
     createdAt: game.createdAt.toISOString(),
   };
 }
@@ -142,6 +147,7 @@ export function toGameSnapshot(game: StoredGame): GameSnapshot {
     revision: game.revision,
     rated: game.rated,
     timeControl: game.timeControl,
+    variant: game.variant,
     board: replayed.board,
     moves: replayed.moves,
     scores,
@@ -216,6 +222,9 @@ export function toGameSnapshot(game: StoredGame): GameSnapshot {
     // Only board_full requires the rules replay itself to be finished.
     if (stored.reason === "board_full" && result === null) {
       throw new CorruptGameError(game.id, "a game decided on points has an unfilled board");
+    }
+    if (stored.winner === null && stored.reason !== "board_full") {
+      throw new CorruptGameError(game.id, `a game that ended by ${stored.reason} has no winner`);
     }
 
     // Historical winners are recorded facts; do not reinterpret them after rule changes.

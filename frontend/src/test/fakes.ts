@@ -29,7 +29,9 @@ import {
   resultIfFull,
   scoreBoard,
   sideToMove,
+  STANDARD_VARIANT,
   type Player,
+  type Variant,
 } from "@poe2/rules";
 import { QueryClient } from "@tanstack/react-query";
 import { vi, type Mock } from "vitest";
@@ -86,6 +88,7 @@ export function waitingGame(
     revision: 0,
     rated: false,
     timeControl: UNTIMED_TIME_CONTROL,
+    variant: STANDARD_VARIANT,
     board: EMPTY_BOARD,
     moves: [],
     scores: { playerOne: 0, playerTwo: 0 },
@@ -119,6 +122,7 @@ export function readyCheckGame(
     revision: 1,
     rated: false,
     timeControl: UNTIMED_TIME_CONTROL,
+    variant: STANDARD_VARIANT,
     board: EMPTY_BOARD,
     moves: [],
     scores: { playerOne: 0, playerTwo: 0 },
@@ -153,6 +157,7 @@ export function activeGame(
     revision: 1,
     rated: false,
     timeControl: UNTIMED_TIME_CONTROL,
+    variant: STANDARD_VARIANT,
     board: EMPTY_BOARD,
     moves: [],
     scores: { playerOne: 0, playerTwo: 0 },
@@ -248,6 +253,7 @@ export function playedGame(
     revision: moves.length + 1,
     rated: options.rated ?? false,
     timeControl: UNTIMED_TIME_CONTROL,
+    variant: STANDARD_VARIANT,
     clock: null,
     readyCheck: null,
     board,
@@ -275,9 +281,6 @@ export function playedGame(
     };
   }
 
-  if (result?.winner === null) {
-    throw new Error("standard games always have a winner; the snapshot has no draws yet");
-  }
   return result === null
     ? { ...shared, status: "active", sideToMove: sideToMove(replayed.game), outcome: null }
     : {
@@ -308,6 +311,7 @@ export function lobbyEntry(
     creatorSeat,
     rated,
     timeControl: UNTIMED_TIME_CONTROL,
+    variant: STANDARD_VARIANT,
     createdAt: CREATED_AT,
   };
 }
@@ -450,6 +454,7 @@ export function historyEntry(options: HistoryEntryOptions = {}): GameHistoryEntr
     opponent: options.opponent ?? USER_TWO,
     rated: options.rated ?? false,
     timeControl: UNTIMED_TIME_CONTROL,
+    variant: STANDARD_VARIANT,
     outcome: {
       reason: options.reason ?? "board_full",
       winner: options.winner ?? PLAYER_ONE,
@@ -488,6 +493,7 @@ export function gameReplay(
     players: { playerOne: snapshot.players.playerOne, playerTwo: snapshot.players.playerTwo },
     rated: snapshot.rated,
     timeControl: snapshot.timeControl,
+    variant: snapshot.variant,
     moves: snapshot.moves,
     clockHistory: null,
     outcome: snapshot.outcome,
@@ -540,6 +546,7 @@ export function createFakePlayersClient(): FakePlayersClient {
         totalFinishedGames: 0,
         wins: 0,
         losses: 0,
+        draws: 0,
         ratedWins: 0,
         ratedLosses: 0,
         ratedGames: 0,
@@ -564,7 +571,12 @@ export interface FakeLiveClient extends LiveClient {
   readonly stop: Mock<() => void>;
   readonly disconnect: Mock<() => void>;
   readonly createLobby: Mock<
-    (rated: boolean, timeControl?: TimeControl, creatorSeat?: Player) => Promise<LiveCommandResult>
+    (
+      rated: boolean,
+      timeControl?: TimeControl,
+      creatorSeat?: Player,
+      variant?: Variant,
+    ) => Promise<LiveCommandResult>
   >;
   readonly joinLobby: Mock<(gameId: string) => Promise<LiveCommandResult>>;
   readonly cancelLobby: Mock<(gameId: string) => Promise<LiveCommandResult>>;
@@ -585,6 +597,7 @@ export function createFakeLiveClient(): FakeLiveClient {
         rated: boolean,
         timeControl?: TimeControl,
         creatorSeat?: Player,
+        variant?: Variant,
       ) => Promise<LiveCommandResult>
     >(async () => ACCEPTED),
     joinLobby: vi.fn<(gameId: string) => Promise<LiveCommandResult>>(async () => ACCEPTED),

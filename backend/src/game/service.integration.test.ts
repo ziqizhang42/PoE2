@@ -10,6 +10,7 @@ import {
   scoreBoard,
   type Player,
   type Square,
+  type Variant,
 } from "@poe2/rules";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -20,7 +21,8 @@ import { createDatabaseClient } from "../db/client.js";
 import { gameMoveClocks, gameMoves, games, ratingEvents, users } from "../db/schema.js";
 import { INITIAL_RATING } from "../rating/glicko2.js";
 import { createRatingLedger } from "../rating/ledger.js";
-import { createGameRepository, type GameRepositoryOptions } from "./repository.js";
+import { rateFinishedGames } from "./rate-finished-game.js";
+import { createGameRepository } from "./repository.js";
 import { createGameService } from "./service.js";
 
 const PASSWORD_HASH = "$argon2id$test";
@@ -30,22 +32,7 @@ const database = createDatabaseClient(readDatabaseConfig(process.env));
 
 /** Uses the production finish hook to exercise result/rating atomicity. */
 const ratingLedger = createRatingLedger();
-const applyFinishedRating: NonNullable<GameRepositoryOptions["onGameFinished"]> = async (
-  executor,
-  game,
-  finish,
-) => {
-  if (!game.rated || game.playerTwo === null) {
-    return;
-  }
-
-  await ratingLedger.applyFinishedGame(executor, {
-    gameId: game.id,
-    playerOneId: game.playerOne.id,
-    playerTwoId: game.playerTwo.id,
-    winner: finish.winner,
-  });
-};
+const applyFinishedRating = rateFinishedGames(ratingLedger);
 const repository = createGameRepository(database.db, {
   onGameFinished: applyFinishedRating,
 });
@@ -158,6 +145,8 @@ async function storedGameRow(gameId: string) {
       finishedAt: games.finishedAt,
       outcomeReason: games.outcomeReason,
       winner: games.winner,
+      boardSize: games.boardSize,
+      handicapHalfPoints: games.handicapHalfPoints,
       initialTimeMs: games.initialTimeMs,
       incrementMs: games.incrementMs,
       playerOneRemainingMs: games.playerOneRemainingMs,
@@ -1366,5 +1355,103 @@ describe("persisted server-authoritative clocks", () => {
       deadline: new Date(startedAt.getTime() + 600_000),
       serverNow: expect.any(Date),
     });
+  });
+});
+
+describe("games on other boards", () => {
+  /** Creates, joins, and confirms a casual game under `variant`. */
+  async function startVariantGame(variant: Variant): Promise<GameSnapshot> {
+    const lobby = unwrap(
+      await service.createGame({ actorId: alice.id, rated: false, timeControl: UNTIMED, variant }),
+    );
+    const joined = unwrap(await service.joinGame({ actorId: bob.id, gameId: lobby.id }));
+    const readyCheckGeneration = readyGeneration(joined);
+    unwrap(await service.readyGame({ actorId: alice.id, gameId: lobby.id, readyCheckGeneration }));
+    return unwrap(
+      await service.readyGame({ actorId: bob.id, gameId: lobby.id, readyCheckGeneration }),
+    );
+  }
+
+  async function playAll(game: GameSnapshot, squares: readonly Square[]): Promise<GameSnapshot> {
+    let snapshot = game;
+    for (const [index, next] of squares.entries()) {
+      snapshot = unwrap(
+        await service.playMove({
+          actorId: (index % 2 === 0 ? alice : bob).id,
+          gameId: game.id,
+          expectedRevision: snapshot.revision,
+          square: next,
+        }),
+      );
+    }
+    return snapshot;
+  }
+
+  it("keeps a 5×5 game's board and handicap and finishes it after 25 moves", async () => {
+    const variant = { boardSize: 5, handicapHalfPoints: 16 };
+    const game = await startVariantGame(variant);
+
+    expect(game.variant).toEqual(variant);
+    expect(game.board).toHaveLength(25);
+    await expect(
+      service.playMove({
+        actorId: alice.id,
+        gameId: game.id,
+        expectedRevision: game.revision,
+        square: { row: 5, col: 0 },
+      }),
+    ).resolves.toEqual({ ok: false, code: "invalid_square" });
+
+    const squares = allSquares(5);
+    const finished = await playAll(game, squares);
+    const replayed = replay(squares, variant);
+
+    expect(finished.status).toBe("finished");
+    expect(finished.outcome?.winner).toBe(gameResult(replayed.game)?.winner);
+    expect(GameSnapshotSchema.safeParse(finished).success).toBe(true);
+    expect(await storedGameRow(game.id)).toMatchObject({ boardSize: 5, handicapHalfPoints: 16 });
+    expect(await storedMoves(game.id)).toHaveLength(25);
+  });
+
+  it("records a full board the handicap leaves level as a draw", async () => {
+    // Filled row by row, 3×3 leaves both players 8 points of diagonals.
+    const squares = allSquares(3);
+    const game = await startVariantGame({ boardSize: 3, handicapHalfPoints: 0 });
+    const finished = await playAll(game, squares);
+
+    expect(finished.status).toBe("finished");
+    expect(finished.scores).toEqual({ playerOne: 8, playerTwo: 8 });
+    expect(finished.outcome).toMatchObject({ reason: "board_full", winner: null });
+    expect(GameSnapshotSchema.safeParse(finished).success).toBe(true);
+    expect(await storedGameRow(game.id)).toMatchObject({
+      status: "finished",
+      outcomeReason: "board_full",
+      winner: null,
+    });
+
+    const reloaded = (await service.listOpenGames(alice.id)).find((open) => open.id === game.id);
+    expect(reloaded).toBeUndefined();
+  });
+
+  it("refuses a rated game on another board, and the constraint refuses it too", async () => {
+    await expect(
+      service.createGame({
+        actorId: alice.id,
+        rated: true,
+        timeControl: RATED_CONTROL,
+        variant: { boardSize: 5, handicapHalfPoints: 16 },
+      }),
+    ).resolves.toEqual({ ok: false, code: "rated_requires_standard_variant" });
+
+    await expect(
+      database.db.insert(games).values({
+        playerOneId: alice.id,
+        creatorId: alice.id,
+        rated: true,
+        initialTimeMs: RATED_CONTROL.initialMs,
+        incrementMs: RATED_CONTROL.incrementMs,
+        handicapHalfPoints: 12,
+      }),
+    ).rejects.toThrow();
   });
 });

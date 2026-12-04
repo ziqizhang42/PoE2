@@ -8,6 +8,7 @@ import {
   PLAYER_TWO,
   replay,
   scoreBoard,
+  STANDARD_VARIANT,
   type Player,
   type Square,
 } from "@poe2/rules";
@@ -47,6 +48,7 @@ function storedGame(overrides: Partial<StoredGame> = {}): StoredGame {
     readyCheck: null,
     activatedRevision: null,
     timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+    variant: STANDARD_VARIANT,
     clock: null,
     moveClocks: [],
     serverNow: UPDATED_AT,
@@ -84,13 +86,14 @@ describe("seat helpers", () => {
 });
 
 describe("toLobbyEntry", () => {
-  it("exposes only the lobby's identity, owner, seat, stakes, and age", () => {
+  it("exposes only the lobby's identity, owner, seat, stakes, board, and age", () => {
     expect(toLobbyEntry(storedGame())).toEqual({
       id: GAME_ID,
       owner: PLAYER_ONE_USER,
       creatorSeat: PLAYER_ONE,
       rated: false,
       timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
+      variant: STANDARD_VARIANT,
       createdAt: CREATED_AT.toISOString(),
     });
   });

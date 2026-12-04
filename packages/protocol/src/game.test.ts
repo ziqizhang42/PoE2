@@ -2,6 +2,7 @@ import {
   allSquares,
   BOARD_SIZE,
   CELL_COUNT,
+  MAX_BOARD_SIZE,
   createEmptyBoard,
   gameResult,
   PLAYER_ONE,
@@ -40,6 +41,7 @@ const GAME_ID = "6f1f4a52-3d6a-4a37-8f0d-1f1a0bb6b6c1";
 const CREATED_AT = "2026-08-04T10:00:00.000Z";
 const UPDATED_AT = "2026-08-04T10:05:00.000Z";
 const UNTIMED = { kind: "untimed", initialMs: null, incrementMs: null };
+const STANDARD = { boardSize: 7, handicapHalfPoints: 11 };
 
 function waitingSnapshot(): unknown {
   return {
@@ -47,6 +49,7 @@ function waitingSnapshot(): unknown {
     revision: 0,
     rated: false,
     timeControl: UNTIMED,
+    variant: STANDARD,
     status: "waiting",
     players: { playerOne: PLAYER_ONE_USER, playerTwo: null },
     creatorSeat: PLAYER_ONE,
@@ -88,6 +91,7 @@ function activeSnapshot(moveCount = 3): unknown {
     revision: moveCount + 1,
     rated: false,
     timeControl: UNTIMED,
+    variant: STANDARD,
     status: "active",
     players: { playerOne: PLAYER_ONE_USER, playerTwo: PLAYER_TWO_USER },
     board: game.board,
@@ -112,6 +116,7 @@ function finishedSnapshot(): unknown {
     revision: CELL_COUNT + 1,
     rated: true,
     timeControl: UNTIMED,
+    variant: STANDARD,
     status: "finished",
     players: { playerOne: PLAYER_ONE_USER, playerTwo: PLAYER_TWO_USER },
     board: game.board,
@@ -167,8 +172,8 @@ describe("SquareSchema", () => {
   it.each([
     { row: -1, col: 0 },
     { row: 0, col: -1 },
-    { row: BOARD_SIZE, col: 0 },
-    { row: 0, col: BOARD_SIZE },
+    { row: MAX_BOARD_SIZE, col: 0 },
+    { row: 0, col: MAX_BOARD_SIZE },
     { row: 1.5, col: 0 },
     { row: 0 },
     { row: 0, col: 0, index: 0 },
@@ -186,6 +191,15 @@ describe("BoardSchema", () => {
     const board = createEmptyBoard();
     expect(BoardSchema.safeParse(board.slice(1)).success).toBe(false);
     expect(BoardSchema.safeParse([...board, 0]).success).toBe(false);
+  });
+
+  it.each([3, 5, 9, 11])("accepts a %i×%i board", (size) => {
+    expect(BoardSchema.safeParse(createEmptyBoard(size)).success).toBe(true);
+  });
+
+  it("rejects a square board of a size no game uses", () => {
+    expect(BoardSchema.safeParse(Array.from({ length: 16 }, () => 0)).success).toBe(false);
+    expect(BoardSchema.safeParse(Array.from({ length: 169 }, () => 0)).success).toBe(false);
   });
 
   it("rejects a board holding a value that is not a cell", () => {
@@ -241,6 +255,7 @@ describe("LobbyEntrySchema", () => {
     creatorSeat: PLAYER_ONE,
     rated: false,
     timeControl: UNTIMED,
+    variant: STANDARD,
     createdAt: CREATED_AT,
   };
 
@@ -330,6 +345,7 @@ function readyCheckSnapshot(overrides: Record<string, unknown> = {}): unknown {
     revision: 1,
     rated: false,
     timeControl: UNTIMED,
+    variant: STANDARD,
     status: "ready_check",
     players: { playerOne: PLAYER_ONE_USER, playerTwo: PLAYER_TWO_USER },
     board: createEmptyBoard(),
@@ -556,5 +572,91 @@ describe("GameSnapshotSchema", () => {
 
     expect(Object.keys(snapshot)).not.toContain("token");
     expect(GameSnapshotSchema.safeParse({ ...snapshot, token: "secret" }).success).toBe(false);
+  });
+});
+
+describe("games on other boards", () => {
+  /** A finished 3×3 game whose whole-point handicap exactly covers Player 1's lead. */
+  function drawnSnapshot(): Record<string, unknown> {
+    const moves = allSquares(3);
+    const raw = replay(moves, { boardSize: 3, handicapHalfPoints: 0 });
+    const scores = scoreBoard(raw.game.board);
+    const variant = { boardSize: 3, handicapHalfPoints: (scores.playerOne - scores.playerTwo) * 2 };
+    const replayed = replay(moves, variant);
+
+    expect(gameResult(replayed.game)?.winner).toBeNull();
+    return {
+      id: GAME_ID,
+      revision: moves.length + 1,
+      rated: false,
+      timeControl: UNTIMED,
+      variant,
+      status: "finished",
+      players: { playerOne: PLAYER_ONE_USER, playerTwo: PLAYER_TWO_USER },
+      board: replayed.game.board,
+      moves: replayed.game.moves,
+      scores,
+      sideToMove: null,
+      outcome: { reason: "board_full", winner: null, finishedAt: FINISHED_AT },
+      clock: null,
+      readyCheck: null,
+      createdAt: CREATED_AT,
+      updatedAt: UPDATED_AT,
+    };
+  }
+
+  it("accepts a full board that ended in a draw", () => {
+    expect(GameSnapshotSchema.safeParse(drawnSnapshot()).success).toBe(true);
+    expect(
+      GameResultSchema.safeParse({
+        scores: { playerOne: 4, playerTwo: 4 },
+        winner: null,
+        marginHalfPoints: 0,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("only lets a full board end without a winner", () => {
+    for (const reason of ["resignation", "timeout"]) {
+      const snapshot = {
+        ...drawnSnapshot(),
+        outcome: { reason, winner: null, finishedAt: FINISHED_AT },
+      };
+      expect(GameSnapshotSchema.safeParse(snapshot).success).toBe(false);
+    }
+  });
+
+  it("accepts a waiting 5×5 lobby and rejects a board of the wrong size for it", () => {
+    const fiveByFive = { boardSize: 5, handicapHalfPoints: 16 };
+    const waiting = {
+      ...(waitingSnapshot() as object),
+      variant: fiveByFive,
+      board: createEmptyBoard(5),
+    };
+
+    expect(GameSnapshotSchema.safeParse(waiting).success).toBe(true);
+    expect(GameSnapshotSchema.safeParse({ ...waiting, board: createEmptyBoard(7) }).success).toBe(
+      false,
+    );
+  });
+
+  it("rejects a move off the game's own board", () => {
+    const drawn = drawnSnapshot();
+    const moves = [...(drawn["moves"] as unknown[])];
+    moves[0] = { row: 3, col: 0 };
+
+    expect(GameSnapshotSchema.safeParse({ ...drawn, moves }).success).toBe(false);
+  });
+
+  it.each([
+    { boardSize: 4, handicapHalfPoints: 11 },
+    { boardSize: 13, handicapHalfPoints: 11 },
+    { boardSize: 7, handicapHalfPoints: -1 },
+    { boardSize: 7, handicapHalfPoints: 41 },
+    { boardSize: 7, handicapHalfPoints: 2.5 },
+  ])("rejects the variant %o", (variant) => {
+    expect(
+      GameSnapshotSchema.safeParse({ ...(waitingSnapshot() as object), variant }).success,
+    ).toBe(false);
   });
 });

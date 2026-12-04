@@ -51,6 +51,7 @@ export {
   TimeControlSchema,
   TimedTimeControlSchema,
   UNTIMED,
+  VariantSchema,
   timedControl,
 } from "./game.js";
 export type {

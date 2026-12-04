@@ -1,4 +1,4 @@
-import type { Player, Square } from "@poe2/rules";
+import { isStandardVariant, type Player, type Square, type Variant } from "@poe2/rules";
 import { z } from "zod";
 
 import { AuthUserSchema, type AuthUser } from "./auth.js";
@@ -8,10 +8,11 @@ import {
   PlayerSchema,
   SquareSchema,
   TimeControlSchema,
+  VariantSchema,
 } from "./game.js";
 import type { GameSnapshot, LobbyEntry, TimeControl } from "./game.js";
 
-export const WS_PROTOCOL_VERSION = 2;
+export const WS_PROTOCOL_VERSION = 3;
 
 export const PLAYER_ACTIVITIES = ["open_room", "in_game"] as const;
 export type PlayerActivity = (typeof PLAYER_ACTIVITIES)[number];
@@ -37,6 +38,7 @@ export type WsErrorCode =
   | "game_over"
   | "lobby_already_open"
   | "rated_requires_clock"
+  | "rated_requires_standard_variant"
   | "rate_limited"
   | "internal_error";
 
@@ -46,6 +48,8 @@ export interface WsLobbyCreateMessage {
   readonly rated: boolean;
   readonly creatorSeat: Player;
   readonly timeControl: TimeControl;
+  /** Board size and handicap. Rated games must use the standard ones. */
+  readonly variant: Variant;
 }
 
 export interface WsLobbyJoinMessage {
@@ -179,6 +183,7 @@ const ERROR_CODES = [
   "game_over",
   "lobby_already_open",
   "rated_requires_clock",
+  "rated_requires_standard_variant",
   "rate_limited",
   "internal_error",
 ] as const satisfies readonly WsErrorCode[];
@@ -191,19 +196,27 @@ const lobbyCreateMessageSchema = z.strictObject({
   rated: z.boolean(),
   creatorSeat: PlayerSchema,
   timeControl: TimeControlSchema,
+  variant: VariantSchema,
 });
 
 // Applied after constructing the discriminated union because its members must
 // remain plain object schemas.
-function checkRatedHasClock(message: WsClientMessage, context: z.RefinementCtx): void {
-  if (message.type !== "lobby.create") {
+function checkRatedSettings(message: WsClientMessage, context: z.RefinementCtx): void {
+  if (message.type !== "lobby.create" || !message.rated) {
     return;
   }
-  if (message.rated && message.timeControl.kind === "untimed") {
+  if (message.timeControl.kind === "untimed") {
     context.addIssue({
       code: "custom",
       path: ["timeControl"],
       message: "A rated game must have a clock",
+    });
+  }
+  if (!isStandardVariant(message.variant)) {
+    context.addIssue({
+      code: "custom",
+      path: ["variant"],
+      message: "A rated game is played on the standard board with the standard handicap",
     });
   }
 }
@@ -306,7 +319,7 @@ export const WS_ERROR_CODES: readonly WsErrorCode[] = errorCodeSchema.options;
 export const WsErrorCodeSchema: z.ZodType<WsErrorCode> = errorCodeSchema;
 
 export const WsLobbyCreateMessageSchema: z.ZodType<WsLobbyCreateMessage> =
-  lobbyCreateMessageSchema.superRefine(checkRatedHasClock);
+  lobbyCreateMessageSchema.superRefine(checkRatedSettings);
 export const WsLobbyJoinMessageSchema: z.ZodType<WsLobbyJoinMessage> = lobbyJoinMessageSchema;
 export const WsLobbyCancelMessageSchema: z.ZodType<WsLobbyCancelMessage> = lobbyCancelMessageSchema;
 export const WsGameReadyMessageSchema: z.ZodType<WsGameReadyMessage> = gameReadyMessageSchema;
@@ -324,7 +337,7 @@ export const WsClientMessageSchema: z.ZodType<WsClientMessage> = z
     gameMoveMessageSchema,
     gameResignMessageSchema,
   ])
-  .superRefine(checkRatedHasClock);
+  .superRefine(checkRatedSettings);
 
 export const WsSessionReadyMessageSchema: z.ZodType<WsSessionReadyMessage> =
   sessionReadyMessageSchema;

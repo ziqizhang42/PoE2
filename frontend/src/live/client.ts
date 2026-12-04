@@ -12,7 +12,7 @@ import {
   type WsGameMoveMessage,
   type WsServerMessage,
 } from "@poe2/protocol";
-import { PLAYER_ONE, type Player } from "@poe2/rules";
+import { PLAYER_ONE, STANDARD_VARIANT, type Player, type Variant } from "@poe2/rules";
 
 import { browserClock, type CancelTimer, type Clock } from "../runtime/clock.ts";
 import {
@@ -88,6 +88,8 @@ export interface LiveCommands {
     rated: boolean,
     timeControl?: TimeControl,
     creatorSeat?: Player,
+    /** Board size and handicap; the standard game when omitted. */
+    variant?: Variant,
   ): Promise<LiveCommandResult>;
   joinLobby(gameId: string): Promise<LiveCommandResult>;
   cancelLobby(gameId: string): Promise<LiveCommandResult>;
@@ -468,8 +470,20 @@ export function createLiveClient(options: LiveClientOptions = {}): LiveClient {
       store.setState({ ...INITIAL_LIVE_STATE });
     },
 
-    createLobby: (rated, timeControl = UNTIMED, creatorSeat = PLAYER_ONE) =>
-      send({ type: "lobby.create", requestId: createRequestId(), rated, timeControl, creatorSeat }),
+    createLobby: (
+      rated,
+      timeControl = UNTIMED,
+      creatorSeat = PLAYER_ONE,
+      variant = STANDARD_VARIANT,
+    ) =>
+      send({
+        type: "lobby.create",
+        requestId: createRequestId(),
+        rated,
+        timeControl,
+        creatorSeat,
+        variant,
+      }),
 
     joinLobby: (gameId) => send({ type: "lobby.join", requestId: createRequestId(), gameId }),
 

@@ -323,6 +323,7 @@ describe("GET /api/players/:username", () => {
         totalFinishedGames: 3,
         wins: 1,
         losses: 2,
+        draws: 0,
         ratedWins: 1,
         ratedLosses: 1,
         ratedGames: 2,
@@ -354,6 +355,7 @@ describe("GET /api/players/:username", () => {
       totalFinishedGames: 0,
       wins: 0,
       losses: 0,
+      draws: 0,
       ratedWins: 0,
       ratedLosses: 0,
       ratedGames: 0,
@@ -521,6 +523,45 @@ describe("GET /api/players/:username", () => {
 describe("GET /api/players/:username/games", () => {
   const games_ = (username: string, query = "") =>
     app.inject({ method: "GET", url: `/api/players/${username}/games${query}` });
+
+  it("counts a drawn game on another board as neither a win nor a loss", async () => {
+    const finishedAt = new Date("2026-08-04T12:00:00.000Z");
+    await database.db.insert(games).values({
+      playerOneId: bobId,
+      creatorId: bobId,
+      playerTwoId: aliceId,
+      status: "finished",
+      revision: 1,
+      activatedRevision: 1,
+      boardSize: 5,
+      handicapHalfPoints: 16,
+      finishedAt,
+      outcomeReason: "board_full",
+      winner: null,
+    });
+
+    const profile = PublicPlayerProfileSchema.parse(
+      (await app.inject({ method: "GET", url: "/api/players/Alice_One" })).json(),
+    );
+    expect(profile.statistics).toMatchObject({
+      totalFinishedGames: 4,
+      wins: 1,
+      losses: 2,
+      draws: 1,
+      ratedWins: 1,
+      ratedLosses: 1,
+      casualGames: 2,
+      boardFullGames: 2,
+    });
+
+    const page = GameHistoryPageSchema.parse((await games_("Alice_One")).json());
+    const drawn = page.games.find((game) => game.outcome.winner === null);
+    expect(drawn).toMatchObject({
+      seat: 2,
+      variant: { boardSize: 5, handicapHalfPoints: 16 },
+      outcome: { reason: "board_full", winner: null },
+    });
+  });
 
   it("serves a signed-out reader the whole public record of a player's games", async () => {
     const page = GameHistoryPageSchema.parse((await games_("Alice_One")).json());
