@@ -64,6 +64,7 @@ async function openWithEngineLine(
             equivalentMoves: [first],
             evaluationHalfPoints: 4,
             principalVariation: [...line],
+            exact: false,
           },
         ],
       },
@@ -425,16 +426,55 @@ describe("analysis page", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("opens a 5×5 board from its link, with no engine for it yet", async () => {
-    await openAnalysis("/analysis?size=5&moves=c3");
+  it("opens a 5×5 board from its link and has the engine solve it", async () => {
+    const restoreWorker = installEngineWorkerProbe();
 
-    expect(screen.getAllByRole("gridcell")).toHaveLength(25);
-    expect(screen.getByRole("grid")).toHaveAccessibleName(/^Analysis board, 5 by 5\. 1 of 25/u);
-    expect(square("c3")).toHaveAccessibleName(/c3, Player 1, last move/u);
-    expect(screen.getByRole("radio", { name: "5×5" })).toBeChecked();
-    expect(
-      screen.getByRole("combobox", { name: "Player 2's head start, in points" }),
-    ).toHaveDisplayValue("8");
+    try {
+      await openAnalysis("/analysis?size=5&moves=c3");
+
+      expect(screen.getAllByRole("gridcell")).toHaveLength(25);
+      expect(screen.getByRole("grid")).toHaveAccessibleName(/^Analysis board, 5 by 5\. 1 of 25/u);
+      expect(square("c3")).toHaveAccessibleName(/c3, Player 1, last move/u);
+      expect(screen.getByRole("radio", { name: "5×5" })).toBeChecked();
+      expect(
+        screen.getByRole("combobox", { name: "Player 2's head start, in points" }),
+      ).toHaveDisplayValue("8");
+      expect(screen.queryByText(/cannot analyze this board/u)).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(1);
+      });
+      const worker = EngineWorkerProbe.instances[0];
+      const command = worker?.posted[0];
+      expect(command?.request).toMatchObject({
+        moves: ["c3"],
+        boardSize: 5,
+        handicapHalfPoints: 16,
+      });
+
+      act(() => {
+        worker?.emit({ type: "started", requestId: command?.requestId ?? 0 });
+        worker?.emit({
+          type: "progress",
+          requestId: command?.requestId ?? 0,
+          update: engineSuccess("b2", -4, { exact: true, nodes: 0, completedDepth: 24 }),
+          elapsedMs: 0,
+        });
+      });
+
+      const engineCard = screen.getByRole("region", { name: "Engine" });
+      expect(await within(engineCard).findByText("exact")).toBeInTheDocument();
+      expect(engineCard).not.toHaveTextContent(/nodes|depth/u);
+    } finally {
+      restoreWorker();
+    }
+  });
+
+  it("has no engine for a board size it does not play", async () => {
+    await openAnalysis("/analysis?size=9");
+
+    expect(screen.getAllByRole("gridcell")).toHaveLength(81);
     expect(screen.getByRole("switch", { name: "Engine" })).toBeDisabled();
     expect(screen.getByText(/cannot analyze this board/u)).toBeInTheDocument();
   });

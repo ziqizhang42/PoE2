@@ -1,4 +1,4 @@
-import type { AnalysisSuccess, Move } from "@poe2/engine-wasm";
+import type { AnalysisRequest, AnalysisSuccess, Move } from "@poe2/engine-wasm";
 
 import {
   browserEngineClient,
@@ -6,7 +6,6 @@ import {
   type EngineSearchCallbacks,
   type EngineSearchHandle,
 } from "../features/analysis/browser-engine-client.ts";
-import type { EngineRequest, EngineSuccess } from "../features/analysis/engine-contract.ts";
 import { clearEngineAnalysisCache } from "../features/analysis/engine-analysis-cache.ts";
 import type {
   EngineWorkerCommand,
@@ -14,11 +13,11 @@ import type {
 } from "../features/analysis/engine-worker-protocol.ts";
 
 /** The one fixture value coupled to the currently installed package contract. */
-export const TEST_ENGINE_VERSION: AnalysisSuccess["engineVersion"] = "0.4.0";
+export const TEST_ENGINE_VERSION: AnalysisSuccess["engineVersion"] = "0.7.0";
 export const TEST_ENGINE_API_VERSION: AnalysisSuccess["apiVersion"] = 1;
 
 export interface FakeEngineSearch {
-  readonly request: EngineRequest;
+  readonly request: AnalysisRequest;
   readonly callbacks: EngineSearchCallbacks;
   canceled: boolean;
 }
@@ -26,7 +25,7 @@ export interface FakeEngineSearch {
 export class FakeEngineClient implements AnalysisEngineClient {
   readonly searches: FakeEngineSearch[] = [];
 
-  analyze(request: EngineRequest, callbacks: EngineSearchCallbacks): EngineSearchHandle {
+  analyze(request: AnalysisRequest, callbacks: EngineSearchCallbacks): EngineSearchHandle {
     const search: FakeEngineSearch = { request, callbacks, canceled: false };
     this.searches.push(search);
     return {
@@ -91,19 +90,19 @@ export function engineSuccess(
   options: {
     readonly completedDepth?: number;
     readonly nodes?: number;
-    /** Marks the result exact, as engine 0.7.0 does on the 5×5 board. */
+    /** Whether the result is exact, as it always is on the 5×5 board; false by default. */
     readonly exact?: boolean;
     readonly principalVariation?: readonly Move[];
   } = {},
-): EngineSuccess {
+): AnalysisSuccess {
   const principalVariation = options.principalVariation ?? [move];
-  const exact = options.exact === undefined ? {} : { exact: options.exact };
+  const exact = options.exact ?? false;
   return {
     ok: true,
     bestMove: move,
     evaluationHalfPoints,
     principalVariation,
-    ...exact,
+    exact,
     lines: [
       {
         rank: 1,
@@ -111,7 +110,7 @@ export function engineSuccess(
         equivalentMoves: [move],
         evaluationHalfPoints,
         principalVariation,
-        ...exact,
+        exact,
       },
     ],
     completedDepth: options.completedDepth ?? 5,

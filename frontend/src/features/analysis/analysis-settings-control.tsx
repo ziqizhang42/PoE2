@@ -102,6 +102,9 @@ export function AnalysisSettingsDialog({
               setDraft({ ...draft, gameAnalysisTimeMs });
             }}
           />
+          <p className="px-1 text-xs leading-relaxed text-ink-3">
+            The 5×5 board is solved: the engine answers it exactly and ignores these times.
+          </p>
           <section
             aria-labelledby={restartTitleId}
             className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5"

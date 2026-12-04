@@ -50,11 +50,11 @@ Treat `/analysis?size=...&handicap=...&moves=...` as untrusted input: validate t
 Engine access is isolated behind [`browser-engine-client.ts`](../frontend/src/features/analysis/browser-engine-client.ts). Each board size gets its own engine in its own module Worker, started the first time that board is analyzed, so the main thread stays responsive and an engine's transposition table survives completed searches. Only one search is live at a time, and stale messages are rejected by request ID. `analyze` is synchronous inside a Worker, so how a search is cancelled depends on the board:
 
 - A 7×7 search runs to a time limit that can be hours away, so cancelling ends its Worker; a new 7×7 engine is ready at once.
-- The 5×5 engine unpacks a table for about two seconds when created, then answers any position within seconds. A search it no longer needs is left to finish, and only the newest request waits to run after it.
+- The 5×5 engine downloads and unpacks its 2.7 MB table for about a second when created, then answers any position in about a second at most, whatever the time setting. A search it no longer needs is left to finish, and only the newest request waits to run after it.
 
 The engine settings' Restart ends every engine, freeing its memory, and starts the live search again on a new one.
 
-Requests name the board and handicap only where they differ from the standard game, the engine's defaults, and the engine's evaluations include the handicap: never shift an evaluation to fit another handicap in the UI. `engine-support.ts` turns the engine off for a board or handicap the installed release cannot analyze. Read each result's `exact` flag rather than inferring it from the board: an exact result shows as exact in place of depth and node counts.
+Requests name the board and handicap only where they differ from the standard game, the engine's defaults, and the engine's evaluations include the handicap: never shift an evaluation to fit another handicap in the UI. `engine-support.ts` turns the engine off for a board or handicap the installed release cannot analyze, reading the board sizes from the package's `supportedBoardSizes`. Read each result's `exact` flag rather than inferring it from the board: every 5×5 result is exact, and late in a 7×7 game a search can become exact once it reaches the end of the game. An exact result shows as exact in place of depth and node counts.
 
 Engine evaluations are normalized to Player 1. Preserve the engine's candidate order rather than sorting the numeric values for the side to move, and treat the first line's equivalent placements as the same ranked choice. Once a streamed or completed search result exists, the board automatically shows the engine-evaluation timeline and candidate markers; board score remains the fallback before that. A replay's full-board position uses its exact final margin instead of starting a search with no legal move.
 
@@ -62,7 +62,7 @@ Completed results use a bounded, tab-local cache keyed by board size, handicap, 
 
 The frontend installs `@poe2/engine-wasm` through the named `engine` catalog in [`pnpm-workspace.yaml`](../pnpm-workspace.yaml). The catalog value is an opaque, exact package spec: use the artifact spec published by an engine release rather than constructing a URL from its version. `frontend/package.json` must keep using `catalog:engine` so the source remains centralized.
 
-The engine is a build dependency: Vite emits the Worker and WASM asset for browsers to download from the application origin. To upgrade it:
+The engine is a build dependency: Vite emits the Worker, the WASM and the 5×5 table for browsers to download from the application origin. To upgrade it:
 
 1. replace only the `catalogs.engine` package spec with the release-provided spec;
 2. run `pnpm install` to resolve the artifact and update `pnpm-lock.yaml`;

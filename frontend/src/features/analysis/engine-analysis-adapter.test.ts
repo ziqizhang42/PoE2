@@ -65,6 +65,7 @@ describe("engine analysis adapter", () => {
           equivalentMoves: ["d4", "e4"],
           evaluationHalfPoints: -7,
           principalVariation: ["d4", "c3"],
+          exact: false,
         },
         {
           rank: 2,
@@ -72,6 +73,7 @@ describe("engine analysis adapter", () => {
           equivalentMoves: ["c4"],
           evaluationHalfPoints: -3,
           principalVariation: ["c4"],
+          exact: false,
         },
       ],
     };

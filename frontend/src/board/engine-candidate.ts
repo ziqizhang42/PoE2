@@ -1,17 +1,19 @@
-import { squareIndex, type Square } from "@poe2/rules";
+import type { Square } from "@poe2/rules";
+
+import { sameSquare } from "./board-model.ts";
 
 export interface CandidatePlacementGroup {
   readonly rank: number;
   readonly squares: readonly Square[];
 }
 
+/** Works on a board of any size. */
 export function candidateRankAt(
   groups: readonly CandidatePlacementGroup[],
   square: Square,
 ): number | null {
-  const index = squareIndex(square);
   for (const group of groups) {
-    if (group.squares.some((candidate) => squareIndex(candidate) === index)) {
+    if (group.squares.some((candidate) => sameSquare(candidate, square))) {
       return group.rank;
     }
   }

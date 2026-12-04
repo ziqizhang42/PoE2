@@ -1,5 +1,6 @@
-import createEngine from "@poe2/engine-wasm";
+import createEngine, { TableLoadError, type BoardSize } from "@poe2/engine-wasm";
 import wasmUrl from "@poe2/engine-wasm/poe2-engine.wasm?url";
+import tableUrl from "@poe2/engine-wasm/poe2-table-5x5.bin?url";
 
 import type { EngineWorkerCommand, EngineWorkerEvent } from "./engine-worker-protocol.ts";
 
@@ -19,7 +20,9 @@ workerScope.onmessage = (event) => {
 
 async function analyze(command: EngineWorkerCommand): Promise<void> {
   try {
-    enginePromise ??= createEngine({ wasmUrl });
+    // Each Worker serves one board size, so the first request says which
+    // engine to load. Only the 5×5 engine downloads the table.
+    enginePromise ??= loadEngine(command.request.boardSize ?? 7);
     const engine = await enginePromise;
     workerScope.postMessage({ type: "started", requestId: command.requestId });
     const startedAt = performance.now();
@@ -46,7 +49,16 @@ async function analyze(command: EngineWorkerCommand): Promise<void> {
   }
 }
 
+function loadEngine(boardSize: BoardSize): ReturnType<typeof createEngine> {
+  return createEngine({ wasmUrl, tableUrl, boardSizes: [boardSize] });
+}
+
 function errorMessage(error: unknown): string {
+  if (error instanceof TableLoadError) {
+    return error.code === "table_unavailable"
+      ? "The analysis engine could not download its 5×5 table. Check the connection and try again."
+      : "The analysis engine's 5×5 table is damaged, so it cannot analyze this board.";
+  }
   return error instanceof Error && error.message.length > 0
     ? `The analysis engine failed: ${error.message}`
     : "The analysis engine failed unexpectedly.";

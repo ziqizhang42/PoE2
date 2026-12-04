@@ -592,6 +592,7 @@ describe("replay screen", () => {
                 equivalentMoves: ["g7"],
                 evaluationHalfPoints: -3,
                 principalVariation: ["g7", "b2"],
+                exact: false,
               },
             ],
           },
@@ -622,24 +623,38 @@ describe("replay screen", () => {
     }
   });
 
-  it("replays a drawn 5×5 game on its own board, without an engine for it", async () => {
+  it("replays a drawn 5×5 game on its own board, and analyzes it on the 5×5 engine", async () => {
     runtime.gamesClient.fetchReplay.mockResolvedValue(
       gameReplay(allSquares(5).map(formatSquare), {
         variant: { boardSize: 5, handicapHalfPoints: 16 },
       }),
     );
-    await openReplay();
+    const restoreWorker = installEngineWorkerProbe();
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      `${USER_ONE.username} drew with ${USER_TWO.username}`,
-    );
-    expect(screen.getByText("5×5, 8-point handicap")).toBeInTheDocument();
-    expect(screen.getAllByRole("gridcell")).toHaveLength(25);
-    expect(scrubber()).toHaveAttribute("max", "25");
-    expect(screen.getByText("40 + 8")).toBeInTheDocument();
-    expect(screen.getByText(/cannot analyze this board/u)).toBeInTheDocument();
-    expect(screen.getByRole("switch", { name: "Engine" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Analyze game" })).toBeDisabled();
+    try {
+      await openReplay();
+
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+        `${USER_ONE.username} drew with ${USER_TWO.username}`,
+      );
+      expect(screen.getByText("5×5, 8-point handicap")).toBeInTheDocument();
+      expect(screen.getAllByRole("gridcell")).toHaveLength(25);
+      expect(scrubber()).toHaveAttribute("max", "25");
+      expect(screen.getByText("40 + 8")).toBeInTheDocument();
+      expect(screen.queryByText(/cannot analyze this board/u)).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Analyze game" }));
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(1);
+      });
+      expect(EngineWorkerProbe.instances[0]?.posted[0]?.request).toMatchObject({
+        moves: [],
+        boardSize: 5,
+        handicapHalfPoints: 16,
+      });
+    } finally {
+      restoreWorker();
+    }
   });
 
   it("says a game in play is simply not there, without hinting that it exists", async () => {

@@ -1,4 +1,10 @@
-import type { AnalysisError, Move } from "@poe2/engine-wasm";
+import type {
+  AnalysisError,
+  AnalysisRequest,
+  AnalysisSuccess,
+  BoardSize,
+  Move,
+} from "@poe2/engine-wasm";
 import {
   BOARD_SIZE,
   formatSquare,
@@ -9,8 +15,8 @@ import {
 } from "@poe2/rules";
 
 import type { PositionAnalysisSettings } from "./analysis-settings.ts";
-import type { EngineBoardSize, EngineRequest, EngineSuccess } from "./engine-contract.ts";
 import type { EngineAnalysisReport, EngineCandidateLine } from "./engine-analysis.ts";
+import { isEngineBoardSize } from "./engine-support.ts";
 
 export function encodeEngineMoves(moves: readonly Square[]): readonly Move[] {
   return moves.map((move) => formatSquare(move) as Move);
@@ -24,7 +30,7 @@ export function engineAnalysisRequest(
   variant: Variant,
   moves: readonly Move[],
   settings: PositionAnalysisSettings,
-): EngineRequest {
+): AnalysisRequest {
   return {
     moves,
     searchTimeMs: settings.searchTimeMs,
@@ -38,7 +44,7 @@ export function engineAnalysisRequest(
 
 /** Reads a search of a `boardSize` board, refusing any square off it. */
 export function engineAnalysisReport(
-  success: EngineSuccess,
+  success: AnalysisSuccess,
   boardSize: number,
 ): EngineAnalysisReport {
   const engineSquare = (move: Move): Square => {
@@ -54,7 +60,7 @@ export function engineAnalysisReport(
     equivalentMoves: line.equivalentMoves.map(engineSquare),
     evaluationHalfPoints: line.evaluationHalfPoints,
     principalVariation: line.principalVariation.map(engineSquare),
-    exact: line.exact === true,
+    exact: line.exact,
   }));
   const first = lines[0];
   if (first === undefined) {
@@ -67,7 +73,7 @@ export function engineAnalysisReport(
     completedDepth: success.completedDepth,
     nodes: success.nodes,
     principalVariation: success.principalVariation.map(engineSquare),
-    exact: success.exact === true,
+    exact: success.exact,
     lines: [first, ...lines.slice(1)],
     engineVersion: success.engineVersion,
     apiVersion: success.apiVersion,
@@ -85,8 +91,8 @@ export function invalidEngineResponse(error: unknown): string {
     : "The engine returned an invalid response.";
 }
 
-function engineBoardSize(size: number): EngineBoardSize {
-  if (size === 5 || size === 7) {
+function engineBoardSize(size: number): BoardSize {
+  if (isEngineBoardSize(size)) {
     return size;
   }
   throw new RangeError(`The engine cannot analyze a ${String(size)}×${String(size)} board.`);

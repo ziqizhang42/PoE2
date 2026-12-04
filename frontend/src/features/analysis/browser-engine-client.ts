@@ -1,15 +1,16 @@
 import type {
-  EngineBoardSize,
-  EngineRequest,
-  EngineResponse,
-  EngineSuccess,
-} from "./engine-contract.ts";
+  AnalysisRequest,
+  AnalysisResponse,
+  AnalysisSuccess,
+  BoardSize,
+} from "@poe2/engine-wasm";
+
 import type { EngineWorkerCommand, EngineWorkerEvent } from "./engine-worker-protocol.ts";
 
 export interface EngineSearchCallbacks {
   readonly onStarted: () => void;
-  readonly onProgress: (update: EngineSuccess, elapsedMs: number) => void;
-  readonly onResult: (response: EngineResponse) => void;
+  readonly onProgress: (update: AnalysisSuccess, elapsedMs: number) => void;
+  readonly onResult: (response: AnalysisResponse) => void;
   readonly onFailure: (message: string) => void;
 }
 
@@ -18,12 +19,12 @@ export interface EngineSearchHandle {
 }
 
 export interface AnalysisEngineClient {
-  analyze(request: EngineRequest, callbacks: EngineSearchCallbacks): EngineSearchHandle;
+  analyze(request: AnalysisRequest, callbacks: EngineSearchCallbacks): EngineSearchHandle;
 }
 
 interface Search {
   readonly requestId: number;
-  readonly request: EngineRequest;
+  readonly request: AnalysisRequest;
   readonly callbacks: EngineSearchCallbacks;
 }
 
@@ -35,7 +36,7 @@ type WorkerFactory = () => Worker;
  */
 export class BrowserEngineClient implements AnalysisEngineClient {
   readonly #createWorker: WorkerFactory;
-  readonly #engines = new Map<EngineBoardSize, EngineWorker>();
+  readonly #engines = new Map<BoardSize, EngineWorker>();
   #current: { readonly engine: EngineWorker; readonly requestId: number } | null = null;
   #nextRequestId = 1;
 
@@ -43,7 +44,7 @@ export class BrowserEngineClient implements AnalysisEngineClient {
     this.#createWorker = createWorker;
   }
 
-  analyze(request: EngineRequest, callbacks: EngineSearchCallbacks): EngineSearchHandle {
+  analyze(request: AnalysisRequest, callbacks: EngineSearchCallbacks): EngineSearchHandle {
     if (this.#current !== null) {
       this.#current.engine.cancel(this.#current.requestId);
     }
@@ -79,7 +80,7 @@ export class BrowserEngineClient implements AnalysisEngineClient {
     this.#engines.clear();
   }
 
-  #engineFor(boardSize: EngineBoardSize): EngineWorker {
+  #engineFor(boardSize: BoardSize): EngineWorker {
     let engine = this.#engines.get(boardSize);
     if (engine === undefined) {
       // A 7×7 search runs to a time limit that can be hours away, so ending its
