@@ -12,9 +12,13 @@ import { validateMove } from "./move.js";
 import type { MoveError } from "./move.js";
 import { resultIfFull } from "./score.js";
 import type { GameResult } from "./score.js";
+import { isValidVariant, STANDARD_VARIANT } from "./variant.js";
+import type { Variant } from "./variant.js";
 
 /** Canonical board and move history; ply, turn, and completion are derived. */
 export interface Game {
+  /** The board size and handicap, fixed for the whole game. */
+  readonly variant: Variant;
   readonly board: Board;
   readonly moves: readonly Square[];
 }
@@ -46,8 +50,16 @@ export type ReplayResult =
       readonly game: Game;
     };
 
-export function createGame(): Game {
-  return { board: createEmptyBoard(), moves: [] };
+/** A new game under `variant`; throws for a size or handicap no game allows. */
+export function createGame(variant: Variant = STANDARD_VARIANT): Game {
+  if (!isValidVariant(variant)) {
+    throw new RangeError("board size or handicap is out of range");
+  }
+  return {
+    variant: { boardSize: variant.boardSize, handicapHalfPoints: variant.handicapHalfPoints },
+    board: createEmptyBoard(variant.boardSize),
+    moves: [],
+  };
 }
 
 export function ply(game: Game): number {
@@ -66,12 +78,12 @@ export function legalMoves(game: Game): readonly Square[] {
   if (isGameOver(game)) {
     return [];
   }
-  return allSquares().filter((square) => isEmptySquare(game.board, square));
+  return allSquares(game.variant.boardSize).filter((square) => isEmptySquare(game.board, square));
 }
 
 /** The terminal result, or `null` while the board still has empty squares. */
 export function gameResult(game: Game): GameResult | null {
-  return resultIfFull(game.board);
+  return resultIfFull(game.board, game.variant.handicapHalfPoints);
 }
 
 /**
@@ -90,6 +102,7 @@ export function applyMove(game: Game, square: Square): MoveResult {
   // a later mutation of that object drift the history away from the board.
   const recordedSquare: Square = { row: square.row, col: square.col };
   const next: Game = {
+    variant: game.variant,
     board: placePiece(game.board, sideToMove(game), recordedSquare),
     moves: [...game.moves, recordedSquare],
   };
@@ -97,9 +110,12 @@ export function applyMove(game: Game, square: Square): MoveResult {
   return { accepted: true, game: next, result: gameResult(next) };
 }
 
-/** Rebuild a game by applying `moves` in order to a fresh empty game. */
-export function replay(moves: readonly Square[]): ReplayResult {
-  let game = createGame();
+/** Rebuild a game by applying `moves` in order to a fresh empty game under `variant`. */
+export function replay(
+  moves: readonly Square[],
+  variant: Variant = STANDARD_VARIANT,
+): ReplayResult {
+  let game = createGame(variant);
 
   for (const [index, square] of moves.entries()) {
     const result = applyMove(game, square);

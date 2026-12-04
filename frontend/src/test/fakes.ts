@@ -275,6 +275,9 @@ export function playedGame(
     };
   }
 
+  if (result?.winner === null) {
+    throw new Error("standard games always have a winner; the snapshot has no draws yet");
+  }
   return result === null
     ? { ...shared, status: "active", sideToMove: sideToMove(replayed.game), outcome: null }
     : {

@@ -1,6 +1,7 @@
 import {
   applyMove,
   BOARD_SIZE,
+  boardSize,
   cellAt,
   EMPTY,
   formatSquare,
@@ -8,7 +9,9 @@ import {
   playerBreakdown,
   sideToMove,
   squareIndex,
+  STANDARD_VARIANT,
   type Board,
+  type Game,
   type Player,
   type Run,
   type Square,
@@ -115,7 +118,12 @@ export function gainsForSideToMove(
   board: Board,
   moves: readonly Square[],
 ): ReadonlyMap<number, number> {
-  const game = { board, moves };
+  // Gains are raw points, so the handicap plays no part in them.
+  const game: Game = {
+    variant: { ...STANDARD_VARIANT, boardSize: boardSize(board) },
+    board,
+    moves,
+  };
   const player = sideToMove(game);
   const before = playerBreakdown(board, player).total;
   const gains = new Map<number, number>();

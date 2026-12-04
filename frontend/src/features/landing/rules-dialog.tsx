@@ -1,16 +1,10 @@
-import {
-  BOARD_SIZE,
-  CELL_COUNT,
-  lineScore,
-  MAX_LINE_LENGTH,
-  PLAYER_TWO_HANDICAP_HALF_POINTS,
-} from "@poe2/rules";
+import { BOARD_SIZE, CELL_COUNT, lineScore, PLAYER_TWO_HANDICAP_HALF_POINTS } from "@poe2/rules";
 
 import { formatHalfPoints } from "../../board/half-points.ts";
 import { Button } from "../../ui/button.tsx";
 import { Modal } from "../../ui/modal.tsx";
 
-const RUN_LENGTHS = Array.from({ length: MAX_LINE_LENGTH }, (_, index) => index + 1);
+const RUN_LENGTHS = Array.from({ length: BOARD_SIZE }, (_, index) => index + 1);
 
 export function RulesDialog({ onDismiss }: { readonly onDismiss: () => void }) {
   return (

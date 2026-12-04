@@ -14,6 +14,12 @@ import {
 } from "./game.js";
 import type { Game } from "./game.js";
 import { scoreBoard } from "./score.js";
+import {
+  canDraw,
+  defaultHandicapHalfPoints,
+  isStandardVariant,
+  STANDARD_VARIANT,
+} from "./variant.js";
 
 /** `[row, col]`, so move sequences read the same as the engine's tests. */
 type Coord = readonly [row: number, col: number];
@@ -297,5 +303,73 @@ describe("replay", () => {
     expect(result.ok).toBe(false);
     expect(result.ok ? null : result.error).toBe("game_over");
     expect(result.ok ? null : result.index).toBe(CELL_COUNT);
+  });
+});
+
+describe("variants", () => {
+  it("plays the standard game when no variant is given", () => {
+    expect(createGame().variant).toEqual(STANDARD_VARIANT);
+    expect(STANDARD_VARIANT).toEqual({ boardSize: 7, handicapHalfPoints: 11 });
+  });
+
+  it("refuses a board size or handicap no game allows", () => {
+    expect(() => createGame({ boardSize: 6, handicapHalfPoints: 11 })).toThrow(RangeError);
+    expect(() => createGame({ boardSize: 13, handicapHalfPoints: 11 })).toThrow(RangeError);
+    expect(() => createGame({ boardSize: 5, handicapHalfPoints: -1 })).toThrow(RangeError);
+    expect(() => createGame({ boardSize: 5, handicapHalfPoints: 41 })).toThrow(RangeError);
+    expect(() => createGame({ boardSize: 5, handicapHalfPoints: 1.5 })).toThrow(RangeError);
+    expect(createGame({ boardSize: 5, handicapHalfPoints: 0 }).board).toHaveLength(25);
+    expect(createGame({ boardSize: 11, handicapHalfPoints: 40 }).board).toHaveLength(121);
+  });
+
+  it("ends a 5×5 game after 25 moves and keeps its variant throughout", () => {
+    const variant = { boardSize: 5, handicapHalfPoints: 16 };
+    const moves = allSquares(5);
+    const replayed = replay(moves, variant);
+
+    expect(replayed.ok).toBe(true);
+    expect(replayed.game.variant).toEqual(variant);
+    expect(isGameOver(replayed.game)).toBe(true);
+    expect(legalMoves(replayed.game)).toEqual([]);
+    expect(replay(moves.slice(0, 24), variant).game.moves).toHaveLength(24);
+    expect(legalMoves(createGame(variant))).toHaveLength(25);
+  });
+
+  it("rejects a square off the smaller board", () => {
+    const result = applyMove(createGame({ boardSize: 5, handicapHalfPoints: 16 }), {
+      row: 5,
+      col: 5,
+    });
+
+    expect(result.accepted).toBe(false);
+    expect(result.accepted ? null : result.error).toBe("out_of_bounds");
+  });
+
+  it("scores the finished game with its own handicap, and can draw", () => {
+    // 3×3 filled row by row: Player 1 holds a1 c1 b2 a3 c3, Player 2 b1 a2 c2 b3.
+    const moves = allSquares(3);
+    const raw = replay(moves, { boardSize: 3, handicapHalfPoints: 0 });
+    const scores = scoreBoard(raw.game.board);
+    const level = (scores.playerOne - scores.playerTwo) * 2;
+
+    const drawn = replay(moves, { boardSize: 3, handicapHalfPoints: level });
+    expect(gameResult(drawn.game)).toEqual({ scores, winner: null, marginHalfPoints: 0 });
+
+    const won = replay(moves, { boardSize: 3, handicapHalfPoints: level + 1 });
+    expect(gameResult(won.game)?.winner).toBe(PLAYER_TWO);
+  });
+
+  it("knows the fair handicap for the sizes studied so far", () => {
+    expect(defaultHandicapHalfPoints(5)).toBe(16);
+    expect(defaultHandicapHalfPoints(7)).toBe(11);
+    expect(defaultHandicapHalfPoints(9)).toBeNull();
+  });
+
+  it("tells the standard game apart and knows which handicaps can draw", () => {
+    expect(isStandardVariant({ boardSize: 7, handicapHalfPoints: 11 })).toBe(true);
+    expect(isStandardVariant({ boardSize: 5, handicapHalfPoints: 11 })).toBe(false);
+    expect(isStandardVariant({ boardSize: 7, handicapHalfPoints: 12 })).toBe(false);
+    expect(canDraw({ boardSize: 5, handicapHalfPoints: 16 })).toBe(true);
+    expect(canDraw(STANDARD_VARIANT)).toBe(false);
   });
 });

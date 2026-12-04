@@ -140,8 +140,8 @@ describe("toGameSnapshot", () => {
     const moves = firstMoves(CELL_COUNT);
     const replayed = replay(moves);
     const expected = replayed.ok ? gameResult(replayed.game) : null;
-    if (expected === null) {
-      throw new Error("expected a full board to have a result");
+    if (expected?.winner === null || expected === null) {
+      throw new Error("expected a full standard board to have a winner");
     }
 
     const snapshot = toGameSnapshot(

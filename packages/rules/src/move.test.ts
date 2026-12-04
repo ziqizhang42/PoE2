@@ -30,8 +30,23 @@ describe("parseSquare", () => {
     expect(parseSquare(text)).toEqual(expected);
   });
 
-  it.each(["", "a", "a10", "h1", "a0", "a8", "11", "aa", " a1", "1a"])("rejects %s", (text) => {
-    expect(parseSquare(text)).toBeNull();
+  it.each(["", "a", "a10", "h1", "a0", "a8", "11", "aa", " a1", "1a", "a01", "a1 "])(
+    "rejects %s",
+    (text) => {
+      expect(parseSquare(text)).toBeNull();
+    },
+  );
+
+  it.each([
+    ["e5", 5, { row: 4, col: 4 }],
+    ["f5", 5, null],
+    ["e6", 5, null],
+    ["k11", 11, { row: 10, col: 10 }],
+    ["K10", 11, { row: 9, col: 10 }],
+    ["a12", 11, null],
+    ["l1", 11, null],
+  ])("reads %s on a %i×%i board", (text, size, expected) => {
+    expect(parseSquare(text, size)).toEqual(expected);
   });
 });
 
@@ -53,10 +68,20 @@ describe("formatSquare", () => {
     }
   });
 
+  it("names squares beyond the standard board with two-digit ranks", () => {
+    expect(formatSquare({ row: 8, col: 8 })).toBe("i9");
+    expect(formatSquare({ row: 10, col: 10 })).toBe("k11");
+
+    for (const square of allSquares(11)) {
+      expect(parseSquare(formatSquare(square), 11)).toEqual(square);
+    }
+  });
+
   it.each([
     { row: -1, col: 0 },
     { row: 0, col: -1 },
-    { row: 7, col: 0 },
+    { row: 11, col: 0 },
+    { row: 0, col: 11 },
     { row: 0.5, col: 0 },
   ])("throws for the out-of-bounds square %o", (square) => {
     expect(() => formatSquare(square)).toThrow(RangeError);
@@ -85,6 +110,12 @@ describe("validateMove", () => {
     { row: 0, col: 7 },
   ])("reports %o as out of bounds", (square) => {
     expect(validateMove(createEmptyBoard(), square)).toBe("out_of_bounds");
+  });
+
+  it("judges bounds by the board's own size", () => {
+    expect(validateMove(createEmptyBoard(5), { row: 4, col: 4 })).toBeNull();
+    expect(validateMove(createEmptyBoard(5), { row: 5, col: 0 })).toBe("out_of_bounds");
+    expect(validateMove(createEmptyBoard(9), { row: 8, col: 8 })).toBeNull();
   });
 
   it("prefers out_of_bounds over game_over on a full board", () => {

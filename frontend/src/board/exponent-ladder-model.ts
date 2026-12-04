@@ -1,10 +1,11 @@
 /** Groups each player's scored runs by value. */
 
-import { lineScore, MAX_LINE_LENGTH, playerBreakdown, type Board, type Player } from "@poe2/rules";
+import { BOARD_SIZE, lineScore, playerBreakdown, type Board, type Player } from "@poe2/rules";
 
+/** The longest line is as long as the board is wide. */
 export const RUNG_LENGTHS: readonly number[] = Array.from(
-  { length: MAX_LINE_LENGTH },
-  (_unused, index) => MAX_LINE_LENGTH - index,
+  { length: BOARD_SIZE },
+  (_unused, index) => BOARD_SIZE - index,
 );
 
 const SINGLETON_LENGTH = 1;

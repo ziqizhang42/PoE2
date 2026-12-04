@@ -15,7 +15,8 @@ import { formatHalfPoints } from "./half-points.ts";
 
 export interface LeadPoint {
   readonly ply: number;
-  readonly leader: Player;
+  /** `null` when level, which only a whole-point handicap allows. */
+  readonly leader: Player | null;
   /** Player 1's margin; negative means Player 2 leads. */
   readonly marginHalfPoints: number;
 }
@@ -78,7 +79,8 @@ function countLeadChanges(points: readonly LeadPoint[]): number {
   let previous: Player | null = null;
 
   for (const point of points) {
-    if (!isSampled(point.ply, finalPly)) {
+    // Drawing level hands the lead to no one, so it is not a change by itself.
+    if (!isSampled(point.ply, finalPly) || point.leader === null) {
       continue;
     }
     if (previous !== null && point.leader !== previous) {
@@ -90,10 +92,6 @@ function countLeadChanges(points: readonly LeadPoint[]): number {
   return changes;
 }
 
-function nameOf(player: Player): string {
-  return `Player ${player}`;
-}
-
 /** Accessible text equivalent of the visual lead strip. */
 export function describeProgression(
   progression: Progression,
@@ -101,16 +99,23 @@ export function describeProgression(
   boardFull: boolean,
 ): string {
   const point = pointAt(progression, currentPly);
-  const leader = nameOf(point.leader);
+  const leader = point.leader === null ? null : `Player ${String(point.leader)}`;
   const lead = formatHalfPoints(point.marginHalfPoints);
 
   if (currentPly === 0) {
-    return `Who leads after each move. No moves played yet, and ${leader} is ahead by ${lead} on the handicap alone.`;
+    return leader === null
+      ? "Who leads after each move. No moves played yet, and the handicap leaves the players level."
+      : `Who leads after each move. No moves played yet, and ${leader} is ahead by ${lead} on the handicap alone.`;
   }
 
-  const standing = boardFull
-    ? `${leader} finished ahead by ${lead} with the board full.`
-    : `${leader} leads by ${lead} after move ${String(currentPly)}.`;
+  const standing =
+    leader === null
+      ? boardFull
+        ? "The players finished level with the board full."
+        : `The players are level after move ${String(currentPly)}.`
+      : boardFull
+        ? `${leader} finished ahead by ${lead} with the board full.`
+        : `${leader} leads by ${lead} after move ${String(currentPly)}.`;
 
   return `Who leads after each move. ${standing} ${describeChanges(progression.leadChanges)}`;
 }

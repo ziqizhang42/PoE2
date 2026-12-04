@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   allSquares,
   BOARD_SIZE,
+  boardSize,
   cellAt,
   CELL_COUNT,
   createEmptyBoard,
@@ -10,6 +11,7 @@ import {
   emptyCount,
   isBoardFull,
   isEmptySquare,
+  isValidBoardSize,
   isValidSquare,
   opponent,
   pieceCount,
@@ -157,5 +159,44 @@ describe("opponent", () => {
   it("swaps the two players", () => {
     expect(opponent(PLAYER_ONE)).toBe(PLAYER_TWO);
     expect(opponent(PLAYER_TWO)).toBe(PLAYER_ONE);
+  });
+});
+
+describe("board sizes", () => {
+  it.each([3, 5, 7, 9, 11])("allows %i×%i", (size) => {
+    expect(isValidBoardSize(size)).toBe(true);
+    expect(createEmptyBoard(size)).toHaveLength(size * size);
+    expect(boardSize(createEmptyBoard(size))).toBe(size);
+  });
+
+  it.each([1, 2, 4, 6, 13, 7.5, Number.NaN])("refuses %s", (size) => {
+    expect(isValidBoardSize(size)).toBe(false);
+    expect(() => createEmptyBoard(size)).toThrow(RangeError);
+  });
+
+  it("refuses to size a board whose length is not a valid square", () => {
+    expect(() => boardSize(Array.from({ length: 48 }, () => EMPTY))).toThrow(RangeError);
+    expect(() => boardSize(Array.from({ length: 16 }, () => EMPTY))).toThrow(RangeError);
+  });
+
+  it("indexes squares by the board's own width", () => {
+    expect(squareIndex({ row: 1, col: 0 }, 5)).toBe(5);
+    expect(squareFromIndex(24, 5)).toEqual({ row: 4, col: 4 });
+    expect(() => squareIndex({ row: 0, col: 5 }, 5)).toThrow(RangeError);
+    expect(allSquares(5)).toHaveLength(25);
+  });
+
+  it("reads and fills a 5×5 board by its own size", () => {
+    let board = createEmptyBoard(5);
+    for (const square of allSquares(5)) {
+      expect(isEmptySquare(board, square)).toBe(true);
+      board = placePiece(board, PLAYER_ONE, square);
+    }
+
+    expect(cellAt(board, { row: 4, col: 4 })).toBe(PLAYER_ONE);
+    expect(cellAt(board, { row: 5, col: 0 })).toBe(EMPTY);
+    expect(isEmptySquare(board, { row: 5, col: 0 })).toBe(false);
+    expect(isBoardFull(board)).toBe(true);
+    expect(emptyCount(board)).toBe(0);
   });
 });

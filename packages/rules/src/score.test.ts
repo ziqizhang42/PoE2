@@ -14,7 +14,6 @@ import {
   leaderAfterHandicap,
   lineScore,
   marginHalfPoints,
-  MAX_LINE_LENGTH,
   playerBreakdown,
   PLAYER_TWO_HANDICAP_HALF_POINTS,
   resultIfFull,
@@ -67,11 +66,13 @@ describe("lineScore", () => {
     [5, 16],
     [6, 32],
     [7, 64],
+    [9, 256],
+    [11, 1024],
   ])("scores a line of length %i as %i", (length, expected) => {
     expect(lineScore(length)).toBe(expected);
   });
 
-  it.each([0, -1, 1.5, 8, Number.NaN, Number.POSITIVE_INFINITY])(
+  it.each([0, -1, 1.5, 12, Number.NaN, Number.POSITIVE_INFINITY])(
     "rejects invalid line length %s",
     (length) => {
       expect(() => lineScore(length)).toThrow(RangeError);
@@ -212,7 +213,7 @@ describe("scorePlayer", () => {
     expect(scorePlayer(board, PLAYER_ONE)).toBe(0);
     expect(breakdown.total).toBe(64);
     expect(breakdown.runs).toHaveLength(1);
-    expect(breakdown.runs[0]?.length).toBe(MAX_LINE_LENGTH);
+    expect(breakdown.runs[0]?.length).toBe(BOARD_SIZE);
     expect(breakdown.runs[0]?.direction).toBe("diagonal-up-left");
   });
 
@@ -337,7 +338,7 @@ describe("leaderAfterHandicap", () => {
     expect(leaderAfterHandicap({ playerOne: 208, playerTwo: 208 })).toBe(PLAYER_TWO);
   });
 
-  it("can never draw, because the half-point margin is always odd", () => {
+  it("can never draw with the standard handicap, because the half-point margin is always odd", () => {
     for (const playerOne of [0, 1, 7, 75, 208, 1272]) {
       for (const playerTwo of [0, 1, 13, 168, 500]) {
         const margin = marginHalfPoints({ playerOne, playerTwo });
@@ -373,5 +374,85 @@ describe("resultIfFull", () => {
     expect(result?.scores).toEqual({ playerOne: 208, playerTwo: 168 });
     expect(result?.marginHalfPoints).toBe(208 * 2 - (168 * 2 + 11));
     expect(result?.winner).toBe(PLAYER_ONE);
+  });
+});
+
+describe("a custom handicap", () => {
+  it("shifts the margin by the handicap given", () => {
+    expect(marginHalfPoints({ playerOne: 10, playerTwo: 4 }, 0)).toBe(12);
+    expect(marginHalfPoints({ playerOne: 10, playerTwo: 4 }, 16)).toBe(-4);
+    expect(marginHalfPoints({ playerOne: 10, playerTwo: 4 }, 40)).toBe(-28);
+  });
+
+  it("leaves the game level when a whole-point handicap exactly covers the lead", () => {
+    expect(leaderAfterHandicap({ playerOne: 20, playerTwo: 12 }, 16)).toBeNull();
+    expect(leaderAfterHandicap({ playerOne: 21, playerTwo: 12 }, 16)).toBe(PLAYER_ONE);
+    expect(leaderAfterHandicap({ playerOne: 20, playerTwo: 13 }, 16)).toBe(PLAYER_TWO);
+    expect(leaderAfterHandicap({ playerOne: 0, playerTwo: 0 }, 0)).toBeNull();
+  });
+
+  it("reports a full board that ends level as a draw", () => {
+    // 3×3, all Player 1: rows, columns and the long diagonals are 3 long (4
+    // each, eight of them), and the four short diagonals are 2 long (2 each).
+    const board: Board = Array.from({ length: 9 }, () => PLAYER_ONE);
+    const result = resultIfFull(board, 40 * 2);
+
+    expect(scorePlayer(board, PLAYER_ONE)).toBe(40);
+    expect(result?.winner).toBeNull();
+    expect(result?.marginHalfPoints).toBe(0);
+  });
+});
+
+describe("scoring other board sizes", () => {
+  function sizedBoard(size: number, playerOne: readonly Coord[]): Board {
+    let board = createEmptyBoard(size);
+    for (const coord of playerOne) {
+      board = placePiece(board, PLAYER_ONE, square(coord));
+    }
+    return board;
+  }
+
+  it("stops runs at the edge of a 5×5 board", () => {
+    const board = sizedBoard(5, [
+      [4, 0],
+      [4, 1],
+      [4, 2],
+      [4, 3],
+      [4, 4],
+    ]);
+    const breakdown = playerBreakdown(board, PLAYER_ONE);
+
+    expect(breakdown.runs.map((run) => run.length)).toEqual([5]);
+    expect(breakdown.total).toBe(16);
+  });
+
+  it("does not wrap a run from one row of a 5×5 board onto the next", () => {
+    const board = sizedBoard(5, [
+      [0, 3],
+      [0, 4],
+      [1, 0],
+      [1, 1],
+    ]);
+
+    expect(playerBreakdown(board, PLAYER_ONE).runs.map((run) => run.length)).toEqual([2, 2]);
+  });
+
+  it("scores the longest line of an 11×11 board", () => {
+    const diagonal: Coord[] = Array.from({ length: 11 }, (_unused, index) => [index, index]);
+    const breakdown = playerBreakdown(sizedBoard(11, diagonal), PLAYER_ONE);
+
+    expect(breakdown.runs).toHaveLength(1);
+    expect(breakdown.runs[0]?.direction).toBe("diagonal-up-right");
+    expect(breakdown.total).toBe(1024);
+  });
+
+  it("only reports a result once every square of the smaller board is filled", () => {
+    const squares = allSquares(5).map((target): Coord => [target.row, target.col]);
+
+    expect(resultIfFull(sizedBoard(5, squares.slice(1)))).toBeNull();
+    expect(resultIfFull(sizedBoard(5, squares))?.scores.playerOne).toBe(
+      // Five rows, five columns, and diagonals of lengths 2..5 twice each way.
+      5 * 16 + 5 * 16 + 2 * (2 + 4 + 8) * 2 + 2 * 16,
+    );
   });
 });

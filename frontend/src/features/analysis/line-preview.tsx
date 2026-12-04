@@ -70,7 +70,9 @@ export function LinePreview({
           ))}
         </p>
         <p className="text-xs text-ink-3">
-          Player {frame.lead.leader} ahead by {formatHalfPoints(margin)}
+          {frame.lead.leader === null
+            ? "Level"
+            : `Player ${String(frame.lead.leader)} ahead by ${formatHalfPoints(margin)}`}
         </p>
       </div>
       <span className="absolute left-[calc(var(--arrow-left)-5px)] size-2.5 rotate-45 border-line bg-surface group-data-[side=above]:-bottom-[5.5px] group-data-[side=above]:border-r group-data-[side=above]:border-b group-data-[side=below]:-top-[5.5px] group-data-[side=below]:border-t group-data-[side=below]:border-l" />

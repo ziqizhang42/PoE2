@@ -12,6 +12,7 @@ import {
   PLAYER_ONE,
   PLAYER_TWO,
   sideToMove,
+  type GameResult,
   type MoveError,
   type Player,
   type Square,
@@ -411,10 +412,7 @@ export function createGameService(
           return rejected(MOVE_ERROR_CODES[applied.error]);
         }
 
-        const finish =
-          applied.result === null
-            ? null
-            : ({ reason: "board_full", winner: applied.result.winner } as const);
+        const finish = applied.result === null ? null : boardFullOutcome(applied.result);
 
         return {
           ok: true,
@@ -676,6 +674,17 @@ function chargedBalances(
         playerOneRemainingMs: clock.playerOneRemainingMs,
         playerTwoRemainingMs: clock.playerTwoRemainingMs - elapsedMs + incrementMs,
       };
+}
+
+/**
+ * Stored games are all played with the standard 5½-point handicap, so a full
+ * board always has a winner. Draws arrive with games that store their variant.
+ */
+function boardFullOutcome(result: GameResult): { reason: "board_full"; winner: Player } {
+  if (result.winner === null) {
+    throw new Error("a full board ended level, but stored games cannot record a draw yet");
+  }
+  return { reason: "board_full", winner: result.winner };
 }
 
 function opponent(player: Player): Player {
