@@ -69,7 +69,7 @@ The engine is a build dependency: Vite emits the Worker, the WASM and the 5×5 t
 3. inspect the installed package's version, exports, and TypeScript contract instead of assuming they match the previous release; and
 4. run the frontend typecheck, analysis tests, and production bundle.
 
-Engine and API versions shown in the UI come from each engine response; application models must not encode a particular release version. UI-supported time budgets and Multi-PV values live once in `analysis-settings.ts`, and cached reports from different engine or API versions are never compared as interchangeable search results. Serve emitted `.wasm` files as `application/wasm` in production. The 5×5 table is fetched as plain bytes and is already compressed, so any content type works and it needs no further compression.
+Engine and API versions shown in the UI come from each engine response; application models must not encode a particular release version. UI-supported time budgets and Multi-PV values live once in `analysis-settings.ts`, and cached reports from different engine or API versions are never compared as interchangeable search results. Serve emitted `.wasm` files as `application/wasm` in production. The 5×5 table is fetched as plain bytes and is already compressed, so any content type works and it needs no further compression. The engine needs WebAssembly's vector instructions; in a browser without them `createEngine` rejects with `EngineLoadError` before downloading anything, and the Worker reports that the browser is too old.
 
 ## Clocks
 

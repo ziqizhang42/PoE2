@@ -1,4 +1,4 @@
-import createEngine, { TableLoadError, type BoardSize } from "@poe2/engine-wasm";
+import createEngine, { EngineLoadError, TableLoadError, type BoardSize } from "@poe2/engine-wasm";
 import wasmUrl from "@poe2/engine-wasm/poe2-engine.wasm?url";
 import tableUrl from "@poe2/engine-wasm/poe2-table-5x5.bin?url";
 
@@ -54,6 +54,9 @@ function loadEngine(boardSize: BoardSize): ReturnType<typeof createEngine> {
 }
 
 function errorMessage(error: unknown): string {
+  if (error instanceof EngineLoadError) {
+    return "This browser is too old to run the analysis engine. Update it to analyze positions.";
+  }
   if (error instanceof TableLoadError) {
     return error.code === "table_unavailable"
       ? "The analysis engine could not download its 5×5 table. Check the connection and try again."
