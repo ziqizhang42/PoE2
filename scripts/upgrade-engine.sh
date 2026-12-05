@@ -41,8 +41,11 @@ upgrade-engine: stopped; nothing was committed. Undo with: git checkout -- ${fil
 tooling pnpm install
 
 # The fixture's engine version is typed to the installed package's exact version.
-version=$(grep -A3 '^  engine:' pnpm-lock.yaml | awk '/version:/ {print $2; exit}')
-[ -n "$version" ] || die "could not read the engine version from pnpm-lock.yaml"
+# Read it from the package itself: the lockfile's catalog entry records the
+# tarball URL there, not the version.
+version=$(docker compose run --rm --no-deps -T -w /app/frontend tooling \
+  node -p 'require("@poe2/engine-wasm/package.json").version')
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "could not read the installed engine version (got '$version')"
 edit "s/\(TEST_ENGINE_VERSION: AnalysisSuccess\[\"engineVersion\"\] = \)\"[^\"]*\"/\1\"$version\"/" "$fixture"
 grep -qF "= \"$version\";" "$fixture" || die "could not update $fixture"
 
