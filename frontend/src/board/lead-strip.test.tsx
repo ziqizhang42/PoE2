@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { allSquares, formatSquare, parseSquare, STANDARD_VARIANT, type Square } from "@poe2/rules";
 
 import { LeadStrip, MoveLeadStrip } from "./lead-strip.tsx";
+import { DEFAULT_TIMELINE_LOOK } from "./timeline-chart.ts";
 import { lastPly, progression } from "./progression.ts";
 
 function squares(notation: readonly string[]): readonly Square[] {
@@ -53,11 +54,11 @@ describe("LeadStrip", () => {
         visibleThroughPly={4}
         axisFinalPly={4}
         boardFull={false}
+        look={{ ...DEFAULT_TIMELINE_LOOK, chart: "bars" }}
       />,
     );
 
     expect(view.container.querySelectorAll(".lead-bar")).toHaveLength(5);
-    expect(screen.getByRole("img").children).toHaveLength(6);
     expect(screen.getByRole("img")).toHaveAccessibleName(/No moves played yet/u);
   });
 
@@ -85,12 +86,29 @@ describe("LeadStrip as a line", () => {
     const derived = progression(moves, STANDARD_VARIANT);
 
     const { container } = render(
-      <LeadStrip progression={derived} currentPly={2} boardFull={false} chart="line" />,
+      <LeadStrip
+        progression={derived}
+        currentPly={2}
+        boardFull={false}
+        look={{ ...DEFAULT_TIMELINE_LOOK, dots: true }}
+      />,
     );
 
     expect(screen.getAllByRole("img")).toHaveLength(1);
     expect(screen.getByRole("img")).toHaveAccessibleName(/after move 2/);
     expect(container.querySelectorAll("[data-ply]")).toHaveLength(3);
+  });
+
+  it("dots only the selected move unless the look asks for every one", () => {
+    const derived = progression(squares(["d4", "a1", "d5", "a2"]), STANDARD_VARIANT);
+
+    const { container } = render(
+      <LeadStrip progression={derived} currentPly={2} visibleThroughPly={4} boardFull={false} />,
+    );
+
+    expect(container.querySelector("polyline")?.getAttribute("points")?.split(" ")).toHaveLength(5);
+    const dots = [...container.querySelectorAll("[data-ply]")];
+    expect(dots.map((dot) => dot.getAttribute("data-ply"))).toEqual(["2"]);
   });
 });
 

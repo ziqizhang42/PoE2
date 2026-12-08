@@ -21,19 +21,32 @@ function memoryStore(initial: Record<string, string> = {}): KeyValueStore & {
 }
 
 describe("browserDisplaySettingsStorage", () => {
-  it("starts with the exponent ladder hidden and the timeline as a line", () => {
-    expect(DEFAULT_DISPLAY_SETTINGS).toEqual({ exponentLadder: false, timelineChart: "line" });
+  it("starts with the ladder hidden and the timeline a line on a marked scale, without dots", () => {
+    expect(DEFAULT_DISPLAY_SETTINGS).toEqual({
+      exponentLadder: false,
+      timelineChart: "line",
+      timelineAxis: true,
+      timelineGridlines: true,
+      timelineDots: false,
+    });
   });
 
   it("round-trips a choice", () => {
     const store = memoryStore();
     const storage = browserDisplaySettingsStorage(store);
 
-    storage.write({ exponentLadder: true, timelineChart: "bars" });
+    const chosen = {
+      exponentLadder: true,
+      timelineChart: "bars",
+      timelineAxis: false,
+      timelineGridlines: false,
+      timelineDots: true,
+    } as const;
+    storage.write(chosen);
 
-    expect(storage.read()).toEqual({ exponentLadder: true, timelineChart: "bars" });
+    expect(storage.read()).toEqual(chosen);
     expect(store.entries.get(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-      '{"exponentLadder":true,"timelineChart":"bars"}',
+      '{"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"timelineDots":true}',
     );
   });
 
@@ -42,7 +55,10 @@ describe("browserDisplaySettingsStorage", () => {
   });
 
   it("keeps the default for a setting that is missing or unreadable", () => {
-    for (const stored of ["{}", '{"exponentLadder":"no","timelineChart":"pie"}']) {
+    for (const stored of [
+      "{}",
+      '{"exponentLadder":"no","timelineChart":"pie","timelineAxis":1,"timelineDots":null}',
+    ]) {
       const storage = browserDisplaySettingsStorage(
         memoryStore({ [DISPLAY_SETTINGS_STORAGE_KEY]: stored }),
       );

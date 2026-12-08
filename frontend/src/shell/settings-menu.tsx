@@ -96,7 +96,7 @@ function SettingsDialog({
 
         <SettingsSection
           title="Timeline under the board"
-          note="Each move's lead or engine evaluation, as bars or as a line."
+          note="Each move's lead or engine evaluation, as a line or as bars, on a scale in points that fits the largest. Dots mark every move on the line."
         >
           <div
             role="radiogroup"
@@ -117,6 +117,31 @@ function SettingsDialog({
               />
             ))}
           </div>
+          <Switch
+            label="Y-axis"
+            accessibleLabel="Timeline y-axis"
+            checked={settings.timelineAxis}
+            onChange={(timelineAxis) => {
+              change({ timelineAxis });
+            }}
+          />
+          <Switch
+            label="Grid lines"
+            accessibleLabel="Timeline grid lines"
+            checked={settings.timelineGridlines}
+            onChange={(timelineGridlines) => {
+              change({ timelineGridlines });
+            }}
+          />
+          <Switch
+            label="Dots"
+            accessibleLabel="Timeline dots"
+            checked={settings.timelineDots}
+            disabled={settings.timelineChart !== "line"}
+            onChange={(timelineDots) => {
+              change({ timelineDots });
+            }}
+          />
         </SettingsSection>
 
         <SettingsSection

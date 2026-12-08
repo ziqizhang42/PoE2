@@ -1,4 +1,9 @@
-import { TIMELINE_CHARTS, type TimelineChart } from "../../board/timeline-chart.ts";
+import {
+  DEFAULT_TIMELINE_LOOK,
+  TIMELINE_CHARTS,
+  type TimelineChart,
+  type TimelineLook,
+} from "../../board/timeline-chart.ts";
 import { localKeyValueStore, type KeyValueStore } from "../../theme/theme.ts";
 
 export const DISPLAY_SETTINGS_STORAGE_KEY = "poe2-display-settings";
@@ -9,11 +14,34 @@ export interface DisplaySettings {
   readonly exponentLadder: boolean;
   /** How the strip of leads or evaluations under the board draws each move. */
   readonly timelineChart: TimelineChart;
+  /** Whether that strip shows its scale's numbers. */
+  readonly timelineAxis: boolean;
+  /** Whether faint lines cross the strip at the scale's numbers. */
+  readonly timelineGridlines: boolean;
+  /** Whether the line has a dot at every move, not only the selected one. */
+  readonly timelineDots: boolean;
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   exponentLadder: false,
-  timelineChart: "line",
+  timelineChart: DEFAULT_TIMELINE_LOOK.chart,
+  timelineAxis: DEFAULT_TIMELINE_LOOK.axis,
+  timelineGridlines: DEFAULT_TIMELINE_LOOK.gridlines,
+  timelineDots: DEFAULT_TIMELINE_LOOK.dots,
+};
+
+/** How the strips under the board draw, from these settings. */
+export function timelineLook(settings: DisplaySettings): TimelineLook {
+  return {
+    chart: settings.timelineChart,
+    axis: settings.timelineAxis,
+    gridlines: settings.timelineGridlines,
+    dots: settings.timelineDots,
+  };
+}
+
+type Switches = {
+  [Key in keyof DisplaySettings as DisplaySettings[Key] extends boolean ? Key : never]: boolean;
 };
 
 export interface DisplaySettingsStorage {
@@ -27,14 +55,17 @@ function readSettings(value: unknown): DisplaySettings | null {
     return null;
   }
   const stored = value as Record<string, unknown>;
-  const exponentLadder = stored["exponentLadder"];
   const timelineChart = TIMELINE_CHARTS.find((chart) => chart === stored["timelineChart"]);
+  const switchAt = (key: keyof Switches): boolean => {
+    const chosen = stored[key];
+    return typeof chosen === "boolean" ? chosen : DEFAULT_DISPLAY_SETTINGS[key];
+  };
   return {
-    exponentLadder:
-      typeof exponentLadder === "boolean"
-        ? exponentLadder
-        : DEFAULT_DISPLAY_SETTINGS.exponentLadder,
+    exponentLadder: switchAt("exponentLadder"),
     timelineChart: timelineChart ?? DEFAULT_DISPLAY_SETTINGS.timelineChart,
+    timelineAxis: switchAt("timelineAxis"),
+    timelineGridlines: switchAt("timelineGridlines"),
+    timelineDots: switchAt("timelineDots"),
   };
 }
 

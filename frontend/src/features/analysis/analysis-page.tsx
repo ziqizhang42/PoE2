@@ -33,6 +33,7 @@ import { SettingsIcon } from "../../ui/icons.tsx";
 import { StatusNote } from "../../ui/status-note.tsx";
 import { Switch } from "../../ui/switch.tsx";
 import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
+import { timelineLook } from "../display-settings/display-settings.ts";
 import { MoveTreeCard } from "../move-tree/move-tree-card.tsx";
 import { gameAt, siblingPath } from "../move-tree/move-tree.ts";
 import { VariantChip } from "../variant-chip.tsx";
@@ -113,7 +114,9 @@ function AnalysisRoom(props: {
   const [boardSettingsOpen, setBoardSettingsOpen] = useState(false);
   const boardSettingsId = useId();
   const [selectedRank, setSelectedRank] = useState(1);
-  const { exponentLadder: showLadder, timelineChart } = useDisplaySettings().settings;
+  const displaySettings = useDisplaySettings().settings;
+  const showLadder = displaySettings.exponentLadder;
+  const look = timelineLook(displaySettings);
   // While a clicked line plays out, the search waits for its final position.
   const shownEngineState: EngineAnalysisState = !engineReady
     ? { status: "unavailable" }
@@ -248,7 +251,7 @@ function AnalysisRoom(props: {
               boardFull={finished}
               completeScoreTimeline
               onSeek={control.seek}
-              chart={timelineChart}
+              look={look}
               {...(hasEngineEvaluations
                 ? {
                     timeline: (
@@ -257,7 +260,7 @@ function AnalysisRoom(props: {
                         currentPly={currentPly}
                         finalPly={finalPly}
                         axisFinalPly={finalPly}
-                        chart={timelineChart}
+                        look={look}
                       />
                     ),
                     positionValueText: engineEvaluationValueText(

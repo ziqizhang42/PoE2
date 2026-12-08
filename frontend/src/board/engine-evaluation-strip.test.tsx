@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { engineEvaluationValueText } from "./engine-evaluation.ts";
 import { EngineEvaluationStrip } from "./engine-evaluation-strip.tsx";
+import { DEFAULT_TIMELINE_LOOK } from "./timeline-chart.ts";
 
 describe("EngineEvaluationStrip", () => {
   it("describes the selected evaluation and partial whole-game progress", () => {
@@ -12,13 +13,14 @@ describe("EngineEvaluationStrip", () => {
         currentPly={1}
         finalPly={2}
         axisFinalPly={2}
+        look={{ ...DEFAULT_TIMELINE_LOOK, chart: "bars" }}
       />,
     );
 
     const strip = screen.getByRole("img");
     expect(strip).toHaveAccessibleName(/engine evaluation −1½, advantage orange/u);
     expect(strip).toHaveAccessibleName(/2 of 3 positions analyzed/u);
-    expect(strip.children).toHaveLength(4);
+    expect(strip.querySelectorAll(".lead-bar")).toHaveLength(2);
   });
 
   it("draws a point for each analyzed position as a line, under the same label", () => {
@@ -28,7 +30,7 @@ describe("EngineEvaluationStrip", () => {
         currentPly={1}
         finalPly={3}
         axisFinalPly={5}
-        chart="line"
+        look={{ ...DEFAULT_TIMELINE_LOOK, dots: true }}
       />,
     );
 

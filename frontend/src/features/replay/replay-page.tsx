@@ -29,6 +29,7 @@ import { LinkButton } from "../../ui/button.tsx";
 import { CARD, EYEBROW, H_LG, H_XL, HINT, NOTE, STACK, TWO_UP } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
 import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
+import { timelineLook } from "../display-settings/display-settings.ts";
 import { AnalysisBoard } from "../analysis/analysis-board.tsx";
 import { AnalysisReadout } from "../analysis/analysis-readout.tsx";
 import { positionAnalysisSettings } from "../analysis/analysis-settings.ts";
@@ -144,7 +145,9 @@ function Replay({ game }: { game: GameReplay }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [continuousPositionAnalysis, setContinuousPositionAnalysis] = useState(false);
   const [selectedRank, setSelectedRank] = useState(1);
-  const { exponentLadder: showLadder, timelineChart } = useDisplaySettings().settings;
+  const displaySettings = useDisplaySettings().settings;
+  const showLadder = displaySettings.exponentLadder;
+  const look = timelineLook(displaySettings);
   const branchFinished = !onGame && isGameOver(position);
   const branchState: EngineAnalysisState = !engineReady
     ? { status: "unavailable" }
@@ -350,7 +353,7 @@ function Replay({ game }: { game: GameReplay }) {
               boardFull={finalPly === cellCount(variant.boardSize)}
               completeScoreTimeline
               onSeek={explore.seek}
-              chart={timelineChart}
+              look={look}
               {...(hasEngineEvaluations
                 ? {
                     timeline: (
@@ -359,7 +362,7 @@ function Replay({ game }: { game: GameReplay }) {
                         currentPly={ply}
                         finalPly={finalPly}
                         axisFinalPly={finalPly}
-                        chart={timelineChart}
+                        look={look}
                       />
                     ),
                     positionValueText: engineEvaluationValueText(engineEvaluations, ply, finalPly),

@@ -4,7 +4,7 @@ import { HINT } from "../ui/classes.ts";
 import { formatHalfPoints } from "./half-points.ts";
 import { LeadStrip } from "./lead-strip.tsx";
 import { pointAt, type Progression } from "./progression.ts";
-import type { TimelineChart } from "./timeline-chart.ts";
+import { DEFAULT_TIMELINE_LOOK, plotSpan, type TimelineLook } from "./timeline-chart.ts";
 
 type ScrubberProps = {
   progression: Progression;
@@ -18,8 +18,11 @@ type ScrubberProps = {
   timeline?: ReactNode;
   /** Accessible value for a replacement timeline. Defaults to the board-score standing. */
   positionValueText?: string;
-  /** How the score lead strip draws; a replacement timeline takes its own. */
-  chart?: TimelineChart;
+  /**
+   * How the score lead strip draws. A replacement timeline takes its own, which
+   * must match, since the range input spans the plot this look lays out.
+   */
+  look?: TimelineLook;
 };
 
 /** Native range input over the lead strip, retaining keyboard and AT behavior. */
@@ -32,7 +35,7 @@ export function Scrubber({
   onSeek,
   timeline,
   positionValueText,
-  chart = "bars",
+  look = DEFAULT_TIMELINE_LOOK,
 }: ScrubberProps) {
   const point = pointAt(progression, ply);
   const leader = point.marginHalfPoints === 0 ? "level" : `Player ${String(point.leader)} ahead`;
@@ -48,7 +51,7 @@ export function Scrubber({
             currentPly={ply}
             visibleThroughPly={completeScoreTimeline ? finalPly : ply}
             boardFull={boardFull && ply === finalPly}
-            chart={chart}
+            look={look}
             {...(completeScoreTimeline ? { axisFinalPly: finalPly } : {})}
           />
         )}
@@ -66,7 +69,7 @@ export function Scrubber({
           aria-valuetext={
             positionValueText ?? `Ply ${String(ply)} of ${String(finalPly)}, ${leader}${margin}`
           }
-          className="absolute inset-x-0 -top-1.5 -bottom-1.5 w-full cursor-ew-resize opacity-0"
+          className={`absolute -top-1.5 -bottom-1.5 ${plotSpan(look)} cursor-ew-resize opacity-0`}
         />
       </div>
 

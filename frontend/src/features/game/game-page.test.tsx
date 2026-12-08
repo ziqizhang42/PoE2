@@ -452,7 +452,7 @@ describe("GamePage", () => {
 
       expect(screen.getByRole("region", { name: /Exponent ladder/ })).toBeInTheDocument();
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"exponentLadder":true,"timelineChart":"line"}',
+        '{"exponentLadder":true,"timelineChart":"line","timelineAxis":true,"timelineGridlines":true,"timelineDots":false}',
       );
     });
 
@@ -467,21 +467,45 @@ describe("GamePage", () => {
       expect(screen.getByRole("region", { name: /Exponent ladder/ })).toBeInTheDocument();
     });
 
-    it("draws the lead as a line, and as bars once the settings choose them", async () => {
+    it("draws the lead as a line, with dots on request, and as bars once chosen", async () => {
       holding(runtime, playedGame(MIDGAME));
       await openGame(runtime);
       const strip = () => screen.getByRole("img", { name: /Who leads after each move/ });
+      const linePoints = () =>
+        strip().querySelector("polyline")?.getAttribute("points")?.split(" ") ?? [];
 
+      expect(linePoints()).toHaveLength(MIDGAME.length + 1);
+      // Only the selected move has its dot until the settings ask for every one.
+      expect(strip().querySelectorAll("[data-ply]")).toHaveLength(1);
+
+      await flipInSettings("Timeline dots");
       expect(strip().querySelectorAll("[data-ply]")).toHaveLength(MIDGAME.length + 1);
 
       await userEvent.click(screen.getByRole("button", { name: "Settings" }));
       await userEvent.click(screen.getByRole("radio", { name: "Bars" }));
+      expect(screen.getByRole("switch", { name: "Timeline dots" })).toBeDisabled();
       await userEvent.click(screen.getByRole("button", { name: "Done" }));
 
-      expect(strip().querySelectorAll("[data-ply]")).toHaveLength(0);
+      expect(strip().querySelector("polyline")).toBeNull();
+      expect(strip().querySelectorAll(".lead-bar").length).toBeGreaterThan(0);
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"exponentLadder":false,"timelineChart":"bars"}',
+        '{"exponentLadder":false,"timelineChart":"bars","timelineAxis":true,"timelineGridlines":true,"timelineDots":true}',
       );
+    });
+
+    it("marks the lead's scale, with faint lines, until the settings switch them off", async () => {
+      holding(runtime, playedGame(MIDGAME));
+      await openGame(runtime);
+      const strip = () => screen.getByRole("img", { name: /Who leads after each move/ });
+
+      // The scale's numbers, top to bottom, are the strip's only text.
+      expect(strip().textContent).toMatch(/^(\d+)(\d+)0\2\1$/u);
+      expect(strip().querySelectorAll(".border-dotted")).toHaveLength(4);
+
+      await flipInSettings("Timeline y-axis");
+      expect(strip().textContent).toBe("");
+      await flipInSettings("Timeline grid lines");
+      expect(strip().querySelectorAll(".border-dotted")).toHaveLength(0);
     });
 
     it("draws the lead after each move, and says it in its label", async () => {

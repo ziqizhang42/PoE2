@@ -10,7 +10,9 @@ import {
   progression,
   type Progression,
 } from "./progression.ts";
-import type { TimelineChart } from "./timeline-chart.ts";
+import { DEFAULT_TIMELINE_LOOK, type TimelineLook } from "./timeline-chart.ts";
+import { TimelineFrame } from "./timeline-frame.tsx";
+import { timelineScale } from "./timeline-scale.ts";
 
 type LeadStripProps = {
   progression: Progression;
@@ -22,14 +24,15 @@ type LeadStripProps = {
   axisFinalPly?: number;
   /** True only when the current position is the full-board result. */
   boardFull: boolean;
-  chart?: TimelineChart;
+  look?: TimelineLook;
 };
 
 const MIN_BAR_PERCENT = 8;
 
 /**
  * Lead sparkline: direction conveys the leader without color, while height is
- * scaled to this game's peak. Its single image label avoids dozens of announcements.
+ * on a round scale fitted to this game's peak. Its single image label avoids
+ * dozens of announcements.
  */
 export function LeadStrip({
   progression,
@@ -37,12 +40,13 @@ export function LeadStrip({
   visibleThroughPly = currentPly,
   axisFinalPly = progression.capacity,
   boardFull,
-  chart = "bars",
+  look = DEFAULT_TIMELINE_LOOK,
 }: LeadStripProps) {
   const description = describeProgression(progression, currentPly, boardFull);
   const renderedFinalPly = Math.max(currentPly, visibleThroughPly, axisFinalPly);
+  const scale = timelineScale(progression.peakHalfPoints);
 
-  if (chart === "line") {
+  if (look.chart === "line") {
     return (
       <LineTimeline
         label={description}
@@ -51,29 +55,27 @@ export function LeadStrip({
           ply > visibleThroughPly ? null : pointAt(progression, ply).marginHalfPoints,
         )}
         currentPly={currentPly}
-        peak={progression.peakHalfPoints}
+        scale={scale}
+        look={look}
       />
     );
   }
 
   return (
-    <div
-      role="img"
-      aria-label={description}
-      className="relative flex h-16 gap-px rounded-sm bg-sunken px-1 py-1"
-    >
-      <span aria-hidden="true" className="absolute inset-x-1 top-1/2 h-px bg-line" />
-      {Array.from({ length: renderedFinalPly + 1 }, (_unused, ply) => (
-        <Segment
-          key={ply}
-          ply={ply}
-          progression={progression}
-          currentPly={currentPly}
-          visibleThroughPly={visibleThroughPly}
-          peak={progression.peakHalfPoints}
-        />
-      ))}
-    </div>
+    <TimelineFrame label={description} look={look} scale={scale}>
+      <div className="flex h-full gap-px">
+        {Array.from({ length: renderedFinalPly + 1 }, (_unused, ply) => (
+          <Segment
+            key={ply}
+            ply={ply}
+            progression={progression}
+            currentPly={currentPly}
+            visibleThroughPly={visibleThroughPly}
+            max={scale.maxHalfPoints}
+          />
+        ))}
+      </div>
+    </TimelineFrame>
   );
 }
 
@@ -81,12 +83,12 @@ export function MoveLeadStrip({
   moves,
   variant,
   boardFull,
-  chart = "bars",
+  look = DEFAULT_TIMELINE_LOOK,
 }: {
   moves: readonly Square[];
   variant: Variant;
   boardFull: boolean;
-  chart?: TimelineChart;
+  look?: TimelineLook;
 }) {
   const derived = useMemo(() => progression(moves, variant), [moves, variant]);
 
@@ -95,7 +97,7 @@ export function MoveLeadStrip({
       progression={derived}
       currentPly={lastPly(derived)}
       boardFull={boardFull}
-      chart={chart}
+      look={look}
     />
   );
 }
@@ -105,17 +107,18 @@ type SegmentProps = {
   progression: Progression;
   currentPly: number;
   visibleThroughPly: number;
-  peak: number;
+  /** The value drawn at the full height of either half. */
+  max: number;
 };
 
-function Segment({ ply, progression, currentPly, visibleThroughPly, peak }: SegmentProps) {
+function Segment({ ply, progression, currentPly, visibleThroughPly, max }: SegmentProps) {
   // Future plies are absent, not tied.
   if (ply > visibleThroughPly) {
     return <span aria-hidden="true" className="min-w-0 flex-1" />;
   }
 
   const point = pointAt(progression, ply);
-  const share = peak === 0 ? 0 : Math.abs(point.marginHalfPoints) / peak;
+  const share = Math.min(1, Math.abs(point.marginHalfPoints) / max);
   const height = `${String(Math.max(MIN_BAR_PERCENT, share * 100))}%`;
   // Level after a whole-point handicap draws no bar on either side.
   const leadsAbove = point.leader === 1;

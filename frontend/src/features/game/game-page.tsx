@@ -41,6 +41,7 @@ import {
 } from "./move-failure.ts";
 import { moveKey, pendingMoveSquare } from "./move-keys.ts";
 import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
+import { timelineLook } from "../display-settings/display-settings.ts";
 import { useBoardMarks } from "../board-marks/board-marks-context.ts";
 import { marksFor } from "../board-marks/board-marks.ts";
 import { GameResultDialog } from "./game-result-dialog.tsx";
@@ -74,7 +75,9 @@ export function GamePage() {
   const commands = useLiveCommands();
   const runner = useCommandRunner(describeMoveFailure);
   const boardMarks = useBoardMarks().chosen;
-  const { exponentLadder: ladderChosen, timelineChart } = useDisplaySettings().settings;
+  const displaySettings = useDisplaySettings().settings;
+  const ladderChosen = displaySettings.exponentLadder;
+  const look = timelineLook(displaySettings);
   const navigate = useNavigate();
   // Scope result dismissal to one game.
   const [resultClosed, setResultClosed] = useState<string | null>(null);
@@ -235,7 +238,7 @@ export function GamePage() {
                 moves={game.moves}
                 variant={game.variant}
                 boardFull={game.status === "finished" && game.outcome.reason === "board_full"}
-                chart={timelineChart}
+                look={look}
               />
             </div>
           )}

@@ -368,14 +368,16 @@ describe("replay screen", () => {
     await openReplay();
     const timeline = screen.getByRole("group", { name: "Evaluation timeline" });
     const scoreGraph = within(timeline).getByRole("img");
-    expect(scoreGraph.querySelectorAll("[data-ply]")).toHaveLength(MIDGAME.length + 1);
+    const linePoints = () =>
+      scoreGraph.querySelector("polyline")?.getAttribute("points")?.split(" ") ?? [];
+    expect(linePoints()).toHaveLength(MIDGAME.length + 1);
 
     fireEvent.change(scrubber(), { target: { value: "0" } });
 
     await waitFor(() => {
       expect(scrubber()).toHaveValue("0");
     });
-    expect(scoreGraph.querySelectorAll("[data-ply]")).toHaveLength(MIDGAME.length + 1);
+    expect(linePoints()).toHaveLength(MIDGAME.length + 1);
   });
 
   it("shows engine evaluation and candidate lines automatically once analysis is available", async () => {
