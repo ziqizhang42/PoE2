@@ -57,5 +57,5 @@ git commit --quiet -m "upgrade engine to v$version" -- "${files[@]}"
 echo "
 Committed: $(git log -1 --oneline)
 Next: git push, then on the server run scripts/deploy.sh
-A running dev server keeps serving the old engine's code from the cache Vite
-builds when it starts: docker compose restart frontend"
+If the dev stack is running, restart its frontend so it serves the new engine:
+  docker compose restart frontend"
