@@ -184,8 +184,8 @@ settings:
 catalogs:
   engine:
     '@poe2/engine-wasm':
-      specifier: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.8.0/poe2-engine-wasm-0.8.0.tgz
-      version: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.8.0/poe2-engine-wasm-0.8.0.tgz
+      specifier: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.9.0/poe2-engine-wasm-0.9.0.tgz
+      version: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.9.0/poe2-engine-wasm-0.9.0.tgz
 
 overrides:
   '@esbuild-kit/core-utils>esbuild': 0.25.12
@@ -257,7 +257,7 @@ importers:
     dependencies:
       '@poe2/engine-wasm':
         specifier: catalog:engine
-        version: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.8.0/poe2-engine-wasm-0.8.0.tgz
+        version: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.9.0/poe2-engine-wasm-0.9.0.tgz
       '@poe2/protocol':
         specifier: workspace:*
         version: link:../packages/protocol
@@ -977,9 +977,9 @@ packages:
   '@pinojs/redact@0.4.0':
     resolution: {integrity: sha512-k2ENnmBugE/rzQfEcdWHcCY+/FM3VLzH9cYEsbdsoqrvzAKRhUZeRNhAZvB8OitQJ1TBed3yqWtdjzS6wJKBwg==}
 
-  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.8.0/poe2-engine-wasm-0.8.0.tgz':
-    resolution: {integrity: sha512-/E/TXbJixSLkQ3rCYhJ4AAR07cxtwWvbbwjEIYUlHqpt806A8kIrFK45dv+aQva8zxXY6zB5uB18086b6yyaZQ==, tarball: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.8.0/poe2-engine-wasm-0.8.0.tgz}
-    version: 0.8.0
+  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.9.0/poe2-engine-wasm-0.9.0.tgz':
+    resolution: {integrity: sha512-CbjOo1ByZbd9kRlePg5kjUV7CQLwcT1DdWuN5XIkc11AShphENIaljjjt9crE3NknROHy7dv2k9jiOEJ+3ZWNw==, tarball: https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.9.0/poe2-engine-wasm-0.9.0.tgz}
+    version: 0.9.0
 
   '@remix-run/route-pattern@0.22.1':
     resolution: {integrity: sha512-czdGJWh09Lapvcqt7Vb09KlrU2PhRJ8xQaI+AItTuD9aDJ5MAgxnS38lnys6Ll+6RJEqPiaUqTwIQhVLwFvv+w==}
@@ -2674,7 +2674,7 @@ snapshots:
 
   '@pinojs/redact@0.4.0': {}
 
-  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.8.0/poe2-engine-wasm-0.8.0.tgz': {}
+  '@poe2/engine-wasm@https://github.com/ziqizhang42/PoE2-engine/releases/download/v0.9.0/poe2-engine-wasm-0.9.0.tgz': {}
 
   '@remix-run/route-pattern@0.22.1': {}
 
