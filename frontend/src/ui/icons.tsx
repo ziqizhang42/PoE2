@@ -19,6 +19,23 @@ export function SettingsIcon() {
   );
 }
 
+export function GearIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+      className="size-4"
+    >
+      <path d="M18.79 9.92 L21.45 10.33 L21.45 13.67 L18.79 14.08 L18.27 15.33 L19.86 17.51 L17.51 19.86 L15.33 18.27 L14.08 18.79 L13.67 21.45 L10.33 21.45 L9.92 18.79 L8.67 18.27 L6.49 19.86 L4.14 17.51 L5.73 15.33 L5.21 14.08 L2.55 13.67 L2.55 10.33 L5.21 9.92 L5.73 8.67 L4.14 6.49 L6.49 4.14 L8.67 5.73 L9.92 5.21 L10.33 2.55 L13.67 2.55 L14.08 5.21 L15.33 5.73 L17.51 4.14 L19.86 6.49 L18.27 8.67 Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
 export function RestartIcon() {
   return (
     <svg

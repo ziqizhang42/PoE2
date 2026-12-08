@@ -32,7 +32,7 @@ import { Chip } from "../../ui/chip.tsx";
 import { SettingsIcon } from "../../ui/icons.tsx";
 import { StatusNote } from "../../ui/status-note.tsx";
 import { Switch } from "../../ui/switch.tsx";
-import { BoardMarksControl } from "../board-marks/board-marks-control.tsx";
+import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
 import { MoveTreeCard } from "../move-tree/move-tree-card.tsx";
 import { gameAt, siblingPath } from "../move-tree/move-tree.ts";
 import { VariantChip } from "../variant-chip.tsx";
@@ -113,6 +113,7 @@ function AnalysisRoom(props: {
   const [boardSettingsOpen, setBoardSettingsOpen] = useState(false);
   const boardSettingsId = useId();
   const [selectedRank, setSelectedRank] = useState(1);
+  const showLadder = useDisplaySettings().settings.exponentLadder;
   // While a clicked line plays out, the search waits for its final position.
   const shownEngineState: EngineAnalysisState = !engineReady
     ? { status: "unavailable" }
@@ -280,7 +281,7 @@ function AnalysisRoom(props: {
           />
         </section>
 
-        <ExponentLadder board={game.board} />
+        {showLadder ? <ExponentLadder board={game.board} /> : null}
       </div>
 
       <div className={STACK}>
@@ -331,7 +332,6 @@ function AnalysisRoom(props: {
           emptyMessage="Play a move on the board to start exploring. Every line you try is kept here."
           clearPrompt="Clear the board and every line saved here?"
         />
-        <BoardMarksControl />
       </div>
     </div>
   );

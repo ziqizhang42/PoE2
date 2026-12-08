@@ -28,7 +28,7 @@ import { PlayerLink } from "../../players/player-link.tsx";
 import { LinkButton } from "../../ui/button.tsx";
 import { CARD, EYEBROW, H_LG, H_XL, HINT, NOTE, STACK, TWO_UP } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
-import { BoardMarksControl } from "../board-marks/board-marks-control.tsx";
+import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
 import { AnalysisBoard } from "../analysis/analysis-board.tsx";
 import { AnalysisReadout } from "../analysis/analysis-readout.tsx";
 import { positionAnalysisSettings } from "../analysis/analysis-settings.ts";
@@ -144,6 +144,7 @@ function Replay({ game }: { game: GameReplay }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [continuousPositionAnalysis, setContinuousPositionAnalysis] = useState(false);
   const [selectedRank, setSelectedRank] = useState(1);
+  const showLadder = useDisplaySettings().settings.exponentLadder;
   const branchFinished = !onGame && isGameOver(position);
   const branchState: EngineAnalysisState = !engineReady
     ? { status: "unavailable" }
@@ -366,7 +367,7 @@ function Replay({ game }: { game: GameReplay }) {
           </div>
         </section>
 
-        <ExponentLadder board={frame.board} />
+        {showLadder ? <ExponentLadder board={frame.board} /> : null}
       </div>
 
       <div className={STACK}>
@@ -429,7 +430,6 @@ function Replay({ game }: { game: GameReplay }) {
             )
           }
         />
-        <BoardMarksControl />
 
         <div className="flex flex-wrap items-center gap-2">
           <LinkButton to={playerPath(game.players.playerOne.username)} variant="quiet" size="sm">

@@ -32,3 +32,8 @@ export const ICON_BUTTON =
 export const ICON_BUTTON_IDLE =
   "border-line bg-transparent text-ink-2 hover:bg-sunken hover:text-ink";
 export const ICON_BUTTON_OPEN = "selected-control border-pen-1";
+
+/** One group of choices inside a settings dialog. */
+export const DIALOG_SECTION = "rounded-md border border-line bg-sunken px-4 py-4 sm:px-5";
+export const DIALOG_SECTION_TITLE = "font-display text-sm font-semibold text-ink";
+export const DIALOG_SECTION_NOTE = "mt-1 text-xs leading-relaxed text-ink-3";

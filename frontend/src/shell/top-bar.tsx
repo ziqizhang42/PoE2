@@ -8,6 +8,7 @@ import { ThemeToggle } from "../theme/theme-toggle.tsx";
 import { SHELL } from "../ui/classes.ts";
 import { STATUS_LAMPS } from "../ui/status-tone.ts";
 import { SessionNav } from "./session-nav.tsx";
+import { SettingsMenu } from "./settings-menu.tsx";
 import { Wordmark } from "./wordmark.tsx";
 
 const LINK =
@@ -57,6 +58,7 @@ export function TopBar() {
               {link.label}
             </NavLink>
           ))}
+          <SettingsMenu />
           <ThemeToggle />
           <SessionNav />
         </nav>

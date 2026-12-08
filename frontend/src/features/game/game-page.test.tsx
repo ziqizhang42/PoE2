@@ -7,6 +7,7 @@ import { allSquares, formatSquare, PLAYER_TWO } from "@poe2/rules";
 
 import { gamePath } from "../../app/routes.ts";
 import { GamesRequestError } from "../../games/errors.ts";
+import { DISPLAY_SETTINGS_STORAGE_KEY } from "../display-settings/display-settings.ts";
 import {
   ACCEPTED,
   activeGame,
@@ -60,6 +61,13 @@ async function openGame(runtime: TestRuntime): Promise<void> {
 
 function cell(notation: string): HTMLElement {
   return screen.getByRole("gridcell", { name: new RegExp(`^${notation},`) });
+}
+
+/** Flips one switch in the top bar's settings menu, then closes it. */
+async function flipInSettings(name: string): Promise<void> {
+  await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+  await userEvent.click(screen.getByRole("switch", { name }));
+  await userEvent.click(screen.getByRole("button", { name: "Done" }));
 }
 
 describe("GamePage", () => {
@@ -431,6 +439,18 @@ describe("GamePage", () => {
       expect(ladder.getByRole("columnheader", { name: "Player 1" })).toBeInTheDocument();
     });
 
+    it("leaves the exponent ladder out once the settings switch it off", async () => {
+      holding(runtime, playedGame(MIDGAME));
+      await openGame(runtime);
+
+      await flipInSettings("Exponent ladder");
+
+      expect(screen.queryByRole("region", { name: /Exponent ladder/ })).not.toBeInTheDocument();
+      expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
+        '{"exponentLadder":false}',
+      );
+    });
+
     it("draws the lead after each move, and says it in its label", async () => {
       holding(runtime, playedGame(MIDGAME));
       await openGame(runtime);
@@ -558,30 +578,31 @@ describe("GamePage", () => {
   });
 
   describe("what the board draws", () => {
-    it("shows both aids and offers the switches in a casual game", async () => {
+    it("shows both aids in a casual game, with both switched on in the settings", async () => {
       holding(runtime, playedGame(MIDGAME));
       await openGame(runtime);
 
       expect(cell("a3")).toHaveAccessibleName(/worth/u);
-      expect(screen.getByRole("switch", { name: "Run values" })).toBeChecked();
-      expect(screen.getByRole("switch", { name: "Square gains" })).toBeChecked();
+      await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+      const settings = within(screen.getByRole("dialog", { name: "Settings" }));
+      expect(settings.getByRole("switch", { name: "Run values" })).toBeChecked();
+      expect(settings.getByRole("switch", { name: "Square gains" })).toBeChecked();
     });
 
     it("takes the gain out of the square's name as well as off the board", async () => {
       holding(runtime, playedGame(MIDGAME));
       await openGame(runtime);
 
-      await userEvent.click(screen.getByRole("switch", { name: "Square gains" }));
+      await flipInSettings("Square gains");
 
       expect(cell("a3")).toHaveAccessibleName("a3, empty");
-      expect(screen.getByRole("switch", { name: "Square gains" })).not.toBeChecked();
     });
 
     it("keeps the choice when the board repaints", async () => {
       holding(runtime, playedGame(MIDGAME));
       await openGame(runtime);
 
-      await userEvent.click(screen.getByRole("switch", { name: "Square gains" }));
+      await flipInSettings("Square gains");
       holding(runtime, playedGame([...MIDGAME, "g7"]));
 
       await waitFor(() => {
@@ -589,14 +610,12 @@ describe("GamePage", () => {
       });
     });
 
-    it("shows neither aid in a rated game, and offers no switches", async () => {
+    it("shows neither aid in a rated game, though both are switched on", async () => {
       const rated = { ...playedGame(MIDGAME), rated: true };
       holding(runtime, rated);
       await openGame(runtime);
 
       expect(cell("a3")).toHaveAccessibleName("a3, empty");
-      expect(screen.queryByRole("switch", { name: "Run values" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("switch", { name: "Square gains" })).not.toBeInTheDocument();
     });
   });
 

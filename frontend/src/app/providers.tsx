@@ -7,6 +7,7 @@ import { createAppRuntime } from "../runtime/create-runtime.ts";
 import { RuntimeBootstrap } from "../runtime/runtime-bootstrap.tsx";
 import { EngineSettingsProvider } from "../features/analysis/engine-settings-provider.tsx";
 import { BoardMarksProvider } from "../features/board-marks/board-marks-provider.tsx";
+import { DisplaySettingsProvider } from "../features/display-settings/display-settings-provider.tsx";
 import { ThemeProvider } from "../theme/theme-provider.tsx";
 
 type AppProvidersProps = {
@@ -25,8 +26,10 @@ export function AppProviders({ children, runtime }: AppProvidersProps) {
           <ThemeProvider>
             <EngineSettingsProvider>
               <BoardMarksProvider>
-                <RuntimeBootstrap />
-                {children}
+                <DisplaySettingsProvider>
+                  <RuntimeBootstrap />
+                  {children}
+                </DisplaySettingsProvider>
               </BoardMarksProvider>
             </EngineSettingsProvider>
           </ThemeProvider>

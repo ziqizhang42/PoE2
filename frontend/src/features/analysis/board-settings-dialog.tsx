@@ -3,14 +3,11 @@ import { useId, useState } from "react";
 import type { Variant } from "@poe2/rules";
 
 import { Button } from "../../ui/button.tsx";
+import { DIALOG_SECTION, DIALOG_SECTION_NOTE, DIALOG_SECTION_TITLE } from "../../ui/classes.ts";
 import { Modal } from "../../ui/modal.tsx";
 import { ToggleChip } from "../../ui/toggle-chip.tsx";
 import { HeadStartSlider } from "../variant-fields.tsx";
 import { formatBoardSize, OFFERED_BOARD_SIZES, variantOfSize } from "../variant.ts";
-
-const SECTION = "rounded-md border border-line bg-sunken px-4 py-4 sm:px-5";
-const SECTION_TITLE = "font-display text-sm font-semibold text-ink";
-const SECTION_NOTE = "mt-1 text-xs leading-relaxed text-ink-3";
 
 /** The analysis board's size and Player 2's head start, saved together. */
 export function BoardSettingsDialog({
@@ -52,13 +49,13 @@ export function BoardSettingsDialog({
         <div className="mt-6 grid gap-3">
           <section
             aria-labelledby={sizeId}
-            className={`${SECTION} flex flex-wrap items-center justify-between gap-4`}
+            className={`${DIALOG_SECTION} flex flex-wrap items-center justify-between gap-4`}
           >
             <div>
-              <h3 id={sizeId} className={SECTION_TITLE}>
+              <h3 id={sizeId} className={DIALOG_SECTION_TITLE}>
                 Board size
               </h3>
-              <p className={SECTION_NOTE}>Each size keeps its own move tree.</p>
+              <p className={DIALOG_SECTION_NOTE}>Each size keeps its own move tree.</p>
             </div>
             <div
               role="radiogroup"

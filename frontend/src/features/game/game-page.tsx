@@ -40,7 +40,7 @@ import {
   describeWithdrawalFailure,
 } from "./move-failure.ts";
 import { moveKey, pendingMoveSquare } from "./move-keys.ts";
-import { BoardMarksControl } from "../board-marks/board-marks-control.tsx";
+import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
 import { useBoardMarks } from "../board-marks/board-marks-context.ts";
 import { marksFor } from "../board-marks/board-marks.ts";
 import { GameResultDialog } from "./game-result-dialog.tsx";
@@ -74,6 +74,7 @@ export function GamePage() {
   const commands = useLiveCommands();
   const runner = useCommandRunner(describeMoveFailure);
   const boardMarks = useBoardMarks().chosen;
+  const ladderChosen = useDisplaySettings().settings.exponentLadder;
   const navigate = useNavigate();
   // Scope result dismissal to one game.
   const [resultClosed, setResultClosed] = useState<string | null>(null);
@@ -123,7 +124,7 @@ export function GamePage() {
     game.status === "active" ||
     game.status === "finished" ||
     (game.status === "waiting" && game.timeControl.kind === "timed");
-  const showLadder = game.status === "active" || game.status === "finished";
+  const showLadder = ladderChosen && (game.status === "active" || game.status === "finished");
 
   const play = (square: Square): void => {
     if (!gate.allowed) {
@@ -253,8 +254,6 @@ export function GamePage() {
             ? { clockGraph: <LiveClockGraph game={game} receivedAtMs={gameReceivedAtMs} /> }
             : { clockUnavailable })}
         />
-
-        {game.rated ? null : <BoardMarksControl />}
 
         <div className="flex flex-wrap items-center gap-3">
           <LinkButton to={LOBBY_PATH} variant="quiet" size="sm">

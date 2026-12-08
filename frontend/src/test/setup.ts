@@ -3,6 +3,8 @@ import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
 import { ENGINE_SETTINGS_STORAGE_KEY } from "../features/analysis/analysis-settings.ts";
+import { BOARD_MARKS_STORAGE_KEY } from "../features/board-marks/board-marks.ts";
+import { DISPLAY_SETTINGS_STORAGE_KEY } from "../features/display-settings/display-settings.ts";
 import { MOVE_TREES_STORAGE_KEY } from "../features/move-tree/move-tree-storage.ts";
 
 const INITIAL_TITLE = document.title;
@@ -13,5 +15,7 @@ afterEach(() => {
   delete document.documentElement.dataset["theme"];
   window.localStorage?.removeItem(ENGINE_SETTINGS_STORAGE_KEY);
   window.localStorage?.removeItem(MOVE_TREES_STORAGE_KEY);
+  window.localStorage?.removeItem(BOARD_MARKS_STORAGE_KEY);
+  window.localStorage?.removeItem(DISPLAY_SETTINGS_STORAGE_KEY);
   document.title = INITIAL_TITLE;
 });
