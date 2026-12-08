@@ -30,7 +30,6 @@ describe("EngineEvaluationStrip", () => {
         currentPly={1}
         finalPly={3}
         axisFinalPly={5}
-        look={{ ...DEFAULT_TIMELINE_LOOK, dots: true }}
       />,
     );
 

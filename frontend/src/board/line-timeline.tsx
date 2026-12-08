@@ -24,8 +24,7 @@ interface Point {
 /**
  * The same values as a bar strip, on the same axis: a point per ply, joined by a
  * line over a shaded area, blue above the middle where Player 1 leads and orange
- * below it. A ply without a value breaks the line. The selected ply always has
- * its dot; the others have one when the look asks for dots.
+ * below it. A ply without a value breaks the line.
  */
 export function LineTimeline({ label, values, currentPly, scale, look }: LineTimelineProps) {
   const gradientId = `timeline-${useId().replace(/[^\w-]/gu, "")}`;
@@ -86,19 +85,16 @@ export function LineTimeline({ label, values, currentPly, scale, look }: LineTim
         className="absolute inset-y-[-4px] z-1 w-px -translate-x-1/2 bg-ink"
         style={{ left: `${String(xAt(currentPly))}%` }}
       />
-      {runs
-        .flat()
-        .filter((point) => look.dots || point.ply === currentPly)
-        .map((point) => (
-          <span
-            key={point.ply}
-            data-ply={point.ply}
-            className={`absolute z-2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
-              point.value > 0 ? "bg-pen-1" : point.value < 0 ? "bg-pen-2" : "bg-ink-3"
-            } ${point.ply === currentPly ? "size-2.5 ring-2 ring-surface" : "size-1.5"}`}
-            style={{ left: `${String(point.x)}%`, top: `${String(point.y)}%` }}
-          />
-        ))}
+      {runs.flat().map((point) => (
+        <span
+          key={point.ply}
+          data-ply={point.ply}
+          className={`absolute z-2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+            point.value > 0 ? "bg-pen-1" : point.value < 0 ? "bg-pen-2" : "bg-ink-3"
+          } ${point.ply === currentPly ? "size-2.5 ring-2 ring-surface" : "size-1.5"}`}
+          style={{ left: `${String(point.x)}%`, top: `${String(point.y)}%` }}
+        />
+      ))}
     </TimelineFrame>
   );
 }

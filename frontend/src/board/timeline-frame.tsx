@@ -54,7 +54,7 @@ export function TimelineFrame({
             ))
           : null}
         <span aria-hidden="true" className="absolute inset-x-1 top-1/2 h-px bg-line" />
-        {/* A control laid over the strip takes every click, dots included. */}
+        {/* A control laid over the strip takes every click, on a dot or not. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-1">
           {children}
         </div>

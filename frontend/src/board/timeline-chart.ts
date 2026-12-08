@@ -10,8 +10,6 @@ export interface TimelineLook {
   readonly axis: boolean;
   /** Faint lines across the strip at the scale's numbers. */
   readonly gridlines: boolean;
-  /** A dot on the line at every ply, not only the selected one. */
-  readonly dots: boolean;
 }
 
 /**
@@ -26,5 +24,4 @@ export const DEFAULT_TIMELINE_LOOK: TimelineLook = {
   chart: "line",
   axis: true,
   gridlines: true,
-  dots: false,
 };

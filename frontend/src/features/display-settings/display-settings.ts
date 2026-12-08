@@ -18,8 +18,6 @@ export interface DisplaySettings {
   readonly timelineAxis: boolean;
   /** Whether faint lines cross the strip at the scale's numbers. */
   readonly timelineGridlines: boolean;
-  /** Whether the line has a dot at every move, not only the selected one. */
-  readonly timelineDots: boolean;
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
@@ -27,7 +25,6 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   timelineChart: DEFAULT_TIMELINE_LOOK.chart,
   timelineAxis: DEFAULT_TIMELINE_LOOK.axis,
   timelineGridlines: DEFAULT_TIMELINE_LOOK.gridlines,
-  timelineDots: DEFAULT_TIMELINE_LOOK.dots,
 };
 
 /** How the strips under the board draw, from these settings. */
@@ -36,7 +33,6 @@ export function timelineLook(settings: DisplaySettings): TimelineLook {
     chart: settings.timelineChart,
     axis: settings.timelineAxis,
     gridlines: settings.timelineGridlines,
-    dots: settings.timelineDots,
   };
 }
 
@@ -65,7 +61,6 @@ function readSettings(value: unknown): DisplaySettings | null {
     timelineChart: timelineChart ?? DEFAULT_DISPLAY_SETTINGS.timelineChart,
     timelineAxis: switchAt("timelineAxis"),
     timelineGridlines: switchAt("timelineGridlines"),
-    timelineDots: switchAt("timelineDots"),
   };
 }
 

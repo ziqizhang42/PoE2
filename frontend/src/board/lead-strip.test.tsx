@@ -86,12 +86,7 @@ describe("LeadStrip as a line", () => {
     const derived = progression(moves, STANDARD_VARIANT);
 
     const { container } = render(
-      <LeadStrip
-        progression={derived}
-        currentPly={2}
-        boardFull={false}
-        look={{ ...DEFAULT_TIMELINE_LOOK, dots: true }}
-      />,
+      <LeadStrip progression={derived} currentPly={2} boardFull={false} />,
     );
 
     expect(screen.getAllByRole("img")).toHaveLength(1);
@@ -99,7 +94,7 @@ describe("LeadStrip as a line", () => {
     expect(container.querySelectorAll("[data-ply]")).toHaveLength(3);
   });
 
-  it("dots only the selected move unless the look asks for every one", () => {
+  it("dots every move drawn, the later ones too when the history is complete", () => {
     const derived = progression(squares(["d4", "a1", "d5", "a2"]), STANDARD_VARIANT);
 
     const { container } = render(
@@ -108,7 +103,7 @@ describe("LeadStrip as a line", () => {
 
     expect(container.querySelector("polyline")?.getAttribute("points")?.split(" ")).toHaveLength(5);
     const dots = [...container.querySelectorAll("[data-ply]")];
-    expect(dots.map((dot) => dot.getAttribute("data-ply"))).toEqual(["2"]);
+    expect(dots.map((dot) => dot.getAttribute("data-ply"))).toEqual(["0", "1", "2", "3", "4"]);
   });
 });
 

@@ -86,21 +86,15 @@ function SettingsDialog({
       </h2>
 
       <div className="mt-6 grid gap-3">
-        <SettingsSection
-          title="What the board draws"
-          note="Rated games show neither, whatever is chosen here."
-        >
+        <SettingsSection title="What the board draws" note="Always off in rated games.">
           <Switch label="Run values" checked={marks.runValues} onChange={setRunValues} />
           <Switch label="Square gains" checked={marks.squareGains} onChange={setSquareGains} />
         </SettingsSection>
 
-        <SettingsSection
-          title="Timeline under the board"
-          note="Each move's lead or engine evaluation, as a line or as bars, on a scale in points that fits the largest. Dots mark every move on the line."
-        >
+        <SettingsSection title="Game evaluation" note="Each move's lead or engine evaluation.">
           <div
             role="radiogroup"
-            aria-label="Timeline under the board"
+            aria-label="Game evaluation"
             className="inline-flex gap-1 rounded-full border border-line bg-surface p-1"
           >
             {TIMELINE_CHARTS.map((chart) => (
@@ -119,7 +113,7 @@ function SettingsDialog({
           </div>
           <Switch
             label="Y-axis"
-            accessibleLabel="Timeline y-axis"
+            accessibleLabel="Evaluation y-axis"
             checked={settings.timelineAxis}
             onChange={(timelineAxis) => {
               change({ timelineAxis });
@@ -127,27 +121,15 @@ function SettingsDialog({
           />
           <Switch
             label="Grid lines"
-            accessibleLabel="Timeline grid lines"
+            accessibleLabel="Evaluation grid lines"
             checked={settings.timelineGridlines}
             onChange={(timelineGridlines) => {
               change({ timelineGridlines });
             }}
           />
-          <Switch
-            label="Dots"
-            accessibleLabel="Timeline dots"
-            checked={settings.timelineDots}
-            disabled={settings.timelineChart !== "line"}
-            onChange={(timelineDots) => {
-              change({ timelineDots });
-            }}
-          />
         </SettingsSection>
 
-        <SettingsSection
-          title="Exponent ladder"
-          note="The table under the board that counts each player's runs by length."
-        >
+        <SettingsSection title="Exponent ladder">
           <Switch
             label="Show"
             accessibleLabel="Exponent ladder"
@@ -174,7 +156,7 @@ function SettingsSection({
   children,
 }: {
   readonly title: string;
-  readonly note: string;
+  readonly note?: string;
   readonly children: ReactNode;
 }) {
   const titleId = useId();
@@ -188,7 +170,7 @@ function SettingsSection({
         <h3 id={titleId} className={DIALOG_SECTION_TITLE}>
           {title}
         </h3>
-        <p className={DIALOG_SECTION_NOTE}>{note}</p>
+        {note === undefined ? null : <p className={DIALOG_SECTION_NOTE}>{note}</p>}
       </div>
       <div className="flex shrink-0 flex-col gap-3">{children}</div>
     </section>
