@@ -300,11 +300,6 @@ export function EngineReport({
                         );
                       })}
                     </span>
-                    <span aria-hidden="true" className="mt-0.5 block text-xs text-ink-3">
-                      {line.rank === 1
-                        ? "Best line"
-                        : `${line.exact ? "Costs" : "Est. cost"} ${formatHalfPoints(loss)}`}
-                    </span>
                   </span>
                 </div>
               </div>
