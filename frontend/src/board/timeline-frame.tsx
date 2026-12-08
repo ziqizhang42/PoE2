@@ -1,13 +1,13 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { formatHalfPoints } from "./half-points.ts";
 import type { TimelineLook } from "./timeline-chart.ts";
-import type { TimelineScale } from "./timeline-scale.ts";
+import { depthOf, type TimelineScale } from "./timeline-scale.ts";
 
 /**
  * A strip under the board: the scale's numbers, then the plot, whose children
- * draw inside its padding. Values sit at their height on the scale, Player 1's
- * above the middle and Player 2's below it.
+ * draw inside its padding. Player 1's values are blue and Player 2's orange,
+ * and a solid line marks zero when the scale reaches it.
  */
 export function TimelineFrame({
   label,
@@ -21,15 +21,14 @@ export function TimelineFrame({
   readonly scale: TimelineScale;
   readonly children: ReactNode;
 }) {
-  const [step, max] = scale.ticksHalfPoints;
-  const marks = [max, step, -step, -max];
+  const showsZero = scale.low <= 0 && scale.high >= 0;
 
   return (
-    <div role="img" aria-label={label} className="flex h-24 gap-1">
+    <div role="img" aria-label={label} className="flex h-30 gap-1">
       {/* The numbers and the gap after them take the 1.75rem plotSpan skips. */}
       {look.axis ? (
         <div aria-hidden="true" className="num relative w-6 shrink-0 text-[10px] leading-none">
-          {[max, step, 0, -step, -max].map((value) => (
+          {scale.ticks.map((value) => (
             <span
               key={value}
               className={`absolute right-0 -translate-y-1/2 ${
@@ -44,18 +43,26 @@ export function TimelineFrame({
       ) : null}
       <div className="relative min-w-0 flex-1 rounded-sm bg-sunken">
         {look.gridlines
-          ? marks.map((value) => (
-              <span
-                key={value}
-                aria-hidden="true"
-                className="absolute inset-x-1 border-t border-dotted border-line opacity-60"
-                style={{ top: heightOf(value, scale) }}
-              />
-            ))
+          ? scale.ticks
+              .filter((value) => value !== 0)
+              .map((value) => (
+                <span
+                  key={value}
+                  aria-hidden="true"
+                  className="absolute inset-x-1 border-t border-dotted border-line opacity-60"
+                  style={{ top: heightOf(value, scale) }}
+                />
+              ))
           : null}
-        <span aria-hidden="true" className="absolute inset-x-1 top-1/2 h-px bg-line" />
+        {showsZero ? (
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-1 h-px bg-line"
+            style={{ top: heightOf(0, scale) }}
+          />
+        ) : null}
         {/* A control laid over the strip takes every click, on a dot or not. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-1">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-1 inset-y-2">
           {children}
         </div>
       </div>
@@ -65,6 +72,41 @@ export function TimelineFrame({
 
 /** Where a value sits down the plot, inside its padding, as a CSS length. */
 function heightOf(halfPoints: number, scale: TimelineScale): string {
-  const share = 0.5 - halfPoints / (2 * scale.maxHalfPoints);
-  return `calc(0.25rem + ${String(share)} * (100% - 0.5rem))`;
+  return `calc(0.5rem + ${String(depthOf(halfPoints, scale))} * (100% - 1rem))`;
+}
+
+/** The least length a bar is drawn at, as a share of the plot, so a small lead still shows. */
+const SHORTEST_BAR = 0.04;
+
+/**
+ * One ply's bar, from zero to its value: up and blue for Player 1, down and
+ * orange for Player 2. A level ply has none. Its scale must take zero in.
+ */
+export function TimelineBar({
+  value,
+  scale,
+}: {
+  readonly value: number;
+  readonly scale: TimelineScale;
+}) {
+  if (value === 0) {
+    return null;
+  }
+  const zero = depthOf(0, scale);
+  const length = Math.max(SHORTEST_BAR, Math.abs(depthOf(value, scale) - zero));
+  const top = value > 0 ? zero - length : zero;
+
+  return (
+    <span
+      className={`lead-bar absolute inset-x-0 ${
+        value > 0 ? "rounded-t-[1px] bg-pen-1" : "rounded-b-[1px] bg-pen-2"
+      }`}
+      style={
+        {
+          "--lead-top": `${String(top * 100)}%`,
+          "--lead-height": `${String(length * 100)}%`,
+        } as CSSProperties
+      }
+    />
+  );
 }

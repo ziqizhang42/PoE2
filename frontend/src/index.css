@@ -173,8 +173,11 @@
 }
 
 @utility lead-bar {
+  top: var(--lead-top);
   height: var(--lead-height);
-  transition: height 160ms linear;
+  transition:
+    top 160ms linear,
+    height 160ms linear;
 }
 
 @utility ladder-rung {

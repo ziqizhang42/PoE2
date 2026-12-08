@@ -2,7 +2,7 @@ import { useId } from "react";
 
 import { TimelineFrame } from "./timeline-frame.tsx";
 import type { TimelineLook } from "./timeline-chart.ts";
-import type { TimelineScale } from "./timeline-scale.ts";
+import { depthOf, type TimelineScale } from "./timeline-scale.ts";
 
 type LineTimelineProps = {
   /** The strip's one accessible description. */
@@ -23,14 +23,18 @@ interface Point {
 
 /**
  * The same values as a bar strip, on the same axis: a point per ply, joined by a
- * line over a shaded area, blue above the middle where Player 1 leads and orange
- * below it. A ply without a value breaks the line.
+ * line over a shaded area, blue above zero where Player 1 leads and orange below
+ * it. Zero can sit anywhere on the scale, or off it. A ply without a value
+ * breaks the line.
  */
 export function LineTimeline({ label, values, currentPly, scale, look }: LineTimelineProps) {
   const gradientId = `timeline-${useId().replace(/[^\w-]/gu, "")}`;
   const count = Math.max(1, values.length);
   const xAt = (ply: number): number => ((ply + 0.5) / count) * 100;
-  const runs = joinedRuns(values, xAt, scale.maxHalfPoints);
+  const runs = joinedRuns(values, xAt, scale);
+  // Where zero falls, kept to the plot when the scale does not reach it, so the
+  // colour turns there and the shading runs towards it.
+  const zero = Math.max(0, Math.min(100, depthOf(0, scale) * 100));
   const fill = `url(#${gradientId})`;
 
   return (
@@ -42,7 +46,7 @@ export function LineTimeline({ label, values, currentPly, scale, look }: LineTim
       >
         <defs>
           {/* Measured in the drawing's own units, so the colour turns exactly at
-              the middle, even for a flat line. */}
+              zero, even for a flat line. */}
           <linearGradient
             id={gradientId}
             gradientUnits="userSpaceOnUse"
@@ -51,8 +55,8 @@ export function LineTimeline({ label, values, currentPly, scale, look }: LineTim
             x2="0"
             y2="100"
           >
-            <stop offset="0.5" style={{ stopColor: "var(--pen-1)" }} />
-            <stop offset="0.5" style={{ stopColor: "var(--pen-2)" }} />
+            <stop offset={zero / 100} style={{ stopColor: "var(--pen-1)" }} />
+            <stop offset={zero / 100} style={{ stopColor: "var(--pen-2)" }} />
           </linearGradient>
         </defs>
         {runs.map((run) => {
@@ -62,7 +66,7 @@ export function LineTimeline({ label, values, currentPly, scale, look }: LineTim
           return (
             <g key={first.ply}>
               <polygon
-                points={`${String(first.x)},50 ${line} ${String(last.x)},50`}
+                points={`${String(first.x)},${String(zero)} ${line} ${String(last.x)},${String(zero)}`}
                 fill={fill}
                 fillOpacity={0.16}
               />
@@ -82,7 +86,7 @@ export function LineTimeline({ label, values, currentPly, scale, look }: LineTim
 
       {/* Points and the marker are drawn outside the stretched drawing, so they stay round. */}
       <span
-        className="absolute inset-y-[-4px] z-1 w-px -translate-x-1/2 bg-ink"
+        className="absolute -inset-y-2 z-1 w-px -translate-x-1/2 bg-ink"
         style={{ left: `${String(xAt(currentPly))}%` }}
       />
       {runs.flat().map((point) => (
@@ -103,7 +107,7 @@ export function LineTimeline({ label, values, currentPly, scale, look }: LineTim
 function joinedRuns(
   values: readonly (number | null)[],
   xAt: (ply: number) => number,
-  max: number,
+  scale: TimelineScale,
 ): (readonly [Point, ...Point[]])[] {
   const runs: [Point, ...Point[]][] = [];
   let run: [Point, ...Point[]] | null = null;
@@ -113,8 +117,8 @@ function joinedRuns(
       run = null;
       return;
     }
-    const share = Math.max(-1, Math.min(1, value / max));
-    const point: Point = { ply, value, x: xAt(ply), y: 50 - share * 50 };
+    const depth = Math.max(0, Math.min(1, depthOf(value, scale)));
+    const point: Point = { ply, value, x: xAt(ply), y: depth * 100 };
     if (run === null) {
       run = [point];
       runs.push(run);

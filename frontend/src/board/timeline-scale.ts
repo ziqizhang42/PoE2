@@ -1,27 +1,67 @@
-/** The steps a scale counts in, in points, repeated at each power of ten. */
-const ROUND_STEPS = [1, 2, 3, 4, 5, 6, 8] as const;
+/** The most steps a scale is cut into, so its numbers stay legible. */
+const MOST_STEPS = 4;
 
-/** A strip's vertical scale, the same on both sides of the middle, in half-points. */
+/** The narrowest span a scale covers, in half-points, so a flat line does not fill the strip. */
+const NARROWEST_SPAN = 2;
+
+/** A strip's vertical scale, in half-points. */
 export interface TimelineScale {
-  /** The value drawn at the full height of either half. */
-  readonly maxHalfPoints: number;
-  /** The values marked on each side, from the middle out; the last is the maximum. */
-  readonly ticksHalfPoints: readonly [number, number];
+  /** The value at the bottom of the plot. */
+  readonly low: number;
+  /** The value at the top of the plot. */
+  readonly high: number;
+  /** The values the scale marks, from the top down, both ends included. */
+  readonly ticks: readonly number[];
 }
 
 /**
- * The smallest round scale that holds the peak: two even steps a side, so a
- * peak of 11 points gets a scale to 12, marked at 6 and 12. The steps are
- * whole points, and the smallest scale runs to 2.
+ * The tightest round scale that holds every value shown, so a line that stays
+ * between +1 and +2½ fills the strip rather than hugging the middle. It counts
+ * in even steps of half a point or a round number of points, at most four of
+ * them, and covers at least one point. Bars measure from zero, so a scale for
+ * them takes zero in; a line's takes it in only when the values reach it.
  */
-export function timelineScale(peakHalfPoints: number): TimelineScale {
-  const peakPoints = Number.isFinite(peakHalfPoints) ? Math.abs(peakHalfPoints) / 2 : 0;
+export function timelineScale(
+  values: readonly number[],
+  { withZero }: { readonly withZero: boolean },
+): TimelineScale {
+  const shown = values.filter((value) => Number.isFinite(value));
+  if (withZero || shown.length === 0) {
+    shown.push(0);
+  }
+  let low = Math.min(...shown);
+  let high = Math.max(...shown);
+  if (high - low < NARROWEST_SPAN) {
+    if (withZero && low === 0) {
+      high = NARROWEST_SPAN;
+    } else if (withZero && high === 0) {
+      low = -NARROWEST_SPAN;
+    } else {
+      const middle = (low + high) / 2;
+      low = middle - NARROWEST_SPAN / 2;
+      high = middle + NARROWEST_SPAN / 2;
+    }
+  }
+
+  // Half a point, then 1, 2, 3, 4, 5, 6 and 8 points at each power of ten.
   for (let power = 1; ; power *= 10) {
-    for (const step of ROUND_STEPS) {
-      const points = step * power;
-      if (2 * points >= peakPoints) {
-        return { maxHalfPoints: 4 * points, ticksHalfPoints: [2 * points, 4 * points] };
+    for (const points of power === 1 ? [0.5, 1, 2, 3, 4, 5, 6, 8] : [1, 2, 3, 4, 5, 6, 8]) {
+      const step = points * 2 * power;
+      const bottom = Math.floor(low / step) * step;
+      const top = Math.ceil(high / step) * step;
+      const steps = (top - bottom) / step;
+      if (steps <= MOST_STEPS) {
+        return {
+          low: bottom,
+          high: top,
+          ticks: Array.from({ length: steps + 1 }, (_unused, index) => top - index * step),
+        };
       }
     }
   }
+}
+
+/** How far down the plot a value sits, from 0 at the top to 1 at the bottom, unclamped. */
+export function depthOf(halfPoints: number, scale: TimelineScale): number {
+  return (scale.high - halfPoints) / (scale.high - scale.low);
 }
