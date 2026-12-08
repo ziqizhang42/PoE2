@@ -17,7 +17,7 @@ export interface TimelineLook {
  * scrubber's range input: past the scale's numbers when they show.
  */
 export function plotSpan(look: TimelineLook): string {
-  return look.axis ? "left-7 w-[calc(100%-1.75rem)]" : "left-0 w-full";
+  return look.axis ? "left-9 w-[calc(100%-2.25rem)]" : "left-0 w-full";
 }
 
 export const DEFAULT_TIMELINE_LOOK: TimelineLook = {

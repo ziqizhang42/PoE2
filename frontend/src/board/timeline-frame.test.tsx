@@ -62,7 +62,7 @@ describe("TimelineFrame", () => {
   });
 
   it("starts a control laid over the plot past the numbers, when they show", () => {
-    expect(plotSpan(DEFAULT_TIMELINE_LOOK)).toContain("left-7");
+    expect(plotSpan(DEFAULT_TIMELINE_LOOK)).toContain("left-9");
     expect(plotSpan({ ...DEFAULT_TIMELINE_LOOK, axis: false })).toContain("left-0");
   });
 });

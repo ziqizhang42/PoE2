@@ -25,9 +25,9 @@ export function TimelineFrame({
 
   return (
     <div role="img" aria-label={label} className="flex h-30 gap-1">
-      {/* The numbers and the gap after them take the 1.75rem plotSpan skips. */}
+      {/* The numbers and the gap after them take the 2.25rem plotSpan skips. */}
       {look.axis ? (
-        <div aria-hidden="true" className="num relative w-6 shrink-0 text-[10px] leading-none">
+        <div aria-hidden="true" className="num relative w-8 shrink-0 text-sm leading-none">
           {scale.ticks.map((value) => (
             <span
               key={value}
