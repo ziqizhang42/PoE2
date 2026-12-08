@@ -50,7 +50,7 @@ import { gameAt, lockedPly, siblingPath } from "../move-tree/move-tree.ts";
 import { useMoveTree } from "../move-tree/use-move-tree.ts";
 import { isDecidedOnPoints } from "../outcome.ts";
 import { formatClock, formatTimeControl } from "../time-control.ts";
-import { formatVariant } from "../variant.ts";
+import { VariantChip } from "../variant-chip.tsx";
 import {
   evaluationsThrough,
   visibleAnalysisPointAt,
@@ -297,7 +297,7 @@ function Replay({ game }: { game: GameReplay }) {
                   : "Resigned"}
             </Chip>
             <Chip>{formatTimeControl(game.timeControl)}</Chip>
-            {isStandardVariant(variant) ? null : <Chip>{formatVariant(variant)}</Chip>}
+            {isStandardVariant(variant) ? null : <VariantChip variant={variant} />}
           </div>
         </div>
 

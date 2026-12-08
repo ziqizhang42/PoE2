@@ -35,6 +35,7 @@ import { Switch } from "../../ui/switch.tsx";
 import { BoardMarksControl } from "../board-marks/board-marks-control.tsx";
 import { MoveTreeCard } from "../move-tree/move-tree-card.tsx";
 import { gameAt, siblingPath } from "../move-tree/move-tree.ts";
+import { VariantChip } from "../variant-chip.tsx";
 import { formatVariant, sameVariant } from "../variant.ts";
 import { AnalysisBoard } from "./analysis-board.tsx";
 import { AnalysisControls } from "./analysis-controls.tsx";
@@ -207,7 +208,7 @@ function AnalysisRoom(props: {
               <span className="num">{game.moves.length}</span>&nbsp;/&nbsp;
               <span className="num">{cellCount(variant.boardSize)}</span>&nbsp;moves
             </Chip>
-            <Chip>{formatVariant(variant)}</Chip>
+            <VariantChip variant={variant} />
           </div>
         </div>
 

@@ -47,7 +47,7 @@ import { GameResultDialog } from "./game-result-dialog.tsx";
 import { ResignControl } from "./resign-control.tsx";
 import { ScoreReadout } from "./score-readout.tsx";
 import { formatTimeControl } from "../time-control.ts";
-import { formatVariant } from "../variant.ts";
+import { VariantChip } from "../variant-chip.tsx";
 
 const RESIGN_KEY = "resign";
 const WITHDRAW_KEY = "withdraw";
@@ -184,7 +184,7 @@ export function GamePage() {
               {game.rated ? "Rated" : "Casual"}
             </Chip>
             <Chip>{formatTimeControl(game.timeControl)}</Chip>
-            {isStandardVariant(game.variant) ? null : <Chip>{formatVariant(game.variant)}</Chip>}
+            {isStandardVariant(game.variant) ? null : <VariantChip variant={game.variant} />}
           </div>
         </div>
 
