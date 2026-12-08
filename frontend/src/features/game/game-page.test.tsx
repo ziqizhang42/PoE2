@@ -447,8 +447,20 @@ describe("GamePage", () => {
 
       expect(screen.queryByRole("region", { name: /Exponent ladder/ })).not.toBeInTheDocument();
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"exponentLadder":false}',
+        '{"exponentLadder":false,"timelineChart":"bars"}',
       );
+    });
+
+    it("draws the lead as a line once the settings choose one", async () => {
+      holding(runtime, playedGame(MIDGAME));
+      await openGame(runtime);
+
+      await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Line" }));
+      await userEvent.click(screen.getByRole("button", { name: "Done" }));
+
+      const strip = screen.getByRole("img", { name: /Who leads after each move/ });
+      expect(strip.querySelectorAll("[data-ply]")).toHaveLength(MIDGAME.length + 1);
     });
 
     it("draws the lead after each move, and says it in its label", async () => {

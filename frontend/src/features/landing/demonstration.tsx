@@ -2,6 +2,7 @@ import { CELL_COUNT, PLAYER_TWO_HANDICAP_HALF_POINTS } from "@poe2/rules";
 
 import { LeadLine, ScoreBlobs } from "../../board/score-blobs.tsx";
 import { Scrubber } from "../../board/scrubber.tsx";
+import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
 import { Button } from "../../ui/button.tsx";
 import { CARD, EYEBROW } from "../../ui/classes.ts";
 import { DemoBoard } from "./demo-board.tsx";
@@ -11,6 +12,7 @@ import { useDemoPlayback } from "./use-demo-playback.ts";
 export function Demonstration() {
   const playback = useDemoPlayback();
   const { frame } = playback;
+  const { timelineChart } = useDisplaySettings().settings;
 
   const scores = frame.scores;
 
@@ -30,6 +32,7 @@ export function Demonstration() {
           finalPly={playback.finalPly}
           boardFull={false}
           onSeek={playback.seek}
+          chart={timelineChart}
         />
       </div>
 

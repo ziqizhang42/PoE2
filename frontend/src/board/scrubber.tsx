@@ -4,6 +4,7 @@ import { HINT } from "../ui/classes.ts";
 import { formatHalfPoints } from "./half-points.ts";
 import { LeadStrip } from "./lead-strip.tsx";
 import { pointAt, type Progression } from "./progression.ts";
+import type { TimelineChart } from "./timeline-chart.ts";
 
 type ScrubberProps = {
   progression: Progression;
@@ -17,6 +18,8 @@ type ScrubberProps = {
   timeline?: ReactNode;
   /** Accessible value for a replacement timeline. Defaults to the board-score standing. */
   positionValueText?: string;
+  /** How the score lead strip draws; a replacement timeline takes its own. */
+  chart?: TimelineChart;
 };
 
 /** Native range input over the lead strip, retaining keyboard and AT behavior. */
@@ -29,6 +32,7 @@ export function Scrubber({
   onSeek,
   timeline,
   positionValueText,
+  chart = "bars",
 }: ScrubberProps) {
   const point = pointAt(progression, ply);
   const leader = point.marginHalfPoints === 0 ? "level" : `Player ${String(point.leader)} ahead`;
@@ -44,6 +48,7 @@ export function Scrubber({
             currentPly={ply}
             visibleThroughPly={completeScoreTimeline ? finalPly : ply}
             boardFull={boardFull && ply === finalPly}
+            chart={chart}
             {...(completeScoreTimeline ? { axisFinalPly: finalPly } : {})}
           />
         )}

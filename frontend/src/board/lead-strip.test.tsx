@@ -79,6 +79,21 @@ describe("LeadStrip", () => {
   });
 });
 
+describe("LeadStrip as a line", () => {
+  it("joins one point per move played so far, under the same label", () => {
+    const moves = squares(["d4", "a1", "d5", "a2"]);
+    const derived = progression(moves, STANDARD_VARIANT);
+
+    const { container } = render(
+      <LeadStrip progression={derived} currentPly={2} boardFull={false} chart="line" />,
+    );
+
+    expect(screen.getAllByRole("img")).toHaveLength(1);
+    expect(screen.getByRole("img")).toHaveAccessibleName(/after move 2/);
+    expect(container.querySelectorAll("[data-ply]")).toHaveLength(3);
+  });
+});
+
 describe("MoveLeadStrip", () => {
   it("replays the move list it is given rather than being told the answer", () => {
     const moves = squares(["d4", "a1", "d5", "a2"]);

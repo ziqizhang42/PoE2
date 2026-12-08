@@ -2,6 +2,7 @@ import { useMemo, type CSSProperties } from "react";
 
 import type { Square, Variant } from "@poe2/rules";
 
+import { LineTimeline } from "./line-timeline.tsx";
 import {
   describeProgression,
   lastPly,
@@ -9,6 +10,7 @@ import {
   progression,
   type Progression,
 } from "./progression.ts";
+import type { TimelineChart } from "./timeline-chart.ts";
 
 type LeadStripProps = {
   progression: Progression;
@@ -20,6 +22,7 @@ type LeadStripProps = {
   axisFinalPly?: number;
   /** True only when the current position is the full-board result. */
   boardFull: boolean;
+  chart?: TimelineChart;
 };
 
 const MIN_BAR_PERCENT = 8;
@@ -34,9 +37,24 @@ export function LeadStrip({
   visibleThroughPly = currentPly,
   axisFinalPly = progression.capacity,
   boardFull,
+  chart = "bars",
 }: LeadStripProps) {
   const description = describeProgression(progression, currentPly, boardFull);
   const renderedFinalPly = Math.max(currentPly, visibleThroughPly, axisFinalPly);
+
+  if (chart === "line") {
+    return (
+      <LineTimeline
+        label={description}
+        values={Array.from({ length: renderedFinalPly + 1 }, (_unused, ply) =>
+          // Future plies are absent, not tied.
+          ply > visibleThroughPly ? null : pointAt(progression, ply).marginHalfPoints,
+        )}
+        currentPly={currentPly}
+        peak={progression.peakHalfPoints}
+      />
+    );
+  }
 
   return (
     <div
@@ -63,14 +81,23 @@ export function MoveLeadStrip({
   moves,
   variant,
   boardFull,
+  chart = "bars",
 }: {
   moves: readonly Square[];
   variant: Variant;
   boardFull: boolean;
+  chart?: TimelineChart;
 }) {
   const derived = useMemo(() => progression(moves, variant), [moves, variant]);
 
-  return <LeadStrip progression={derived} currentPly={lastPly(derived)} boardFull={boardFull} />;
+  return (
+    <LeadStrip
+      progression={derived}
+      currentPly={lastPly(derived)}
+      boardFull={boardFull}
+      chart={chart}
+    />
+  );
 }
 
 type SegmentProps = {

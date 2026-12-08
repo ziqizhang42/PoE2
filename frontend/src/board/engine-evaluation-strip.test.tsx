@@ -21,6 +21,27 @@ describe("EngineEvaluationStrip", () => {
     expect(strip.children).toHaveLength(4);
   });
 
+  it("draws a point for each analyzed position as a line, under the same label", () => {
+    const { container } = render(
+      <EngineEvaluationStrip
+        evaluations={[1, -3, null, 0]}
+        currentPly={1}
+        finalPly={3}
+        axisFinalPly={5}
+        chart="line"
+      />,
+    );
+
+    const strip = screen.getByRole("img");
+    expect(strip).toHaveAccessibleName(/engine evaluation −1½, advantage orange/u);
+    const points = [...container.querySelectorAll("[data-ply]")].map((point) =>
+      point.getAttribute("data-ply"),
+    );
+    expect(points).toEqual(["0", "1", "3"]);
+    // The unanalyzed position breaks the line in two.
+    expect(container.querySelectorAll("polyline")).toHaveLength(2);
+  });
+
   it("distinguishes an even result from a position that has not been analyzed", () => {
     expect(engineEvaluationValueText([0, null], 0, 1)).toContain("evaluation 0, an even position");
     expect(engineEvaluationValueText([0, null], 1, 1)).toContain("engine evaluation not available");

@@ -74,7 +74,7 @@ export function GamePage() {
   const commands = useLiveCommands();
   const runner = useCommandRunner(describeMoveFailure);
   const boardMarks = useBoardMarks().chosen;
-  const ladderChosen = useDisplaySettings().settings.exponentLadder;
+  const { exponentLadder: ladderChosen, timelineChart } = useDisplaySettings().settings;
   const navigate = useNavigate();
   // Scope result dismissal to one game.
   const [resultClosed, setResultClosed] = useState<string | null>(null);
@@ -235,6 +235,7 @@ export function GamePage() {
                 moves={game.moves}
                 variant={game.variant}
                 boardFull={game.status === "finished" && game.outcome.reason === "board_full"}
+                chart={timelineChart}
               />
             </div>
           )}

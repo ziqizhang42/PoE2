@@ -1,3 +1,4 @@
+import { TIMELINE_CHARTS, type TimelineChart } from "../../board/timeline-chart.ts";
 import { localKeyValueStore, type KeyValueStore } from "../../theme/theme.ts";
 
 export const DISPLAY_SETTINGS_STORAGE_KEY = "poe2-display-settings";
@@ -6,9 +7,14 @@ export const DISPLAY_SETTINGS_STORAGE_KEY = "poe2-display-settings";
 export interface DisplaySettings {
   /** Whether the exponent ladder shows under the board. */
   readonly exponentLadder: boolean;
+  /** How the strip of leads or evaluations under the board draws each move. */
+  readonly timelineChart: TimelineChart;
 }
 
-export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = { exponentLadder: true };
+export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
+  exponentLadder: true,
+  timelineChart: "bars",
+};
 
 export interface DisplaySettingsStorage {
   read(): DisplaySettings | null;
@@ -22,11 +28,13 @@ function readSettings(value: unknown): DisplaySettings | null {
   }
   const stored = value as Record<string, unknown>;
   const exponentLadder = stored["exponentLadder"];
+  const timelineChart = TIMELINE_CHARTS.find((chart) => chart === stored["timelineChart"]);
   return {
     exponentLadder:
       typeof exponentLadder === "boolean"
         ? exponentLadder
         : DEFAULT_DISPLAY_SETTINGS.exponentLadder,
+    timelineChart: timelineChart ?? DEFAULT_DISPLAY_SETTINGS.timelineChart,
   };
 }
 

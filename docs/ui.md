@@ -90,7 +90,7 @@ Interactive behavior must remain usable without a pointer:
 
 Theme bootstrap in [`index.html`](../frontend/index.html) must remain behaviorally aligned with the React theme provider.
 
-The gear in the top bar opens the settings: what the board draws and whether the exponent ladder shows. Each change applies at once and is kept in this browser's local storage, never on the server. Rated games draw neither board aid, whatever is chosen. The settings dialog is portalled to `document.body`, because the top bar's backdrop blur would otherwise contain its fixed overlay.
+The gear in the top bar opens the settings: what the board draws, whether the timeline under the board draws bars or a line, and whether the exponent ladder shows. Components in `board/` take the chart as a prop rather than reading the settings themselves. Each change applies at once and is kept in this browser's local storage, never on the server. Rated games draw neither board aid, whatever is chosen. The settings dialog is portalled to `document.body`, because the top bar's backdrop blur would otherwise contain its fixed overlay.
 
 ## Tests
 

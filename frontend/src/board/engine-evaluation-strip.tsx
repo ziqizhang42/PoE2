@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 
 import { describeEngineEvaluations } from "./engine-evaluation.ts";
+import { LineTimeline } from "./line-timeline.tsx";
+import type { TimelineChart } from "./timeline-chart.ts";
 
 type EngineEvaluationStripProps = {
   /** Signed half-points normalized to Player 1, indexed by line ply. */
@@ -9,6 +11,7 @@ type EngineEvaluationStripProps = {
   finalPly: number;
   /** Last ply on the horizontal axis. */
   axisFinalPly: number;
+  chart?: TimelineChart;
 };
 
 const MIN_BAR_PERCENT = 8;
@@ -19,15 +22,30 @@ export function EngineEvaluationStrip({
   currentPly,
   finalPly,
   axisFinalPly,
+  chart = "bars",
 }: EngineEvaluationStripProps) {
   const available = evaluations.slice(0, finalPly + 1).filter(isEvaluation);
   const peak = Math.max(1, ...available.map((evaluation) => Math.abs(evaluation)));
   const renderedFinalPly = Math.max(finalPly, axisFinalPly);
+  const label = describeEngineEvaluations(evaluations, currentPly, finalPly);
+
+  if (chart === "line") {
+    return (
+      <LineTimeline
+        label={label}
+        values={Array.from({ length: renderedFinalPly + 1 }, (_unused, ply) =>
+          ply <= finalPly ? (evaluations[ply] ?? null) : null,
+        )}
+        currentPly={currentPly}
+        peak={peak}
+      />
+    );
+  }
 
   return (
     <div
       role="img"
-      aria-label={describeEngineEvaluations(evaluations, currentPly, finalPly)}
+      aria-label={label}
       className="relative flex h-16 gap-px rounded-sm bg-sunken px-1 py-1"
     >
       <span aria-hidden="true" className="absolute inset-x-1 top-1/2 h-px bg-line" />

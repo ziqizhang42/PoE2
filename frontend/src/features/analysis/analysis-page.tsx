@@ -113,7 +113,7 @@ function AnalysisRoom(props: {
   const [boardSettingsOpen, setBoardSettingsOpen] = useState(false);
   const boardSettingsId = useId();
   const [selectedRank, setSelectedRank] = useState(1);
-  const showLadder = useDisplaySettings().settings.exponentLadder;
+  const { exponentLadder: showLadder, timelineChart } = useDisplaySettings().settings;
   // While a clicked line plays out, the search waits for its final position.
   const shownEngineState: EngineAnalysisState = !engineReady
     ? { status: "unavailable" }
@@ -248,6 +248,7 @@ function AnalysisRoom(props: {
               boardFull={finished}
               completeScoreTimeline
               onSeek={control.seek}
+              chart={timelineChart}
               {...(hasEngineEvaluations
                 ? {
                     timeline: (
@@ -256,6 +257,7 @@ function AnalysisRoom(props: {
                         currentPly={currentPly}
                         finalPly={finalPly}
                         axisFinalPly={finalPly}
+                        chart={timelineChart}
                       />
                     ),
                     positionValueText: engineEvaluationValueText(

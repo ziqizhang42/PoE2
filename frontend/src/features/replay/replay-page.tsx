@@ -144,7 +144,7 @@ function Replay({ game }: { game: GameReplay }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [continuousPositionAnalysis, setContinuousPositionAnalysis] = useState(false);
   const [selectedRank, setSelectedRank] = useState(1);
-  const showLadder = useDisplaySettings().settings.exponentLadder;
+  const { exponentLadder: showLadder, timelineChart } = useDisplaySettings().settings;
   const branchFinished = !onGame && isGameOver(position);
   const branchState: EngineAnalysisState = !engineReady
     ? { status: "unavailable" }
@@ -350,6 +350,7 @@ function Replay({ game }: { game: GameReplay }) {
               boardFull={finalPly === cellCount(variant.boardSize)}
               completeScoreTimeline
               onSeek={explore.seek}
+              chart={timelineChart}
               {...(hasEngineEvaluations
                 ? {
                     timeline: (
@@ -358,6 +359,7 @@ function Replay({ game }: { game: GameReplay }) {
                         currentPly={ply}
                         finalPly={finalPly}
                         axisFinalPly={finalPly}
+                        chart={timelineChart}
                       />
                     ),
                     positionValueText: engineEvaluationValueText(engineEvaluations, ply, finalPly),
