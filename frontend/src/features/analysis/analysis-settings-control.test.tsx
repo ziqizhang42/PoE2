@@ -2,12 +2,20 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { AnalysisSettingsDialog } from "./analysis-settings-control.tsx";
+import { AnalysisSettingsDialog, type LoadedEngineSource } from "./analysis-settings-control.tsx";
 import {
   ANALYSIS_TIME_CHOICES,
   DEFAULT_ENGINE_SETTINGS,
+  HASH_SIZES_MB,
   MAX_ANALYSIS_TIME_MS,
 } from "./analysis-settings.ts";
+import type { LoadedEngine } from "./engine-worker-protocol.ts";
+
+const EIGHT_THREADS = { maxThreads: 8 } as const;
+
+function engineThatGot(loaded: LoadedEngine | null): LoadedEngineSource {
+  return { loadedEngine: () => loaded, subscribe: () => () => {} };
+}
 
 describe("AnalysisSettingsDialog", () => {
   it("presents Multi-PV count with the two time budgets", () => {
@@ -57,10 +65,124 @@ describe("AnalysisSettingsDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(onSave).toHaveBeenCalledWith({
+      ...DEFAULT_ENGINE_SETTINGS,
       candidateCount: 5,
       liveAnalysisTimeMs: MAX_ANALYSIS_TIME_MS,
       gameAnalysisTimeMs: 20_000,
     });
+  });
+
+  it("offers threads up to what the page allows and the table in powers of two", async () => {
+    const onSave = vi.fn();
+    render(
+      <AnalysisSettingsDialog
+        settings={DEFAULT_ENGINE_SETTINGS}
+        onSave={onSave}
+        onDismiss={vi.fn()}
+        threadSupport={EIGHT_THREADS}
+        engine={engineThatGot(null)}
+      />,
+    );
+
+    const threads = screen.getByRole("slider", { name: "Threads" });
+    const table = screen.getByRole("slider", { name: "Search table" });
+    expect(threads).toHaveValue("0");
+    expect(threads).toHaveAttribute("max", "7");
+    expect(threads).toHaveAttribute("aria-valuetext", "1 thread");
+    expect(table).toHaveAttribute("max", String(HASH_SIZES_MB.length - 1));
+    expect(table).toHaveAttribute("aria-valuetext", "64 megabytes");
+    expect(table).toHaveAccessibleDescription(/The engine takes 80 MB in all\./u);
+
+    fireEvent.change(threads, { target: { value: "3" } });
+    fireEvent.change(table, { target: { value: String(HASH_SIZES_MB.indexOf(256)) } });
+
+    expect(threads).toHaveAttribute("aria-valuetext", "4 threads");
+    expect(table).toHaveAttribute("aria-valuetext", "256 megabytes");
+    expect(table).toHaveAccessibleDescription(/The engine takes 278 MB in all\./u);
+    fireEvent.change(table, { target: { value: String(HASH_SIZES_MB.length - 1) } });
+    expect(table).toHaveAttribute("aria-valuetext", "1 gigabyte");
+    expect(screen.getAllByText("1 GB")).toHaveLength(2);
+    fireEvent.change(table, { target: { value: String(HASH_SIZES_MB.indexOf(256)) } });
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).toHaveBeenCalledWith({ ...DEFAULT_ENGINE_SETTINGS, threads: 4, hashMb: 256 });
+    expect(screen.queryByText(/The engine is running/u)).not.toBeInTheDocument();
+  });
+
+  it("shows saved threads beyond what this page allows as its most", () => {
+    render(
+      <AnalysisSettingsDialog
+        settings={{ ...DEFAULT_ENGINE_SETTINGS, threads: 12 }}
+        onSave={vi.fn()}
+        onDismiss={vi.fn()}
+        threadSupport={EIGHT_THREADS}
+        engine={engineThatGot(null)}
+      />,
+    );
+
+    expect(screen.getByRole("slider", { name: "Threads" })).toHaveAttribute(
+      "aria-valuetext",
+      "8 threads",
+    );
+  });
+
+  it("explains why the engine has one thread where the page allows no more", () => {
+    render(
+      <AnalysisSettingsDialog
+        settings={{ ...DEFAULT_ENGINE_SETTINGS, threads: 4 }}
+        onSave={vi.fn()}
+        onDismiss={vi.fn()}
+        threadSupport={{
+          maxThreads: 1,
+          code: "not_cross_origin_isolated",
+          reason: "the page is not cross-origin isolated",
+        }}
+        engine={engineThatGot(null)}
+      />,
+    );
+
+    expect(screen.queryByRole("slider", { name: "Threads" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Threads" })).toBeInTheDocument();
+    expect(screen.getByText("1 thread")).toBeInTheDocument();
+    expect(screen.getByText(/served without the headers/u)).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Search table" })).toHaveAccessibleDescription(
+      /The engine takes 80 MB in all\./u,
+    );
+  });
+
+  it("says what the running engine got, and why when it is less", () => {
+    const { rerender } = render(
+      <AnalysisSettingsDialog
+        settings={{ ...DEFAULT_ENGINE_SETTINGS, threads: 4 }}
+        onSave={vi.fn()}
+        onDismiss={vi.fn()}
+        threadSupport={EIGHT_THREADS}
+        engine={engineThatGot({ threads: 4, hashMb: 64, maxThreads: 8, fallback: null })}
+      />,
+    );
+    expect(
+      screen.getByText("The engine is running on 4 threads with a 64 MB table."),
+    ).toBeInTheDocument();
+
+    rerender(
+      <AnalysisSettingsDialog
+        settings={{ ...DEFAULT_ENGINE_SETTINGS, threads: 4 }}
+        onSave={vi.fn()}
+        onDismiss={vi.fn()}
+        threadSupport={EIGHT_THREADS}
+        engine={engineThatGot({
+          threads: 1,
+          hashMb: 64,
+          maxThreads: 8,
+          fallback: "threads_failed",
+        })}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "The browser would not start the engine's extra threads, so it is running on 1 thread with a 64 MB table.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("dismisses without saving a changed draft", async () => {

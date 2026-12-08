@@ -1,12 +1,43 @@
 import type { AnalysisRequest, AnalysisResponse, AnalysisSuccess } from "@poe2/engine-wasm";
 
+import type { HashMb } from "./analysis-settings.ts";
+
+/**
+ * What a 7×7 engine is created with. Both are fixed for the engine's life, so
+ * changing either means a new engine. The 5×5 engine ignores them.
+ */
+export interface EngineOptions {
+  readonly threads: number;
+  readonly hashMb: HashMb;
+}
+
+/** Why an engine has less than its options asked for. */
+export type EngineFallback = "threads_failed" | "out_of_memory";
+
+/** What the Worker's engine really has, from `engine.info`. */
+export interface LoadedEngine {
+  readonly threads: number;
+  /** MiB; 0 for an engine without the 7×7 board. */
+  readonly hashMb: number;
+  /** The most threads this browser and page allow. */
+  readonly maxThreads: number;
+  readonly fallback: EngineFallback | null;
+}
+
 export type EngineWorkerCommand = {
   readonly type: "analyze";
   readonly requestId: number;
   readonly request: AnalysisRequest;
+  readonly engine: EngineOptions;
 };
 
 export type EngineWorkerEvent =
+  | {
+      /** Sent once the Worker has created an engine, before the request that needed it starts. */
+      readonly type: "loaded";
+      readonly requestId: number;
+      readonly engine: LoadedEngine;
+    }
   | { readonly type: "started"; readonly requestId: number }
   | {
       readonly type: "progress";

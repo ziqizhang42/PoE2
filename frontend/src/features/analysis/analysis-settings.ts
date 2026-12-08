@@ -28,10 +28,24 @@ export type AnalysisTimeMs = (typeof ANALYSIS_TIME_CHOICES)[number]["timeMs"];
 
 export const MAX_ANALYSIS_TIME_MS: AnalysisTimeMs = 43_200_000;
 
+/** The 7×7 search table's sizes, in MiB: the engine rounds any other size down to one of these. */
+export const HASH_SIZES_MB = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024] as const;
+export type HashMb = (typeof HASH_SIZES_MB)[number];
+
+/** The engine starts no more threads than this, whatever the device has. */
+export const MAX_ENGINE_THREADS = 16;
+
 export interface EngineSettings {
   readonly candidateCount: CandidateCount;
   readonly liveAnalysisTimeMs: AnalysisTimeMs;
   readonly gameAnalysisTimeMs: AnalysisTimeMs;
+  /**
+   * Threads asked of the 7×7 engine. It gets at most what the browser allows,
+   * and the 5×5 board, which is solved, always runs on one.
+   */
+  readonly threads: number;
+  /** The 7×7 search table. The 5×5 board does not use it. */
+  readonly hashMb: HashMb;
 }
 
 /** Request settings at the engine boundary. */
@@ -44,6 +58,8 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   candidateCount: 1,
   liveAnalysisTimeMs: 1_000,
   gameAnalysisTimeMs: 1_000,
+  threads: 1,
+  hashMb: 64,
 };
 
 export const DEFAULT_POSITION_ANALYSIS_SETTINGS: PositionAnalysisSettings = {
@@ -92,16 +108,40 @@ export function isCandidateCount(value: unknown): value is CandidateCount {
   return CANDIDATE_COUNTS.some((candidate) => candidate === value);
 }
 
+export function isEngineThreads(value: unknown): value is number {
+  return (
+    Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_ENGINE_THREADS
+  );
+}
+
+export function isHashMb(value: unknown): value is HashMb {
+  return HASH_SIZES_MB.some((size) => size === value);
+}
+
+/**
+ * The memory a 7×7 engine takes when it is created, in MiB, as the package
+ * documents it: 16 for the engine, the table, and 2 for each thread after the
+ * first.
+ */
+export function engineMemoryMb(threads: number, hashMb: HashMb): number {
+  return 16 + hashMb + 2 * (threads - 1);
+}
+
 function readEngineSettings(value: unknown): EngineSettings | null {
   if (typeof value !== "object" || value === null) {
     return null;
   }
   const candidate = value as Partial<EngineSettings>;
-  const candidateCount = candidate.candidateCount === undefined ? 1 : candidate.candidateCount;
+  // Settings saved before a field existed take its default.
+  const candidateCount = candidate.candidateCount ?? DEFAULT_ENGINE_SETTINGS.candidateCount;
+  const threads = candidate.threads ?? DEFAULT_ENGINE_SETTINGS.threads;
+  const hashMb = candidate.hashMb ?? DEFAULT_ENGINE_SETTINGS.hashMb;
   if (
     !isCandidateCount(candidateCount) ||
     !isAnalysisTimeMs(candidate.liveAnalysisTimeMs) ||
-    !isAnalysisTimeMs(candidate.gameAnalysisTimeMs)
+    !isAnalysisTimeMs(candidate.gameAnalysisTimeMs) ||
+    !isEngineThreads(threads) ||
+    !isHashMb(hashMb)
   ) {
     return null;
   }
@@ -109,6 +149,8 @@ function readEngineSettings(value: unknown): EngineSettings | null {
     candidateCount,
     liveAnalysisTimeMs: candidate.liveAnalysisTimeMs,
     gameAnalysisTimeMs: candidate.gameAnalysisTimeMs,
+    threads,
+    hashMb,
   };
 }
 

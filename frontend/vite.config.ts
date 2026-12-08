@@ -1,11 +1,33 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin, type PreviewServer, type ViteDevServer } from "vite";
 
 const backendOrigin = process.env["BACKEND_ORIGIN"] ?? "http://127.0.0.1:3000";
 
+/**
+ * The engine's threads need a cross-origin isolated page, as Caddy serves it in
+ * production (caddy/site.caddy). Set here rather than in `server.headers`,
+ * which leaves 304 responses without them, and Safari then refuses the threads.
+ */
+function crossOriginIsolation(): Plugin {
+  const isolate = (server: ViteDevServer | PreviewServer) => {
+    server.middlewares.use((_request, response, next) => {
+      response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+      response.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+      next();
+    });
+  };
+  return {
+    name: "poe2-cross-origin-isolation",
+    configureServer: isolate,
+    configurePreviewServer: isolate,
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), crossOriginIsolation()],
+  // The engine's threads are module Workers, tested with ES-module bundles.
+  worker: { format: "es" },
   server: {
     port: 5173,
     proxy: {

@@ -196,6 +196,8 @@ play.example.com {
 }
 ```
 
+Pass PoE2's response headers through unchanged. In particular, `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` must reach the browser on every response, 304 Not Modified included, or the analysis engine runs on one thread. A front Caddy passes them by default.
+
 PoE2's Caddy trusts `X-Forwarded-For` only from private addresses, such as the front proxy's Docker network address, and passes the backend a single resolved client address. The front proxy must therefore put the real visitor address at the end of `X-Forwarded-For`. A front Caddy does this by default. Behind a CDN, configure the front proxy to trust the CDN's published address ranges, or every visitor arrives as a CDN address and shares one rate-limit bucket.
 
 The backend still sees exactly one trusted hop, PoE2's Caddy, so `TRUST_PROXY_HOPS` stays `1` in both modes.

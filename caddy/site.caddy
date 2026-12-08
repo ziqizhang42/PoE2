@@ -8,9 +8,14 @@ log {
 
 encode zstd gzip
 
+# Every response, 304 Not Modified included, isolates the page across origins,
+# which the analysis engine's threads need. The site loads nothing from other
+# origins and opens no other origin's windows, which these would block.
 header {
 	-X-Powered-By
 	-Server
+	Cross-Origin-Embedder-Policy "require-corp"
+	Cross-Origin-Opener-Policy "same-origin"
 	Permissions-Policy "camera=(), geolocation=(), microphone=()"
 	Referrer-Policy "strict-origin-when-cross-origin"
 	Strict-Transport-Security "max-age=31536000"

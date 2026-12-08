@@ -5,7 +5,13 @@ import type {
   BoardSize,
 } from "@poe2/engine-wasm";
 
-import type { EngineWorkerCommand, EngineWorkerEvent } from "./engine-worker-protocol.ts";
+import { DEFAULT_ENGINE_SETTINGS } from "./analysis-settings.ts";
+import type {
+  EngineOptions,
+  EngineWorkerCommand,
+  EngineWorkerEvent,
+  LoadedEngine,
+} from "./engine-worker-protocol.ts";
 
 export interface EngineSearchCallbacks {
   readonly onStarted: () => void;
@@ -30,6 +36,11 @@ interface Search {
 
 type WorkerFactory = () => Worker;
 
+export const DEFAULT_ENGINE_OPTIONS: EngineOptions = {
+  threads: DEFAULT_ENGINE_SETTINGS.threads,
+  hashMb: DEFAULT_ENGINE_SETTINGS.hashMb,
+};
+
 /**
  * Owns the analysis Workers for this tab: one engine per board size, each
  * started the first time its board is analyzed, and one live search at a time.
@@ -37,12 +48,42 @@ type WorkerFactory = () => Worker;
 export class BrowserEngineClient implements AnalysisEngineClient {
   readonly #createWorker: WorkerFactory;
   readonly #engines = new Map<BoardSize, EngineWorker>();
+  readonly #listeners = new Set<() => void>();
   #current: { readonly engine: EngineWorker; readonly requestId: number } | null = null;
   #nextRequestId = 1;
+  #options: EngineOptions = DEFAULT_ENGINE_OPTIONS;
+  #loaded: LoadedEngine | null = null;
 
   constructor(createWorker: WorkerFactory = createBrowserWorker) {
     this.#createWorker = createWorker;
   }
+
+  /**
+   * Sets the threads and table size of the 7×7 engine. An engine has them for
+   * life, so a change ends the 7×7 engine; its live search, if it has one,
+   * starts again on a new engine. The 5×5 engine has neither and carries on.
+   */
+  configure(options: EngineOptions): void {
+    if (options.threads === this.#options.threads && options.hashMb === this.#options.hashMb) {
+      return;
+    }
+    this.#options = options;
+    this.#publishLoaded(null);
+    this.#engines.get(7)?.restart();
+  }
+
+  /**
+   * What the latest 7×7 engine got for the current options, which can be less
+   * than they ask; null until one has been created with them.
+   */
+  readonly loadedEngine = (): LoadedEngine | null => this.#loaded;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  };
 
   analyze(request: AnalysisRequest, callbacks: EngineSearchCallbacks): EngineSearchHandle {
     if (this.#current !== null) {
@@ -87,17 +128,44 @@ export class BrowserEngineClient implements AnalysisEngineClient {
       // Worker is the way to stop it, and a new 7×7 engine is ready at once.
       // The 5×5 engine takes seconds to unpack its table but answers any
       // position in seconds, so a search it no longer needs is left to finish.
-      engine = new EngineWorker(this.#createWorker, boardSize === 7);
+      const sevenBySeven = boardSize === 7;
+      engine = new EngineWorker({
+        createWorker: this.#createWorker,
+        endsToCancel: sevenBySeven,
+        options: () => this.#options,
+        onLoaded: sevenBySeven
+          ? (loaded) => {
+              this.#publishLoaded(loaded);
+            }
+          : () => {},
+      });
       this.#engines.set(boardSize, engine);
     }
     return engine;
   }
+
+  #publishLoaded(loaded: LoadedEngine | null): void {
+    if (loaded === this.#loaded) {
+      return;
+    }
+    this.#loaded = loaded;
+    for (const listener of this.#listeners) {
+      listener();
+    }
+  }
+}
+
+interface EngineWorkerSetup {
+  readonly createWorker: WorkerFactory;
+  readonly endsToCancel: boolean;
+  /** Read for each search, so a new Worker gets the options current then. */
+  readonly options: () => EngineOptions;
+  readonly onLoaded: (loaded: LoadedEngine) => void;
 }
 
 /** One Worker, holding one engine, that runs one search at a time. */
 class EngineWorker {
-  readonly #createWorker: WorkerFactory;
-  readonly #endsToCancel: boolean;
+  readonly #setup: EngineWorkerSetup;
   #worker: Worker | null = null;
   /** The search whose callbacks are live, whether it is running or waiting. */
   #active: Search | null = null;
@@ -106,9 +174,8 @@ class EngineWorker {
   /** The search to send once the Worker is free. */
   #waiting: Search | null = null;
 
-  constructor(createWorker: WorkerFactory, endsToCancel: boolean) {
-    this.#createWorker = createWorker;
-    this.#endsToCancel = endsToCancel;
+  constructor(setup: EngineWorkerSetup) {
+    this.#setup = setup;
   }
 
   start(search: Search): void {
@@ -128,7 +195,7 @@ class EngineWorker {
     if (this.#waiting?.requestId === requestId) {
       this.#waiting = null;
     }
-    if (this.#endsToCancel) {
+    if (this.#setup.endsToCancel) {
       // analyze() is synchronous inside the Worker, so ending it is the only
       // way to interrupt a deadline that has not expired yet.
       this.#stop();
@@ -154,6 +221,7 @@ class EngineWorker {
         type: "analyze",
         requestId: search.requestId,
         request: search.request,
+        engine: this.#setup.options(),
       };
       worker.postMessage(command);
       this.#running = search.requestId;
@@ -164,7 +232,7 @@ class EngineWorker {
   }
 
   #startWorker(): Worker {
-    const worker = this.#createWorker();
+    const worker = this.#setup.createWorker();
     worker.onmessage = (event: MessageEvent<EngineWorkerEvent>) => {
       this.#receive(event.data);
     };
@@ -184,6 +252,11 @@ class EngineWorker {
   }
 
   #receive(event: EngineWorkerEvent): void {
+    if (event.type === "loaded") {
+      // A fact about the engine, whichever search it was created for.
+      this.#setup.onLoaded(event.engine);
+      return;
+    }
     if (
       (event.type === "result" || event.type === "failure") &&
       event.requestId === this.#running

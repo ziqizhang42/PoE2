@@ -46,6 +46,7 @@ describe("BrowserEngineClient", () => {
       type: "analyze",
       requestId: 1,
       request: { moves: [], searchTimeMs: 1_000, multiPv: 1 },
+      engine: { threads: 1, hashMb: 64 },
     });
 
     worker.emit({ type: "started", requestId: 1 });
@@ -159,10 +160,85 @@ describe("BrowserEngineClient", () => {
         type: "analyze",
         requestId: 3,
         request: { moves: ["b1"], searchTimeMs: 1_000, boardSize: 5 },
+        engine: { threads: 1, hashMb: 64 },
       },
     ]);
 
     workers[2]?.emit({ type: "result", requestId: 3, response: engineSuccess("c3") });
     expect(live.onResult).toHaveBeenCalledOnce();
+  });
+
+  it("ends the 7×7 engine for new options, running its live search on a new one", () => {
+    const workers: FakeWorker[] = [];
+    const client = new BrowserEngineClient(() => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker as unknown as Worker;
+    });
+    const live = callbacks();
+
+    client.analyze({ moves: ["a1"], searchTimeMs: 1_000, boardSize: 5 }, callbacks());
+    client.analyze({ moves: [], searchTimeMs: 20_000 }, live);
+    client.configure({ threads: 1, hashMb: 64 });
+    expect(workers).toHaveLength(2);
+
+    client.configure({ threads: 4, hashMb: 256 });
+
+    // The 5×5 engine has neither option, so its search carries on.
+    expect(workers[0]?.terminate).not.toHaveBeenCalled();
+    expect(workers[1]?.terminate).toHaveBeenCalledOnce();
+    expect(workers[2]?.posted).toEqual([
+      {
+        type: "analyze",
+        requestId: 2,
+        request: { moves: [], searchTimeMs: 20_000 },
+        engine: { threads: 4, hashMb: 256 },
+      },
+    ]);
+    workers[2]?.emit({ type: "result", requestId: 2, response: engineSuccess("c3") });
+    expect(live.onResult).toHaveBeenCalledOnce();
+  });
+
+  it("publishes what the 7×7 engine got until the options change", () => {
+    const workers: FakeWorker[] = [];
+    const client = new BrowserEngineClient(() => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker as unknown as Worker;
+    });
+    const listener = vi.fn();
+    const unsubscribe = client.subscribe(listener);
+    const got = { threads: 1, hashMb: 64, maxThreads: 8, fallback: "threads_failed" } as const;
+
+    client.configure({ threads: 4, hashMb: 64 });
+    listener.mockClear();
+    expect(client.loadedEngine()).toBeNull();
+    client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
+    workers[0]?.emit({ type: "loaded", requestId: 1, engine: got });
+    expect(client.loadedEngine()).toEqual(got);
+    expect(listener).toHaveBeenCalledOnce();
+
+    // A 5×5 engine says nothing about the 7×7 one.
+    client.analyze({ moves: ["a1"], searchTimeMs: 1_000, boardSize: 5 }, callbacks());
+    workers[1]?.emit({
+      type: "loaded",
+      requestId: 2,
+      engine: { threads: 1, hashMb: 0, maxThreads: 8, fallback: null },
+    });
+    expect(client.loadedEngine()).toEqual(got);
+
+    // Ending the engine keeps what it got: the same options get the same again.
+    client.restart();
+    expect(client.loadedEngine()).toEqual(got);
+
+    client.configure({ threads: 2, hashMb: 64 });
+    expect(client.loadedEngine()).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    unsubscribe();
+    client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
+    workers.at(-1)?.emit({ type: "loaded", requestId: 4, engine: { ...got, threads: 2 } });
+    expect(client.loadedEngine()).toMatchObject({ threads: 2 });
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });

@@ -428,7 +428,6 @@ describe("replay screen", () => {
       const dialog = screen.getByRole("dialog", { name: "Engine settings" });
       expect(within(dialog).getByRole("combobox", { name: "Candidate lines" })).toHaveValue("1");
       expect(within(dialog).getAllByRole("option")).toHaveLength(5);
-      expect(within(dialog).getAllByRole("slider")).toHaveLength(2);
       expect(within(dialog).getByRole("slider", { name: "Live analysis time" })).toHaveValue("0");
       expect(
         within(dialog).getByRole("slider", { name: "Game analysis time per move" }),

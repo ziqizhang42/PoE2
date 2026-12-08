@@ -1,21 +1,33 @@
-import { useId, useState, type CSSProperties } from "react";
+import {
+  threadSupport as browserThreadSupport,
+  type NoThreadsCode,
+  type ThreadSupport,
+} from "@poe2/engine-wasm";
+import { useId, useState, useSyncExternalStore, type CSSProperties } from "react";
 
 import { Button } from "../../ui/button.tsx";
 import { ICON_BUTTON, ICON_BUTTON_IDLE } from "../../ui/classes.ts";
 import { RestartIcon } from "../../ui/icons.tsx";
 import { Modal } from "../../ui/modal.tsx";
-import { browserEngineClient } from "./browser-engine-client.ts";
+import { browserEngineClient, type BrowserEngineClient } from "./browser-engine-client.ts";
 import {
   ANALYSIS_TIME_CHOICES,
   analysisTimeAt,
   analysisTimeIndex,
   CANDIDATE_COUNTS,
+  engineMemoryMb,
   formatAnalysisTime,
+  HASH_SIZES_MB,
   isCandidateCount,
   MAX_ANALYSIS_TIME_MS,
   type AnalysisTimeMs,
   type EngineSettings,
+  type HashMb,
 } from "./analysis-settings.ts";
+import type { LoadedEngine } from "./engine-worker-protocol.ts";
+
+/** Where the dialog learns what the running engine really has. */
+export type LoadedEngineSource = Pick<BrowserEngineClient, "loadedEngine" | "subscribe">;
 
 export function AnalysisSettingsDialog({
   dialogId,
@@ -25,17 +37,26 @@ export function AnalysisSettingsDialog({
   onRestart = () => {
     browserEngineClient.restart();
   },
+  threadSupport,
+  engine = browserEngineClient,
 }: {
   readonly dialogId?: string;
   readonly settings: EngineSettings;
   readonly onSave: (settings: EngineSettings) => void;
   readonly onDismiss: () => void;
   readonly onRestart?: () => void;
+  /** What this page allows; the browser's own answer when left out. */
+  readonly threadSupport?: ThreadSupport;
+  readonly engine?: LoadedEngineSource;
 }) {
   const titleId = useId();
   const candidateId = useId();
   const candidateDescriptionId = useId();
   const [draft, setDraft] = useState(settings);
+  const [support] = useState(() => threadSupport ?? browserThreadSupport());
+  const loaded = useSyncExternalStore(engine.subscribe, engine.loadedEngine);
+  // The engine takes no more than the browser allows, whatever was saved.
+  const threads = Math.min(draft.threads, support.maxThreads);
 
   return (
     <Modal
@@ -103,6 +124,26 @@ export function AnalysisSettingsDialog({
               setDraft({ ...draft, gameAnalysisTimeMs });
             }}
           />
+          <ThreadsSlider
+            value={threads}
+            support={support}
+            onChange={(next) => {
+              setDraft({ ...draft, threads: next });
+            }}
+          />
+          <StepSlider
+            label="Search table"
+            note={`Memory the 7×7 search remembers positions in. The engine takes ${formatMegabytes(engineMemoryMb(threads, draft.hashMb))} in all.`}
+            index={HASH_SIZES_MB.indexOf(draft.hashMb)}
+            maximum={HASH_SIZES_MB.length - 1}
+            visibleValue={formatMegabytes(draft.hashMb)}
+            accessibleValue={formatMegabytes(draft.hashMb, "long")}
+            ends={[formatMegabytes(HASH_SIZES_MB[0]), formatMegabytes(MAX_HASH_MB)]}
+            onChange={(index) => {
+              setDraft({ ...draft, hashMb: hashMbAt(index) });
+            }}
+          />
+          {loaded === null ? null : <LoadedEngineNote loaded={loaded} />}
         </div>
 
         {/* Drawn in the corner, but after the settings in tab order, so the
@@ -169,13 +210,117 @@ function AnalysisTimeSlider({
   readonly perMove?: boolean;
   readonly onChange: (value: AnalysisTimeMs) => void;
 }) {
-  const inputId = useId();
-  const index = analysisTimeIndex(value);
-  const maximum = ANALYSIS_TIME_CHOICES.length - 1;
   const visibleTime =
     value === MAX_ANALYSIS_TIME_MS ? formatAnalysisTime(value) : formatAnalysisTime(value, "short");
-  const visibleValue = `${visibleTime}${perMove ? " / move" : ""}`;
-  const accessibleValue = `${formatAnalysisTime(value)}${perMove ? " per move" : ""}`;
+
+  return (
+    <StepSlider
+      label={label}
+      index={analysisTimeIndex(value)}
+      maximum={ANALYSIS_TIME_CHOICES.length - 1}
+      visibleValue={`${visibleTime}${perMove ? " / move" : ""}`}
+      accessibleValue={`${formatAnalysisTime(value)}${perMove ? " per move" : ""}`}
+      ends={["1 sec", perMove ? "12 hours / move" : "12 hours"]}
+      onChange={(index) => {
+        onChange(analysisTimeAt(index));
+      }}
+    />
+  );
+}
+
+const NO_THREADS_NOTES: Record<NoThreadsCode, string> = {
+  not_cross_origin_isolated:
+    "This page was served without the headers that let the engine start threads, so it searches on one.",
+  no_shared_memory:
+    "This browser cannot share memory between threads, so the engine searches on one.",
+  no_webassembly_threads:
+    "This browser cannot run the engine on threads, so the engine searches on one.",
+  no_workers: "This browser cannot start the engine's threads, so the engine searches on one.",
+  one_processor: "This device reports a single processor, so the engine searches on one thread.",
+};
+
+function ThreadsSlider({
+  value,
+  support,
+  onChange,
+}: {
+  readonly value: number;
+  readonly support: ThreadSupport;
+  readonly onChange: (threads: number) => void;
+}) {
+  const label = "Threads";
+  const max = support.maxThreads;
+  if (support.code !== undefined || max < 2) {
+    return (
+      <section className="rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
+        <div className="flex items-baseline justify-between gap-4">
+          <h3 className="font-display text-sm font-semibold text-ink">{label}</h3>
+          <span className="num shrink-0 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink">
+            1 thread
+          </span>
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-ink-3">
+          {NO_THREADS_NOTES[support.code ?? "one_processor"]}
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <StepSlider
+      label={label}
+      note="Threads search each 7×7 position together, so more reach a depth sooner. The 5×5 board always uses one."
+      index={value - 1}
+      maximum={max - 1}
+      visibleValue={formatThreads(value)}
+      accessibleValue={formatThreads(value)}
+      ends={["1", String(max)]}
+      onChange={(index) => {
+        onChange(index + 1);
+      }}
+    />
+  );
+}
+
+/** What the 7×7 engine got for the saved settings, and why when it is less than they ask. */
+function LoadedEngineNote({ loaded }: { readonly loaded: LoadedEngine }) {
+  const running = `${formatThreads(loaded.threads)} with a ${formatMegabytes(loaded.hashMb)} table`;
+  let text: string;
+  switch (loaded.fallback) {
+    case "threads_failed":
+      text = `The browser would not start the engine's extra threads, so it is running on ${running}.`;
+      break;
+    case "out_of_memory":
+      text = `The browser would not give the engine the memory asked for, so it is running on ${running}.`;
+      break;
+    case null:
+      text = `The engine is running on ${running}.`;
+      break;
+  }
+  return <p className="px-1 text-xs leading-relaxed text-ink-3">{text}</p>;
+}
+
+function StepSlider({
+  label,
+  note,
+  index,
+  maximum,
+  visibleValue,
+  accessibleValue,
+  ends,
+  onChange,
+}: {
+  readonly label: string;
+  readonly note?: string;
+  readonly index: number;
+  readonly maximum: number;
+  readonly visibleValue: string;
+  readonly accessibleValue: string;
+  readonly ends: readonly [string, string];
+  readonly onChange: (index: number) => void;
+}) {
+  const inputId = useId();
+  const noteId = useId();
   const sliderStyle = {
     "--slider-position": `${String((index / maximum) * 100)}%`,
   } as CSSProperties;
@@ -193,6 +338,11 @@ function AnalysisTimeSlider({
           {visibleValue}
         </output>
       </div>
+      {note === undefined ? null : (
+        <p id={noteId} className="mt-1 text-xs leading-relaxed text-ink-3">
+          {note}
+        </p>
+      )}
       <input
         id={inputId}
         type="range"
@@ -201,16 +351,41 @@ function AnalysisTimeSlider({
         step={1}
         value={index}
         aria-valuetext={accessibleValue}
+        {...(note === undefined ? {} : { "aria-describedby": noteId })}
         style={sliderStyle}
         onChange={(event) => {
-          onChange(analysisTimeAt(event.currentTarget.valueAsNumber));
+          onChange(event.currentTarget.valueAsNumber);
         }}
         className="settings-slider mt-4 w-full"
       />
       <div aria-hidden="true" className="mt-2 flex justify-between text-xs text-ink-3">
-        <span>1 sec</span>
-        <span>{perMove ? "12 hours / move" : "12 hours"}</span>
+        <span>{ends[0]}</span>
+        <span>{ends[1]}</span>
       </div>
     </section>
   );
+}
+
+const MAX_HASH_MB: HashMb = HASH_SIZES_MB[HASH_SIZES_MB.length - 1]!;
+
+function hashMbAt(index: number): HashMb {
+  const bounded = Math.max(0, Math.min(HASH_SIZES_MB.length - 1, Math.round(index)));
+  return HASH_SIZES_MB[bounded]!;
+}
+
+function formatThreads(threads: number): string {
+  return `${String(threads)} ${threads === 1 ? "thread" : "threads"}`;
+}
+
+/** The engine counts in MiB; people read MB, and a gigabyte as such. */
+function formatMegabytes(megabytes: number, style: "short" | "long" = "short"): string {
+  if (megabytes >= 1024 && megabytes % 1024 === 0) {
+    const gigabytes = String(megabytes / 1024);
+    return style === "long"
+      ? `${gigabytes} ${megabytes === 1024 ? "gigabyte" : "gigabytes"}`
+      : `${gigabytes} GB`;
+  }
+  return style === "long"
+    ? `${String(megabytes)} ${megabytes === 1 ? "megabyte" : "megabytes"}`
+    : `${String(megabytes)} MB`;
 }

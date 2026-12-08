@@ -1,7 +1,9 @@
-import createEngine, { EngineLoadError, TableLoadError, type BoardSize } from "@poe2/engine-wasm";
+import { EngineLoadError, TableLoadError, type BoardSize, type Engine } from "@poe2/engine-wasm";
+import scriptUrl from "@poe2/engine-wasm/poe2-engine.mjs?url";
 import wasmUrl from "@poe2/engine-wasm/poe2-engine.wasm?url";
 import tableUrl from "@poe2/engine-wasm/poe2-table-5x5.bin?url";
 
+import { loadEngine } from "./engine-loader.ts";
 import type { EngineWorkerCommand, EngineWorkerEvent } from "./engine-worker-protocol.ts";
 
 interface EngineWorkerScope {
@@ -10,7 +12,9 @@ interface EngineWorkerScope {
 }
 
 const workerScope = self as unknown as EngineWorkerScope;
-let enginePromise: ReturnType<typeof createEngine> | null = null;
+const files = { wasmUrl, scriptUrl, tableUrl };
+/** The engine this Worker holds, keyed by what it was created with. */
+let current: { readonly key: string; readonly engine: Promise<Engine> } | null = null;
 
 workerScope.onmessage = (event) => {
   if (event.data.type === "analyze") {
@@ -19,11 +23,9 @@ workerScope.onmessage = (event) => {
 };
 
 async function analyze(command: EngineWorkerCommand): Promise<void> {
+  const boardSize = command.request.boardSize ?? 7;
   try {
-    // Each Worker serves one board size, so the first request says which
-    // engine to load. Only the 5×5 engine downloads the table.
-    enginePromise ??= loadEngine(command.request.boardSize ?? 7);
-    const engine = await enginePromise;
+    const engine = await engineFor(boardSize, command);
     workerScope.postMessage({ type: "started", requestId: command.requestId });
     const startedAt = performance.now();
 
@@ -40,22 +42,56 @@ async function analyze(command: EngineWorkerCommand): Promise<void> {
 
     workerScope.postMessage({ type: "result", requestId: command.requestId, response });
   } catch (error) {
-    enginePromise = null;
+    current = null;
     workerScope.postMessage({
       type: "failure",
       requestId: command.requestId,
-      message: errorMessage(error),
+      message: errorMessage(error, boardSize),
     });
   }
 }
 
-function loadEngine(boardSize: BoardSize): ReturnType<typeof createEngine> {
-  return createEngine({ wasmUrl, tableUrl, boardSizes: [boardSize] });
+/**
+ * Each Worker serves one board size, so the first request says which engine to
+ * load. Only the 5×5 engine downloads the table. Threads and the table size
+ * are fixed when an engine is created: the client starts a new Worker when they
+ * change, and an engine created with others is replaced here as well.
+ */
+function engineFor(boardSize: BoardSize, command: EngineWorkerCommand): Promise<Engine> {
+  const { threads, hashMb } = command.engine;
+  const key = boardSize === 5 ? "5" : `7/${String(threads)}/${String(hashMb)}`;
+  if (current?.key === key) {
+    return current.engine;
+  }
+
+  const previous = current?.engine;
+  const engine = (async () => {
+    // Free the old engine's memory before asking for the new one's.
+    (await previous?.catch(() => null))?.dispose();
+    const loaded = await loadEngine(boardSize, command.engine, files);
+    workerScope.postMessage({
+      type: "loaded",
+      requestId: command.requestId,
+      engine: loaded.loaded,
+    });
+    return loaded.engine;
+  })();
+  current = { key, engine };
+  return engine;
 }
 
-function errorMessage(error: unknown): string {
+function errorMessage(error: unknown, boardSize: BoardSize): string {
   if (error instanceof EngineLoadError) {
-    return "This browser is too old to run the analysis engine. Update it to analyze positions.";
+    switch (error.code) {
+      case "unsupported_browser":
+        return "This browser is too old to run the analysis engine. Update it to analyze positions.";
+      case "out_of_memory":
+        return boardSize === 7
+          ? "The browser would not give the analysis engine the memory it needs. Close other tabs, or choose a smaller table in the engine settings."
+          : "The browser would not give the analysis engine the memory it needs. Close other tabs and try again.";
+      case "threads_failed":
+        return "The browser would not start the analysis engine's threads. Choose one thread in the engine settings.";
+    }
   }
   if (error instanceof TableLoadError) {
     return error.code === "table_unavailable"
