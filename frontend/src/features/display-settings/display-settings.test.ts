@@ -21,19 +21,19 @@ function memoryStore(initial: Record<string, string> = {}): KeyValueStore & {
 }
 
 describe("browserDisplaySettingsStorage", () => {
-  it("starts with the exponent ladder hidden and the timeline in bars", () => {
-    expect(DEFAULT_DISPLAY_SETTINGS).toEqual({ exponentLadder: false, timelineChart: "bars" });
+  it("starts with the exponent ladder hidden and the timeline as a line", () => {
+    expect(DEFAULT_DISPLAY_SETTINGS).toEqual({ exponentLadder: false, timelineChart: "line" });
   });
 
   it("round-trips a choice", () => {
     const store = memoryStore();
     const storage = browserDisplaySettingsStorage(store);
 
-    storage.write({ exponentLadder: true, timelineChart: "line" });
+    storage.write({ exponentLadder: true, timelineChart: "bars" });
 
-    expect(storage.read()).toEqual({ exponentLadder: true, timelineChart: "line" });
+    expect(storage.read()).toEqual({ exponentLadder: true, timelineChart: "bars" });
     expect(store.entries.get(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-      '{"exponentLadder":true,"timelineChart":"line"}',
+      '{"exponentLadder":true,"timelineChart":"bars"}',
     );
   });
 

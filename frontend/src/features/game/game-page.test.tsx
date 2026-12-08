@@ -452,7 +452,7 @@ describe("GamePage", () => {
 
       expect(screen.getByRole("region", { name: /Exponent ladder/ })).toBeInTheDocument();
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"exponentLadder":true,"timelineChart":"bars"}',
+        '{"exponentLadder":true,"timelineChart":"line"}',
       );
     });
 
@@ -467,16 +467,21 @@ describe("GamePage", () => {
       expect(screen.getByRole("region", { name: /Exponent ladder/ })).toBeInTheDocument();
     });
 
-    it("draws the lead as a line once the settings choose one", async () => {
+    it("draws the lead as a line, and as bars once the settings choose them", async () => {
       holding(runtime, playedGame(MIDGAME));
       await openGame(runtime);
+      const strip = () => screen.getByRole("img", { name: /Who leads after each move/ });
+
+      expect(strip().querySelectorAll("[data-ply]")).toHaveLength(MIDGAME.length + 1);
 
       await userEvent.click(screen.getByRole("button", { name: "Settings" }));
-      await userEvent.click(screen.getByRole("radio", { name: "Line" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Bars" }));
       await userEvent.click(screen.getByRole("button", { name: "Done" }));
 
-      const strip = screen.getByRole("img", { name: /Who leads after each move/ });
-      expect(strip.querySelectorAll("[data-ply]")).toHaveLength(MIDGAME.length + 1);
+      expect(strip().querySelectorAll("[data-ply]")).toHaveLength(0);
+      expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
+        '{"exponentLadder":false,"timelineChart":"bars"}',
+      );
     });
 
     it("draws the lead after each move, and says it in its label", async () => {

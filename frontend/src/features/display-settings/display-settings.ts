@@ -13,7 +13,7 @@ export interface DisplaySettings {
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   exponentLadder: false,
-  timelineChart: "bars",
+  timelineChart: "line",
 };
 
 export interface DisplaySettingsStorage {
