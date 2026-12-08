@@ -387,6 +387,7 @@ describe("GamePage", () => {
       expect(screen.getByText("5×5, 8-point handicap")).toBeInTheDocument();
       expect(screen.getByText(/Move 1 of 25\./u)).toBeInTheDocument();
       expect(screen.getByText("0 + 8")).toBeInTheDocument();
+      await flipInSettings("Exponent ladder");
       expect(screen.getByRole("rowheader", { name: "16" })).toBeInTheDocument();
       expect(screen.queryByRole("rowheader", { name: "32" })).not.toBeInTheDocument();
     });
@@ -418,6 +419,7 @@ describe("GamePage", () => {
     it("shows where each player's score comes from, by run length", async () => {
       holding(runtime, playedGame(MIDGAME));
       await openGame(runtime);
+      await flipInSettings("Exponent ladder");
 
       const ladder = within(screen.getByRole("region", { name: /Exponent ladder/ }));
       const runsOfTwo = ladder.getByRole("row", { name: /^2 2 long/ });
@@ -432,6 +434,7 @@ describe("GamePage", () => {
     it("names the run values as row headers, so no rung depends on its bar", async () => {
       holding(runtime, playedGame(MIDGAME));
       await openGame(runtime);
+      await flipInSettings("Exponent ladder");
 
       const ladder = within(screen.getByRole("region", { name: /Exponent ladder/ }));
       expect(ladder.getByRole("rowheader", { name: "64" })).toBeInTheDocument();
@@ -439,16 +442,29 @@ describe("GamePage", () => {
       expect(ladder.getByRole("columnheader", { name: "Player 1" })).toBeInTheDocument();
     });
 
-    it("leaves the exponent ladder out once the settings switch it off", async () => {
+    it("leaves the exponent ladder out until the settings switch it on", async () => {
       holding(runtime, playedGame(MIDGAME));
       await openGame(runtime);
 
+      expect(screen.queryByRole("region", { name: /Exponent ladder/ })).not.toBeInTheDocument();
+
       await flipInSettings("Exponent ladder");
 
-      expect(screen.queryByRole("region", { name: /Exponent ladder/ })).not.toBeInTheDocument();
+      expect(screen.getByRole("region", { name: /Exponent ladder/ })).toBeInTheDocument();
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"exponentLadder":false,"timelineChart":"bars"}',
+        '{"exponentLadder":true,"timelineChart":"bars"}',
       );
+    });
+
+    it("shows the exponent ladder when this browser kept it switched on", async () => {
+      window.localStorage.setItem(
+        DISPLAY_SETTINGS_STORAGE_KEY,
+        '{"exponentLadder":true,"timelineChart":"bars"}',
+      );
+      holding(runtime, playedGame(MIDGAME));
+      await openGame(runtime);
+
+      expect(screen.getByRole("region", { name: /Exponent ladder/ })).toBeInTheDocument();
     });
 
     it("draws the lead as a line once the settings choose one", async () => {

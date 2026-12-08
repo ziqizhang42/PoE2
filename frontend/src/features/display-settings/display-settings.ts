@@ -12,7 +12,7 @@ export interface DisplaySettings {
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
-  exponentLadder: true,
+  exponentLadder: false,
   timelineChart: "bars",
 };
 
