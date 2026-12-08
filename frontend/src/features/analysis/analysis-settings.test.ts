@@ -70,10 +70,10 @@ describe("engine settings", () => {
     for (const unsupported of [
       '"candidateCount":6',
       '"threads":0',
-      '"threads":17',
+      '"threads":257',
       '"threads":2.5',
       '"hashMb":48',
-      '"hashMb":2048',
+      '"hashMb":4096',
     ]) {
       store.entries.set(
         ENGINE_SETTINGS_STORAGE_KEY,
@@ -87,6 +87,7 @@ describe("engine settings", () => {
     expect(engineMemoryMb(1, 64)).toBe(80);
     expect(engineMemoryMb(1, 16)).toBe(32);
     expect(engineMemoryMb(16, 1024)).toBe(1_070);
+    expect(engineMemoryMb(256, 2048)).toBe(2_574);
   });
 
   it("degrades safely when storage is unavailable or corrupt", () => {

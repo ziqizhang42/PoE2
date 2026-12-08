@@ -29,11 +29,14 @@ export type AnalysisTimeMs = (typeof ANALYSIS_TIME_CHOICES)[number]["timeMs"];
 export const MAX_ANALYSIS_TIME_MS: AnalysisTimeMs = 43_200_000;
 
 /** The 7×7 search table's sizes, in MiB: the engine rounds any other size down to one of these. */
-export const HASH_SIZES_MB = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024] as const;
+export const HASH_SIZES_MB = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048] as const;
 export type HashMb = (typeof HASH_SIZES_MB)[number];
 
-/** The engine starts no more threads than this, whatever the device has. */
-export const MAX_ENGINE_THREADS = 16;
+/**
+ * The engine starts no more threads than this, whatever the device has. A
+ * browser usually allows fewer: as many as the processors it reports.
+ */
+export const MAX_ENGINE_THREADS = 256;
 
 export interface EngineSettings {
   readonly candidateCount: CandidateCount;

@@ -100,8 +100,9 @@ describe("AnalysisSettingsDialog", () => {
     expect(table).toHaveAttribute("aria-valuetext", "256 megabytes");
     expect(table).toHaveAccessibleDescription(/The engine takes 278 MB in all\./u);
     fireEvent.change(table, { target: { value: String(HASH_SIZES_MB.length - 1) } });
-    expect(table).toHaveAttribute("aria-valuetext", "1 gigabyte");
-    expect(screen.getAllByText("1 GB")).toHaveLength(2);
+    expect(table).toHaveAttribute("aria-valuetext", "2 gigabytes");
+    expect(screen.getAllByText("2 GB")).toHaveLength(2);
+    expect(table).toHaveAccessibleDescription(/The engine takes 2,070 MB in all\./u);
     fireEvent.change(table, { target: { value: String(HASH_SIZES_MB.indexOf(256)) } });
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -123,6 +124,25 @@ describe("AnalysisSettingsDialog", () => {
     expect(screen.getByRole("slider", { name: "Threads" })).toHaveAttribute(
       "aria-valuetext",
       "8 threads",
+    );
+  });
+
+  it("offers every thread a large machine's browser reports", () => {
+    render(
+      <AnalysisSettingsDialog
+        settings={{ ...DEFAULT_ENGINE_SETTINGS, threads: 48 }}
+        onSave={vi.fn()}
+        onDismiss={vi.fn()}
+        threadSupport={{ maxThreads: 64 }}
+        engine={engineThatGot(null)}
+      />,
+    );
+
+    const threads = screen.getByRole("slider", { name: "Threads" });
+    expect(threads).toHaveAttribute("max", "63");
+    expect(threads).toHaveAttribute("aria-valuetext", "48 threads");
+    expect(screen.getByRole("slider", { name: "Search table" })).toHaveAccessibleDescription(
+      /The engine takes 174 MB in all\./u,
     );
   });
 

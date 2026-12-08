@@ -133,7 +133,7 @@ export function AnalysisSettingsDialog({
           />
           <StepSlider
             label="Search table"
-            note={`Memory the 7×7 search remembers positions in. The engine takes ${formatMegabytes(engineMemoryMb(threads, draft.hashMb))} in all.`}
+            note={`Memory the 7×7 search remembers positions in. A larger table helps only long searches. The engine takes ${formatMegabytes(engineMemoryMb(threads, draft.hashMb))} in all.`}
             index={HASH_SIZES_MB.indexOf(draft.hashMb)}
             maximum={HASH_SIZES_MB.length - 1}
             visibleValue={formatMegabytes(draft.hashMb)}
@@ -385,7 +385,10 @@ function formatMegabytes(megabytes: number, style: "short" | "long" = "short"): 
       ? `${gigabytes} ${megabytes === 1024 ? "gigabyte" : "gigabytes"}`
       : `${gigabytes} GB`;
   }
+  const count = WHOLE_NUMBER.format(megabytes);
   return style === "long"
-    ? `${String(megabytes)} ${megabytes === 1 ? "megabyte" : "megabytes"}`
-    : `${String(megabytes)} MB`;
+    ? `${count} ${megabytes === 1 ? "megabyte" : "megabytes"}`
+    : `${count} MB`;
 }
+
+const WHOLE_NUMBER = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
