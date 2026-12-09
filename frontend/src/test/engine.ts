@@ -13,7 +13,7 @@ import type {
 } from "../features/analysis/engine-worker-protocol.ts";
 
 /** The one fixture value coupled to the currently installed package contract. */
-export const TEST_ENGINE_VERSION: AnalysisSuccess["engineVersion"] = "0.10.0";
+export const TEST_ENGINE_VERSION: AnalysisSuccess["engineVersion"] = "0.11.0";
 export const TEST_ENGINE_API_VERSION: AnalysisSuccess["apiVersion"] = 1;
 
 export interface FakeEngineSearch {
@@ -90,7 +90,7 @@ export function engineSuccess(
   options: {
     readonly completedDepth?: number;
     readonly nodes?: number;
-    /** Whether the result is exact, as it always is on the 5×5 board; false by default. */
+    /** Whether the result is exact, as it always is on the 3×3 and 5×5 boards; false by default. */
     readonly exact?: boolean;
     readonly principalVariation?: readonly Move[];
   } = {},

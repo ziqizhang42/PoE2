@@ -8,8 +8,8 @@ import type {
 import {
   BOARD_SIZE,
   formatSquare,
+  isStandardVariant,
   parseSquare,
-  PLAYER_TWO_HANDICAP_HALF_POINTS,
   type Square,
   type Variant,
 } from "@poe2/rules";
@@ -23,8 +23,10 @@ export function encodeEngineMoves(moves: readonly Square[]): readonly Move[] {
 }
 
 /**
- * The engine's defaults are the standard game, so a standard request leaves
- * the board and handicap out and reads the same to every engine version.
+ * The engine's default board is the standard one, so a 7×7 request leaves the
+ * board out. Its default handicap depends on the board and has changed between
+ * releases, so only the standard game leaves the handicap out: the request then
+ * reads the same to every engine version.
  */
 export function engineAnalysisRequest(
   variant: Variant,
@@ -36,9 +38,7 @@ export function engineAnalysisRequest(
     searchTimeMs: settings.searchTimeMs,
     multiPv: settings.candidateCount,
     ...(variant.boardSize === BOARD_SIZE ? {} : { boardSize: engineBoardSize(variant.boardSize) }),
-    ...(variant.handicapHalfPoints === PLAYER_TWO_HANDICAP_HALF_POINTS
-      ? {}
-      : { handicapHalfPoints: variant.handicapHalfPoints }),
+    ...(isStandardVariant(variant) ? {} : { handicapHalfPoints: variant.handicapHalfPoints }),
   };
 }
 

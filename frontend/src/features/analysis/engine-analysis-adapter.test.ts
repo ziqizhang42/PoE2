@@ -54,6 +54,23 @@ describe("engine analysis adapter", () => {
     ).toThrow(/9×9/u);
   });
 
+  it("names the standard handicap on a smaller board, whose own default differs", () => {
+    const settings = { candidateCount: 5, searchTimeMs: 1_000 } as const;
+
+    expect(
+      engineAnalysisRequest({ boardSize: 3, handicapHalfPoints: 11 }, ["b2"], settings),
+    ).toEqual({
+      moves: ["b2"],
+      searchTimeMs: 1_000,
+      multiPv: 5,
+      boardSize: 3,
+      handicapHalfPoints: 11,
+    });
+    expect(
+      engineAnalysisRequest({ boardSize: 5, handicapHalfPoints: 11 }, [], settings),
+    ).toMatchObject({ boardSize: 5, handicapHalfPoints: 11 });
+  });
+
   it("converts ranked engine strings into engine-neutral board coordinates", () => {
     const success: AnalysisSuccess = {
       ...engineSuccess("d4", -7),
