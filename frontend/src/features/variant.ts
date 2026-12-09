@@ -9,7 +9,7 @@ import {
 import { formatHalfPoints } from "../board/half-points.ts";
 
 /** Sizes the pickers offer. The rules take any odd size from 3 through 11. */
-export const OFFERED_BOARD_SIZES: readonly number[] = [5, 7];
+export const OFFERED_BOARD_SIZES: readonly number[] = [3, 5, 7];
 
 /**
  * The handicap a board of `size` starts with: its known default, or the

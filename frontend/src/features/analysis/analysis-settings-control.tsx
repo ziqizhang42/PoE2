@@ -269,7 +269,7 @@ function ThreadsSlider({
   return (
     <StepSlider
       label={label}
-      note="Threads search each 7×7 position together, so more reach a depth sooner. The 5×5 board always uses one."
+      note="Threads search each 7×7 position together, so more reach a depth sooner. The 3×3 and 5×5 boards always use one."
       index={value - 1}
       maximum={max - 1}
       visibleValue={formatThreads(value)}

@@ -656,6 +656,40 @@ describe("replay screen", () => {
     }
   });
 
+  it("replays a 3×3 game played perfectly as a draw, and solves it on the 3×3 engine", async () => {
+    runtime.gamesClient.fetchReplay.mockResolvedValue(
+      gameReplay(["b2", "b1", "a2", "c2", "b3", "a3", "a1", "c1", "c3"], {
+        variant: { boardSize: 3, handicapHalfPoints: 14 },
+      }),
+    );
+    const restoreWorker = installEngineWorkerProbe();
+
+    try {
+      await openReplay();
+
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+        `${USER_ONE.username} drew with ${USER_TWO.username}`,
+      );
+      expect(screen.getByText("3×3, 7-point handicap")).toBeInTheDocument();
+      expect(screen.getAllByRole("gridcell")).toHaveLength(9);
+      expect(scrubber()).toHaveAttribute("max", "9");
+      expect(screen.getByText("7 + 7")).toBeInTheDocument();
+      expect(screen.queryByText(/cannot analyze this board/u)).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Analyze game" }));
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(1);
+      });
+      expect(EngineWorkerProbe.instances[0]?.posted[0]?.request).toMatchObject({
+        moves: [],
+        boardSize: 3,
+        handicapHalfPoints: 14,
+      });
+    } finally {
+      restoreWorker();
+    }
+  });
+
   it("says a game in play is simply not there, without hinting that it exists", async () => {
     runtime.gamesClient.fetchReplay.mockRejectedValue(
       new GamesRequestError({

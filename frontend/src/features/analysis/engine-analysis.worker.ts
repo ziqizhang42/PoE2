@@ -53,13 +53,14 @@ async function analyze(command: EngineWorkerCommand): Promise<void> {
 
 /**
  * Each Worker serves one board size, so the first request says which engine to
- * load. Only the 5×5 engine downloads the table. Threads and the table size
- * are fixed when an engine is created: the client starts a new Worker when they
- * change, and an engine created with others is replaced here as well.
+ * load. Only the 5×5 engine downloads a table: the 3×3 one is in the WASM.
+ * Threads and the table size are fixed when a 7×7 engine is created: the client
+ * starts a new Worker when they change, and an engine created with others is
+ * replaced here as well. The solved boards use neither.
  */
 function engineFor(boardSize: BoardSize, command: EngineWorkerCommand): Promise<Engine> {
   const { threads, hashMb } = command.engine;
-  const key = boardSize === 5 ? "5" : `7/${String(threads)}/${String(hashMb)}`;
+  const key = boardSize === 7 ? `7/${String(threads)}/${String(hashMb)}` : String(boardSize);
   if (current?.key === key) {
     return current.engine;
   }

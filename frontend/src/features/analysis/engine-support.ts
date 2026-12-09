@@ -22,7 +22,14 @@ export function engineSupports(variant: Variant): boolean {
   );
 }
 
+/** "3×3, 5×5 and 7×7". */
+function listBoardSizes(sizes: readonly number[]): string {
+  const names = sizes.map((size) => `${String(size)}×${String(size)}`);
+  const last = names.pop();
+  return names.length === 0 ? (last ?? "") : `${names.join(", ")} and ${String(last)}`;
+}
+
 /** Shown in place of engine results on a board the engine does not play. */
-export const ENGINE_UNSUPPORTED_MESSAGE = `The engine plays only the ${supportedBoardSizes
-  .map((size) => `${String(size)}×${String(size)}`)
-  .join(" and ")} boards, so it cannot analyze this board.`;
+export const ENGINE_UNSUPPORTED_MESSAGE = `The engine plays only the ${listBoardSizes(
+  supportedBoardSizes,
+)} boards, so it cannot analyze this board.`;

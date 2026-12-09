@@ -4,7 +4,7 @@ import type { HashMb } from "./analysis-settings.ts";
 
 /**
  * What a 7×7 engine is created with. Both are fixed for the engine's life, so
- * changing either means a new engine. The 5×5 engine ignores them.
+ * changing either means a new engine. The 3×3 and 5×5 engines ignore them.
  */
 export interface EngineOptions {
   readonly threads: number;

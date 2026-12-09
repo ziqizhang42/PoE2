@@ -65,6 +65,15 @@ describe("loadEngine", () => {
     expect(loaded).toEqual({ threads: 1, hashMb: 0, maxThreads: 8, fallback: null });
   });
 
+  it("creates the 3×3 engine with neither a table to download nor either option", async () => {
+    const create = creating();
+
+    const { loaded } = await loadEngine(3, { threads: 4, hashMb: 256 }, files, create);
+
+    expect(create).toHaveBeenCalledExactlyOnceWith({ wasmUrl: "/e.wasm", boardSizes: [3] });
+    expect(loaded).toEqual({ threads: 1, hashMb: 0, maxThreads: 8, fallback: null });
+  });
+
   it("falls back to one thread when the threads' Workers do not start", async () => {
     const create = creating(loadError("threads_failed"));
 

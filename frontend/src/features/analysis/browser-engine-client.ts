@@ -61,7 +61,8 @@ export class BrowserEngineClient implements AnalysisEngineClient {
   /**
    * Sets the threads and table size of the 7×7 engine. An engine has them for
    * life, so a change ends the 7×7 engine; its live search, if it has one,
-   * starts again on a new engine. The 5×5 engine has neither and carries on.
+   * starts again on a new engine. The 3×3 and 5×5 engines have neither and
+   * carry on.
    */
   configure(options: EngineOptions): void {
     if (options.threads === this.#options.threads && options.hashMb === this.#options.hashMb) {
@@ -127,7 +128,8 @@ export class BrowserEngineClient implements AnalysisEngineClient {
       // A 7×7 search runs to a time limit that can be hours away, so ending its
       // Worker is the way to stop it, and a new 7×7 engine is ready at once.
       // The 5×5 engine takes seconds to unpack its table but answers any
-      // position in seconds, so a search it no longer needs is left to finish.
+      // position in seconds, and the 3×3 one answers at once, so a search a
+      // solved board no longer needs is left to finish.
       const sevenBySeven = boardSize === 7;
       engine = new EngineWorker({
         createWorker: this.#createWorker,

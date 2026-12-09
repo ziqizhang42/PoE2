@@ -16,10 +16,12 @@ export const STANDARD_VARIANT: Variant = {
 };
 
 /**
- * The handicap that makes each solved or studied size fair. On 5×5, perfect
- * play leaves Player 1 exactly 8 points ahead, so 8 makes perfect play a draw.
+ * The handicap that makes each solved or studied size fair. Perfect play
+ * leaves Player 1 exactly 7 points ahead on 3×3 and 8 on 5×5, so those make
+ * perfect play a draw.
  */
 const DEFAULT_HANDICAPS: ReadonlyMap<number, number> = new Map([
+  [3, 14],
   [5, 16],
   [7, PLAYER_TWO_HANDICAP_HALF_POINTS],
 ]);

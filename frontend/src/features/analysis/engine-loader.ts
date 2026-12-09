@@ -8,6 +8,7 @@ export interface EngineFiles {
   readonly wasmUrl: string;
   /** `poe2-engine.mjs`, which each thread after the first runs as a Worker. */
   readonly scriptUrl: string;
+  /** The 5×5 table. The 3×3 one is in the WASM. */
   readonly tableUrl: string;
 }
 
@@ -28,8 +29,13 @@ export async function loadEngine(
   files: EngineFiles,
   create: CreateEngine = createEngine,
 ): Promise<{ readonly engine: Engine; readonly loaded: LoadedEngine }> {
+  // The solved boards search on one thread and have no 7×7 table.
+  if (boardSize === 3) {
+    // Its table is in the engine file, so it downloads nothing more.
+    const engine = await create({ wasmUrl: files.wasmUrl, boardSizes: [3] });
+    return { engine, loaded: describe(engine, null) };
+  }
   if (boardSize === 5) {
-    // The solved board searches on one thread and has no 7×7 table.
     const engine = await create({
       wasmUrl: files.wasmUrl,
       tableUrl: files.tableUrl,

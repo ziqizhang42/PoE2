@@ -335,6 +335,15 @@ describe("variants", () => {
     expect(legalMoves(createGame(variant))).toHaveLength(25);
   });
 
+  it("ends a 3×3 game after 9 moves", () => {
+    const variant = { boardSize: 3, handicapHalfPoints: 14 };
+    const moves = allSquares(3);
+
+    expect(legalMoves(createGame(variant))).toHaveLength(9);
+    expect(isGameOver(replay(moves.slice(0, 8), variant).game)).toBe(false);
+    expect(isGameOver(replay(moves, variant).game)).toBe(true);
+  });
+
   it("rejects a square off the smaller board", () => {
     const result = applyMove(createGame({ boardSize: 5, handicapHalfPoints: 16 }), {
       row: 5,
@@ -360,6 +369,7 @@ describe("variants", () => {
   });
 
   it("knows the fair handicap for the sizes studied so far", () => {
+    expect(defaultHandicapHalfPoints(3)).toBe(14);
     expect(defaultHandicapHalfPoints(5)).toBe(16);
     expect(defaultHandicapHalfPoints(7)).toBe(11);
     expect(defaultHandicapHalfPoints(9)).toBeNull();

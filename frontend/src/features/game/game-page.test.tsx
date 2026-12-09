@@ -38,6 +38,10 @@ const FIVE_BY_FIVE = { boardSize: 5, handicapHalfPoints: 16 };
 /** Filled row by row, 5×5 is a checkerboard: 48 to 40, so level after 8 points. */
 const FULL_FIVE_BY_FIVE = allSquares(5).map(formatSquare);
 
+const THREE_BY_THREE = { boardSize: 3, handicapHalfPoints: 14 };
+/** Perfect play on 3×3: 14 to 7, so level after the usual 7 points. */
+const PERFECT_THREE_BY_THREE = ["b2", "b1", "a2", "c2", "b3", "a3", "a1", "c1", "c3"];
+
 function signedIn(user: AuthUser = USER_ONE): TestRuntime {
   return createTestRuntime({
     authClient: createFakeAuthClient({ fetchSession: async () => user }),
@@ -390,6 +394,30 @@ describe("GamePage", () => {
       await flipInSettings("Exponent ladder");
       expect(screen.getByRole("rowheader", { name: "16" })).toBeInTheDocument();
       expect(screen.queryByRole("rowheader", { name: "32" })).not.toBeInTheDocument();
+    });
+
+    it("plays a 3×3 game on its own board, with its own handicap", async () => {
+      holding(runtime, playedGame([], { variant: THREE_BY_THREE }));
+      await openGame(runtime);
+
+      expect(screen.getByRole("grid")).toHaveAccessibleName(
+        "Game board, 3 by 3. 0 of 9 squares played.",
+      );
+      expect(screen.getAllByRole("gridcell")).toHaveLength(9);
+      expect(cell("c3")).toBeInTheDocument();
+      expect(screen.queryByRole("gridcell", { name: /^d1,/u })).not.toBeInTheDocument();
+      expect(screen.getByText("3×3, 7-point handicap")).toBeInTheDocument();
+      expect(screen.getByText(/Move 1 of 9\./u)).toBeInTheDocument();
+      expect(screen.getByText("0 + 7")).toBeInTheDocument();
+    });
+
+    it("draws a 3×3 game played perfectly on the usual handicap", async () => {
+      holding(runtime, playedGame(PERFECT_THREE_BY_THREE, { variant: THREE_BY_THREE }));
+      await openGame(runtime);
+
+      expect(screen.getAllByText("A draw").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("14")).toHaveLength(2);
+      expect(screen.getByText("7 + 7")).toBeInTheDocument();
     });
 
     it("calls a full board the handicap leaves level a draw", async () => {

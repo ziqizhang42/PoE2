@@ -40,6 +40,7 @@ const CREATED_AT = "2026-08-04T10:00:00.000Z";
 
 const STANDARD = { boardSize: 7, handicapHalfPoints: 11 };
 const FIVE_BY_FIVE = { boardSize: 5, handicapHalfPoints: 16 };
+const THREE_BY_THREE = { boardSize: 3, handicapHalfPoints: 14 };
 
 const lobbyCreate = {
   type: "lobby.create",
@@ -151,14 +152,21 @@ describe("WsClientMessageSchema", () => {
     expect(WsLobbyCreateMessageSchema.safeParse(casual).success).toBe(true);
   });
 
-  it("accepts a casual game on another board with another handicap", () => {
-    const casual = { ...lobbyCreate, rated: false, variant: FIVE_BY_FIVE };
-    expect(WsClientMessageSchema.safeParse(casual).success).toBe(true);
-    expect(WsLobbyCreateMessageSchema.safeParse(casual).success).toBe(true);
-  });
+  it.each([FIVE_BY_FIVE, THREE_BY_THREE])(
+    "accepts a casual game on another board with another handicap: %o",
+    (variant) => {
+      const casual = { ...lobbyCreate, rated: false, variant };
+      expect(WsClientMessageSchema.safeParse(casual).success).toBe(true);
+      expect(WsLobbyCreateMessageSchema.safeParse(casual).success).toBe(true);
+    },
+  );
 
   it("refuses a rated game on anything but the standard board and handicap", () => {
-    for (const variant of [FIVE_BY_FIVE, { boardSize: 7, handicapHalfPoints: 12 }]) {
+    for (const variant of [
+      FIVE_BY_FIVE,
+      THREE_BY_THREE,
+      { boardSize: 7, handicapHalfPoints: 12 },
+    ]) {
       expect(WsClientMessageSchema.safeParse({ ...lobbyCreate, variant }).success).toBe(false);
       expect(WsLobbyCreateMessageSchema.safeParse({ ...lobbyCreate, variant }).success).toBe(false);
     }

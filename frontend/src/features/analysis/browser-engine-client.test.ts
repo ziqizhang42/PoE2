@@ -95,9 +95,13 @@ describe("BrowserEngineClient", () => {
     client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
     expect(workers).toHaveLength(1);
     client.analyze({ moves: ["c3"], searchTimeMs: 1_000, boardSize: 5 }, callbacks());
+    client.analyze({ moves: ["b2"], searchTimeMs: 1_000, boardSize: 3 }, callbacks());
 
-    expect(workers).toHaveLength(2);
+    expect(workers).toHaveLength(3);
     expect(workers[1]?.posted[0]?.request).toMatchObject({ boardSize: 5 });
+    expect(workers[2]?.posted[0]?.request).toMatchObject({ boardSize: 3 });
+    // A solved board's search is left to finish, so leaving it ends no Worker.
+    expect(workers[1]?.terminate).not.toHaveBeenCalled();
   });
 
   it("lets a 5×5 search it no longer needs finish, then runs only the newest", () => {

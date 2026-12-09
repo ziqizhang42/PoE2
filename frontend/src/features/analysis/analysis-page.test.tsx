@@ -473,6 +473,65 @@ describe("analysis page", () => {
     }
   });
 
+  it("opens a 3×3 board from its link and has the engine solve every move", async () => {
+    const restoreWorker = installEngineWorkerProbe();
+
+    try {
+      await openAnalysis("/analysis?size=3&moves=b2");
+
+      expect(screen.getAllByRole("gridcell")).toHaveLength(9);
+      expect(screen.getByRole("grid")).toHaveAccessibleName(/^Analysis board, 3 by 3\. 1 of 9/u);
+      expect(square("b2")).toHaveAccessibleName(/b2, Player 1, last move/u);
+      expect(screen.getByText("3×3, 7-point handicap")).toBeInTheDocument();
+      expect(screen.queryByText(/cannot analyze this board/u)).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(1);
+      });
+      const worker = EngineWorkerProbe.instances[0];
+      const command = worker?.posted[0];
+      expect(command?.request).toMatchObject({
+        moves: ["b2"],
+        boardSize: 3,
+        handicapHalfPoints: 14,
+      });
+
+      act(() => {
+        worker?.emit({ type: "started", requestId: command?.requestId ?? 0 });
+        worker?.emit({
+          type: "result",
+          requestId: command?.requestId ?? 0,
+          response: engineSuccess("b1", 0, { exact: true, nodes: 0, completedDepth: 8 }),
+        });
+      });
+
+      const engineCard = screen.getByRole("region", { name: "Engine" });
+      expect(await within(engineCard).findByText("exact")).toBeInTheDocument();
+      expect(engineCard).not.toHaveTextContent(/nodes|depth/u);
+    } finally {
+      restoreWorker();
+    }
+  });
+
+  it("switches to the 3×3 board on its own handicap", async () => {
+    const user = userEvent.setup();
+    await openAnalysis("/analysis?moves=d4");
+
+    await openBoardSettings(user);
+    await user.click(screen.getByRole("radio", { name: "3×3" }));
+    expect(screen.getByRole("slider", { name: "Player 2's head start" })).toHaveValue("14");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.getAllByRole("gridcell")).toHaveLength(9);
+    });
+    expect(window.location.search).toBe("?size=3");
+
+    await user.click(square("b2"));
+    expect(window.location.search).toBe("?size=3&moves=b2");
+    expect(screen.getByText("0 + 7")).toBeInTheDocument();
+  });
+
   it("has no engine for a board size it does not play", async () => {
     await openAnalysis("/analysis?size=9");
 

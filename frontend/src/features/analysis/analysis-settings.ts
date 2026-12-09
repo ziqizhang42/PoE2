@@ -44,10 +44,10 @@ export interface EngineSettings {
   readonly gameAnalysisTimeMs: AnalysisTimeMs;
   /**
    * Threads asked of the 7×7 engine. It gets at most what the browser allows,
-   * and the 5×5 board, which is solved, always runs on one.
+   * and the 3×3 and 5×5 boards, which are solved, always run on one.
    */
   readonly threads: number;
-  /** The 7×7 search table. The 5×5 board does not use it. */
+  /** The 7×7 search table. The 3×3 and 5×5 boards do not use it. */
   readonly hashMb: HashMb;
 }
 

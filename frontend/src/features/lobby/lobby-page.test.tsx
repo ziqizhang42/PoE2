@@ -565,6 +565,7 @@ describe("LobbyPage", () => {
       expect(choices.map((choice) => choice.closest("label")?.textContent)).toStrictEqual([
         "Player 1",
         "Player 2",
+        "3×3",
         "5×5",
         "7×7",
         "Casual",
@@ -737,6 +738,38 @@ describe("LobbyPage", () => {
         PLAYER_ONE,
         { boardSize: 5, handicapHalfPoints: 15 },
       );
+    });
+
+    it("opens a casual 3×3 game on that board's own handicap", async () => {
+      ready(runtime);
+      runtime.live.createLobby.mockResolvedValue(ACCEPTED);
+      await openLobby(runtime);
+      await showNewGame();
+
+      await userEvent.click(screen.getByRole("radio", { name: "3×3" }));
+
+      expect(screen.getByRole("slider", { name: "Player 2's head start" })).toHaveValue("14");
+      expect(screen.getByText("7 points")).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: "Create game" }));
+      expect(runtime.live.createLobby).toHaveBeenCalledWith(
+        false,
+        { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
+        PLAYER_ONE,
+        { boardSize: 3, handicapHalfPoints: 14 },
+      );
+    });
+
+    it("keeps a 3×3 game casual when asked to rate it", async () => {
+      ready(runtime);
+      runtime.live.createLobby.mockResolvedValue(ACCEPTED);
+      await openLobby(runtime);
+      await showNewGame();
+
+      await userEvent.click(screen.getByRole("radio", { name: "Rated" }));
+      await userEvent.click(screen.getByRole("radio", { name: "3×3" }));
+
+      expect(screen.getByRole("radio", { name: "Casual" })).toBeChecked();
+      expect(screen.getByRole("status")).toHaveTextContent(/can be rated, so this one is casual/u);
     });
 
     it("puts a rated game back on the standard board, and makes another board casual", async () => {
