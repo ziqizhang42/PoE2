@@ -1,5 +1,6 @@
-import { useId } from "react";
+import { useContext, useId } from "react";
 
+import { HoveredPlyContext } from "./hovered-ply.ts";
 import { TimelineFrame } from "./timeline-frame.tsx";
 import type { TimelineLook } from "./timeline-chart.ts";
 import { depthOf, type TimelineScale } from "./timeline-scale.ts";
@@ -29,6 +30,7 @@ interface Point {
  */
 export function LineTimeline({ label, values, currentPly, scale, look }: LineTimelineProps) {
   const gradientId = `timeline-${useId().replace(/[^\w-]/gu, "")}`;
+  const hoveredPly = useContext(HoveredPlyContext);
   const count = Math.max(1, values.length);
   const xAt = (ply: number): number => ((ply + 0.5) / count) * 100;
   const runs = joinedRuns(values, xAt, scale);
@@ -95,7 +97,13 @@ export function LineTimeline({ label, values, currentPly, scale, look }: LineTim
           data-ply={point.ply}
           className={`absolute z-2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
             point.value > 0 ? "bg-pen-1" : point.value < 0 ? "bg-pen-2" : "bg-ink-3"
-          } ${point.ply === currentPly ? "size-2.5 ring-2 ring-surface" : "size-1.5"}`}
+          } ${
+            point.ply === currentPly
+              ? "size-2.5 ring-2 ring-surface"
+              : point.ply === hoveredPly
+                ? "size-2.5"
+                : "size-1.5"
+          }`}
           style={{ left: `${String(point.x)}%`, top: `${String(point.y)}%` }}
         />
       ))}

@@ -973,6 +973,97 @@ describe("GamePage", () => {
     });
   });
 
+  describe("looking back at the game so far", () => {
+    beforeEach(() => {
+      holding(runtime, playedGame(MIDGAME));
+    });
+
+    it("steps back to an earlier position, which nobody can play on", async () => {
+      const user = userEvent.setup();
+      await openGame(runtime);
+      expect(cell("a2")).toHaveAccessibleName("a2, player 2, theirs, last move");
+
+      await user.click(screen.getByRole("button", { name: "Back" }));
+
+      expect(cell("a2")).toHaveAccessibleName("a2, empty");
+      expect(cell("d6")).toHaveAccessibleName("d6, player 1, yours, last move");
+      expect(screen.getByRole("grid")).toHaveAccessibleName(/earlier position: 4 are played now/u);
+      expect(screen.getByRole("slider", { name: "Position after ply" })).toHaveValue("3");
+      expect(screen.getByText(/This is the board after move 3, not the live one/u)).toBeVisible();
+      // Nothing to play for, nor any square priced for a move that cannot be made.
+      expect(cell("d5")).toHaveAttribute("aria-disabled", "true");
+      expect(cell("d5")).toHaveAccessibleName("d5, empty");
+      await user.click(cell("d5"));
+      expect(runtime.live.playMove).not.toHaveBeenCalled();
+      // The turn is still told as it stands live.
+      expect(screen.getByText("Your turn")).toBeInTheDocument();
+    });
+
+    it("goes forward again, or straight back to the live position", async () => {
+      const user = userEvent.setup();
+      await openGame(runtime);
+      expect(screen.getByRole("button", { name: "Forward" })).toBeDisabled();
+      expect(
+        screen.queryByRole("button", { name: "Back to the live position" }),
+      ).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      await user.click(screen.getByRole("button", { name: "Back" }));
+      expect(cell("d6")).toHaveAccessibleName("d6, empty");
+
+      await user.click(screen.getByRole("button", { name: "Forward" }));
+      expect(cell("d6")).toHaveAccessibleName("d6, player 1, yours, last move");
+
+      await user.click(screen.getByRole("button", { name: "Back to the live position" }));
+      expect(cell("a2")).toHaveAccessibleName("a2, player 2, theirs, last move");
+      expect(cell("d5")).toHaveAccessibleName("d5, empty, worth 2 points");
+      expect(screen.getByText(/Move with the arrow keys/u)).toBeVisible();
+    });
+
+    it("steps with the arrow keys from anywhere but the board", async () => {
+      const user = userEvent.setup();
+      await openGame(runtime);
+
+      await user.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+      expect(screen.getByText(/This is the empty board/u)).toBeVisible();
+      expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+
+      await user.keyboard("{ArrowRight}");
+      expect(cell("d4")).toHaveAccessibleName("d4, player 1, yours, last move");
+    });
+
+    it("returns to the live position when the next move is played", async () => {
+      const user = userEvent.setup();
+      await openGame(runtime);
+      await user.click(screen.getByRole("button", { name: "Back" }));
+
+      runtime.live.store.setState({ games: [playedGame([...MIDGAME, "g7"])] });
+
+      await screen.findByText("Their turn");
+      expect(cell("g7")).toHaveAccessibleName("g7, player 1, yours, last move");
+      expect(cell("a2")).toHaveAccessibleName("a2, player 2, theirs");
+      expect(
+        screen.queryByRole("button", { name: "Back to the live position" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("shows the exponent ladder for the position looked at", async () => {
+      const user = userEvent.setup();
+      await openGame(runtime);
+      await flipInSettings("Exponent ladder");
+      // Player 2's a1–a2 is the one run of two; a step back takes a2 off.
+      const runsOfTwo = () =>
+        within(screen.getByRole("region", { name: /Exponent ladder/ })).getByRole("row", {
+          name: /^2 2 long/,
+        });
+      expect(within(runsOfTwo()).getAllByRole("cell").at(-1)).toHaveTextContent("1");
+
+      await user.click(screen.getByRole("button", { name: "Back" }));
+
+      expect(within(runsOfTwo()).getAllByRole("cell").at(-1)).toHaveTextContent("0");
+    });
+  });
+
   describe("resigning", () => {
     it("asks before it does anything", async () => {
       holding(runtime, playedGame(MIDGAME));

@@ -1,15 +1,5 @@
-import { useMemo } from "react";
-
-import type { Square, Variant } from "@poe2/rules";
-
 import { LineTimeline } from "./line-timeline.tsx";
-import {
-  describeProgression,
-  lastPly,
-  pointAt,
-  progression,
-  type Progression,
-} from "./progression.ts";
+import { describeProgression, pointAt, type Progression } from "./progression.ts";
 import { DEFAULT_TIMELINE_LOOK, type TimelineLook } from "./timeline-chart.ts";
 import { TimelineBar, TimelineFrame } from "./timeline-frame.tsx";
 import { timelineScale } from "./timeline-scale.ts";
@@ -78,27 +68,4 @@ export function LeadStrip({
 
 function isMargin(margin: number | null): margin is number {
   return margin !== null;
-}
-
-export function MoveLeadStrip({
-  moves,
-  variant,
-  boardFull,
-  look = DEFAULT_TIMELINE_LOOK,
-}: {
-  moves: readonly Square[];
-  variant: Variant;
-  boardFull: boolean;
-  look?: TimelineLook;
-}) {
-  const derived = useMemo(() => progression(moves, variant), [moves, variant]);
-
-  return (
-    <LeadStrip
-      progression={derived}
-      currentPly={lastPly(derived)}
-      boardFull={boardFull}
-      look={look}
-    />
-  );
 }

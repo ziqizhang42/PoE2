@@ -1,7 +1,14 @@
 import { useMemo } from "react";
 
 import type { GameSnapshot } from "@poe2/protocol";
-import { cellCount, formatSquare, squareIndex, type Player, type Square } from "@poe2/rules";
+import {
+  cellCount,
+  formatSquare,
+  squareIndex,
+  type Game,
+  type Player,
+  type Square,
+} from "@poe2/rules";
 
 import { BoardFrame } from "../../board/board-frame.tsx";
 import {
@@ -25,6 +32,11 @@ import type { MoveGate } from "./game-state.ts";
 
 type BoardProps = {
   game: GameSnapshot;
+  /**
+   * An earlier position of this game to draw in place of the live one. It is
+   * rebuilt from the authoritative moves and is never playable.
+   */
+  earlier?: Game | null;
   seat: Player;
   gate: MoveGate;
   pendingSquare: Square | null;
@@ -35,10 +47,12 @@ const NO_GAINS: ReadonlyMap<number, number> = new Map();
 const NO_MARKS: readonly never[] = [];
 
 /** Interactive board grid with roving focus and non-authoritative pending outlines. */
-export function Board({ game, seat, gate, pendingSquare, onPlay }: BoardProps) {
-  const board = game.board;
+export function Board({ game, earlier = null, seat, gate, pendingSquare, onPlay }: BoardProps) {
+  const live = earlier === null;
+  const board = earlier?.board ?? game.board;
+  const moves = earlier?.moves ?? game.moves;
   const size = game.variant.boardSize;
-  const lastMove = game.moves.at(-1) ?? null;
+  const lastMove = moves.at(-1) ?? null;
   const focus = useBoardFocus(lastMove ?? centreSquare(size), size);
 
   const { runs, singletons } = useMemo(() => boardRuns(board), [board]);
@@ -51,11 +65,12 @@ export function Board({ game, seat, gate, pendingSquare, onPlay }: BoardProps) {
   );
 
   // Keep gains visible during a transient disconnect on the viewer's turn.
-  const yourTurn = game.status === "active" && game.sideToMove === seat;
+  const yourTurn = live && game.status === "active" && game.sideToMove === seat;
   const gains = useMemo(
-    () => (yourTurn && drawn.squareGains ? gainsForSideToMove(board, game.moves) : NO_GAINS),
-    [yourTurn, drawn.squareGains, board, game.moves],
+    () => (yourTurn && drawn.squareGains ? gainsForSideToMove(board, moves) : NO_GAINS),
+    [yourTurn, drawn.squareGains, board, moves],
   );
+  const canPlay = live && gate.allowed;
 
   return (
     <BoardFrame
@@ -71,8 +86,10 @@ export function Board({ game, seat, gate, pendingSquare, onPlay }: BoardProps) {
     >
       <div
         role="grid"
-        aria-label={`Game board, ${String(size)} by ${String(size)}. ${String(game.moves.length)} of ${String(cellCount(size))} squares played.`}
-        aria-readonly={!gate.allowed}
+        aria-label={`Game board, ${String(size)} by ${String(size)}. ${String(moves.length)} of ${String(cellCount(size))} squares played${
+          live ? "" : `, an earlier position: ${String(game.moves.length)} are played now`
+        }.`}
+        aria-readonly={!canPlay}
         ref={focus.gridRef}
         onKeyDown={focus.onKeyDown}
         onFocus={focus.onFocus}
@@ -88,8 +105,11 @@ export function Board({ game, seat, gate, pendingSquare, onPlay }: BoardProps) {
               const index = squareIndex(square, size);
               // Authoritative occupancy supersedes an outstanding local outline.
               const isPending =
-                piece === null && pendingSquare !== null && sameSquare(pendingSquare, square);
-              const playable = gate.allowed && piece === null && !isPending;
+                live &&
+                piece === null &&
+                pendingSquare !== null &&
+                sameSquare(pendingSquare, square);
+              const playable = canPlay && piece === null && !isPending;
               const gain = gains.get(index);
 
               return (

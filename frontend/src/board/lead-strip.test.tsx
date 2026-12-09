@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { allSquares, formatSquare, parseSquare, STANDARD_VARIANT, type Square } from "@poe2/rules";
 
-import { LeadStrip, MoveLeadStrip } from "./lead-strip.tsx";
+import { LeadStrip } from "./lead-strip.tsx";
 import { DEFAULT_TIMELINE_LOOK } from "./timeline-chart.ts";
 import { lastPly, progression } from "./progression.ts";
 
@@ -104,38 +104,5 @@ describe("LeadStrip as a line", () => {
     expect(container.querySelector("polyline")?.getAttribute("points")?.split(" ")).toHaveLength(5);
     const dots = [...container.querySelectorAll("[data-ply]")];
     expect(dots.map((dot) => dot.getAttribute("data-ply"))).toEqual(["0", "1", "2", "3", "4"]);
-  });
-});
-
-describe("MoveLeadStrip", () => {
-  it("replays the move list it is given rather than being told the answer", () => {
-    const moves = squares(["d4", "a1", "d5", "a2"]);
-
-    render(<MoveLeadStrip variant={STANDARD_VARIANT} moves={moves} boardFull={false} />);
-
-    expect(screen.getByRole("img")).toHaveAccessibleName(/after move 4/);
-  });
-
-  it("shows the opening position before anything is played", () => {
-    render(<MoveLeadStrip variant={STANDARD_VARIANT} moves={[]} boardFull={false} />);
-
-    expect(screen.getByRole("img")).toHaveAccessibleName(/No moves played yet/);
-  });
-
-  it("reports a finished game's own margin", () => {
-    const moves = squares(allSquares().map(formatSquare));
-
-    render(<MoveLeadStrip variant={STANDARD_VARIANT} moves={moves} boardFull />);
-
-    expect(screen.getByRole("img")).toHaveAccessibleName(/Player 1 finished ahead by 34½/);
-  });
-
-  it("does not turn an early resignation into a full-board result", () => {
-    render(
-      <MoveLeadStrip variant={STANDARD_VARIANT} moves={squares(["d4", "a1"])} boardFull={false} />,
-    );
-
-    expect(screen.getByRole("img")).toHaveAccessibleName(/after move 2/);
-    expect(screen.getByRole("img")).not.toHaveAccessibleName(/finished ahead|board full/);
   });
 });

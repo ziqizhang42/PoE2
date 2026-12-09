@@ -6,8 +6,6 @@ import { isStandardVariant, type Square } from "@poe2/rules";
 
 import { GAME_TITLE, useDocumentTitle } from "../../app/document-title.ts";
 import { LOBBY_PATH, replayPath } from "../../app/routes.ts";
-import { ExponentLadder } from "../../board/exponent-ladder.tsx";
-import { MoveLeadStrip } from "../../board/lead-strip.tsx";
 import { useSession } from "../../auth/queries.ts";
 import { isNotFound } from "../../games/errors.ts";
 import { useGameReplay } from "../../games/queries.ts";
@@ -24,12 +22,12 @@ import type { LiveStatus } from "../../live/store.ts";
 import { PagePending } from "../../shell/page-pending.tsx";
 import { PlayerLink } from "../../players/player-link.tsx";
 import { Button, LinkButton } from "../../ui/button.tsx";
-import { CARD, EYEBROW, H_LG, H_XL, HINT, NOTE, STACK, TWO_UP } from "../../ui/classes.ts";
+import { CARD, EYEBROW, H_LG, H_XL, NOTE, STACK, TWO_UP } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
 import { StatusNote } from "../../ui/status-note.tsx";
 import { describeConnection, type ConnectionDescription } from "../connection.ts";
 import { useCommandRunner } from "../use-command-runner.ts";
-import { Board } from "./board.tsx";
+import { GameBoardCard } from "./game-board-card.tsx";
 import { describeStanding, moveGate, playersBySeat, seatOf } from "./game-state.ts";
 import { liveClockUnavailable } from "./clock-graph-model.ts";
 import { LiveClockGraph } from "./live-clock-graph.tsx";
@@ -212,39 +210,17 @@ export function GamePage() {
           />
         )}
 
-        <section className={CARD} aria-labelledby="board-title">
-          <h2 id="board-title" className="sr-only">
-            Board
-          </h2>
-          <Board
-            key={game.id}
-            game={game}
-            seat={seat}
-            gate={gate}
-            pendingSquare={pendingSquare}
-            onPlay={play}
-          />
-          <p className={HINT}>
-            {gate.allowed
-              ? showingGains
-                ? "Each empty square shows what it would add to your score. Move with the arrow keys, play with Enter."
-                : "Move with the arrow keys, play with Enter."
-              : gate.reason}
-          </p>
-
-          {game.status === "waiting" || game.status === "ready_check" ? null : (
-            <div className="mt-4 border-t border-line pt-4">
-              <MoveLeadStrip
-                moves={game.moves}
-                variant={game.variant}
-                boardFull={game.status === "finished" && game.outcome.reason === "board_full"}
-                look={look}
-              />
-            </div>
-          )}
-        </section>
-
-        {showLadder ? <ExponentLadder board={game.board} /> : null}
+        <GameBoardCard
+          key={game.id}
+          game={game}
+          seat={seat}
+          gate={gate}
+          pendingSquare={pendingSquare}
+          onPlay={play}
+          showingGains={showingGains}
+          showLadder={showLadder}
+          look={look}
+        />
       </div>
 
       <div className={STACK}>

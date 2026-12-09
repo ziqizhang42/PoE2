@@ -7,6 +7,7 @@ import { timelineLook } from "../display-settings/display-settings.ts";
 import { Button } from "../../ui/button.tsx";
 import { CARD, EYEBROW } from "../../ui/classes.ts";
 import { DemoBoard } from "./demo-board.tsx";
+import { DEMO_MOVES } from "./demo-record.ts";
 import { useDemoPlayback } from "./use-demo-playback.ts";
 
 /** Playback whose board, scores, and result are all derived from the demo record. */
@@ -29,8 +30,8 @@ export function Demonstration() {
       <div className="mt-4">
         <Scrubber
           progression={playback.script.progression}
+          moves={DEMO_MOVES}
           ply={playback.ply}
-          finalPly={playback.finalPly}
           boardFull={false}
           onSeek={playback.seek}
           look={look}

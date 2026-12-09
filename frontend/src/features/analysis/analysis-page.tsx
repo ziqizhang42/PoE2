@@ -11,9 +11,7 @@ import {
 } from "@poe2/rules";
 
 import { ANALYSIS_TITLE, useDocumentTitle } from "../../app/document-title.ts";
-import { engineEvaluationValueText } from "../../board/engine-evaluation.ts";
 import { ExponentLadder } from "../../board/exponent-ladder.tsx";
-import { EngineEvaluationStrip } from "../../board/engine-evaluation-strip.tsx";
 import { progression } from "../../board/progression.ts";
 import { ScorePanel } from "../../board/score-panel.tsx";
 import { Scrubber } from "../../board/scrubber.tsx";
@@ -246,30 +244,13 @@ function AnalysisRoom(props: {
           >
             <Scrubber
               progression={lineProgression}
+              moves={line}
               ply={currentPly}
-              finalPly={finalPly}
               boardFull={finished}
               completeScoreTimeline
+              evaluations={hasEngineEvaluations ? engineEvaluations : null}
               onSeek={control.seek}
               look={look}
-              {...(hasEngineEvaluations
-                ? {
-                    timeline: (
-                      <EngineEvaluationStrip
-                        evaluations={engineEvaluations}
-                        currentPly={currentPly}
-                        finalPly={finalPly}
-                        axisFinalPly={finalPly}
-                        look={look}
-                      />
-                    ),
-                    positionValueText: engineEvaluationValueText(
-                      engineEvaluations,
-                      currentPly,
-                      finalPly,
-                    ),
-                  }
-                : {})}
             />
           </div>
 

@@ -14,8 +14,6 @@ import {
 import { REPLAY_TITLE, useDocumentTitle } from "../../app/document-title.ts";
 import { HOME_PATH, playerPath } from "../../app/routes.ts";
 import { ExponentLadder } from "../../board/exponent-ladder.tsx";
-import { EngineEvaluationStrip } from "../../board/engine-evaluation-strip.tsx";
-import { engineEvaluationValueText } from "../../board/engine-evaluation.ts";
 import { formatHalfPoints } from "../../board/half-points.ts";
 import { frameAt, replayScript } from "../../board/replay-script.ts";
 import { ScorePanel } from "../../board/score-panel.tsx";
@@ -348,26 +346,13 @@ function Replay({ game }: { game: GameReplay }) {
           >
             <Scrubber
               progression={script.progression}
+              moves={line}
               ply={ply}
-              finalPly={finalPly}
               boardFull={finalPly === cellCount(variant.boardSize)}
               completeScoreTimeline
+              evaluations={hasEngineEvaluations ? engineEvaluations : null}
               onSeek={explore.seek}
               look={look}
-              {...(hasEngineEvaluations
-                ? {
-                    timeline: (
-                      <EngineEvaluationStrip
-                        evaluations={engineEvaluations}
-                        currentPly={ply}
-                        finalPly={finalPly}
-                        axisFinalPly={finalPly}
-                        look={look}
-                      />
-                    ),
-                    positionValueText: engineEvaluationValueText(engineEvaluations, ply, finalPly),
-                  }
-                : {})}
             />
           </div>
         </section>

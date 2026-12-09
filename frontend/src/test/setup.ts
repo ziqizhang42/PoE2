@@ -7,6 +7,9 @@ import { BOARD_MARKS_STORAGE_KEY } from "../features/board-marks/board-marks.ts"
 import { DISPLAY_SETTINGS_STORAGE_KEY } from "../features/display-settings/display-settings.ts";
 import { MOVE_TREES_STORAGE_KEY } from "../features/move-tree/move-tree-storage.ts";
 
+// jsdom has no pointer capture, which the strips under the board take on a press.
+Element.prototype.setPointerCapture ??= () => {};
+
 const INITIAL_TITLE = document.title;
 
 afterEach(() => {
