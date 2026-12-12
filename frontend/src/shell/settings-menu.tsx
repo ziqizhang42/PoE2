@@ -153,6 +153,17 @@ function SettingsDialog({
               />
             ))}
           </div>
+          {/* A corner badge has no room for an evaluation. */}
+          {settings.candidateMarks === "ghost" ? (
+            <Switch
+              label="Evaluations"
+              accessibleLabel="Engine move evaluations"
+              checked={settings.candidateEvaluations}
+              onChange={(candidateEvaluations) => {
+                change({ candidateEvaluations });
+              }}
+            />
+          ) : null}
         </SettingsSection>
 
         <SettingsSection title="Exponent ladder">

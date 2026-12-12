@@ -105,5 +105,11 @@ export function candidateLossHalfPoints(
 export function candidatePlacementGroups(
   report: EngineAnalysisReport | null,
 ): readonly CandidatePlacementGroup[] {
-  return report?.lines.map((line) => ({ rank: line.rank, squares: line.equivalentMoves })) ?? [];
+  return (
+    report?.lines.map((line) => ({
+      rank: line.rank,
+      squares: line.equivalentMoves,
+      evaluationHalfPoints: line.evaluationHalfPoints,
+    })) ?? []
+  );
 }

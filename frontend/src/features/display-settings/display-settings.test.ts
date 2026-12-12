@@ -28,6 +28,7 @@ describe("browserDisplaySettingsStorage", () => {
       timelineAxis: true,
       timelineGridlines: true,
       candidateMarks: "ghost",
+      candidateEvaluations: false,
     });
   });
 
@@ -41,12 +42,13 @@ describe("browserDisplaySettingsStorage", () => {
       timelineAxis: false,
       timelineGridlines: false,
       candidateMarks: "corner",
+      candidateEvaluations: true,
     } as const;
     storage.write(chosen);
 
     expect(storage.read()).toEqual(chosen);
     expect(store.entries.get(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-      '{"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"corner"}',
+      '{"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"corner","candidateEvaluations":true}',
     );
   });
 
@@ -57,7 +59,7 @@ describe("browserDisplaySettingsStorage", () => {
   it("keeps the default for a setting that is missing or unreadable", () => {
     for (const stored of [
       "{}",
-      '{"exponentLadder":"no","timelineChart":"pie","timelineAxis":1,"timelineGridlines":null,"candidateMarks":"circle"}',
+      '{"exponentLadder":"no","timelineChart":"pie","timelineAxis":1,"timelineGridlines":null,"candidateMarks":"circle","candidateEvaluations":"yes"}',
     ]) {
       const storage = browserDisplaySettingsStorage(
         memoryStore({ [DISPLAY_SETTINGS_STORAGE_KEY]: stored }),

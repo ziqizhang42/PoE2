@@ -16,6 +16,18 @@ export const DEFAULT_CANDIDATE_MARKS: CandidateMarks = "ghost";
 export interface CandidatePlacementGroup {
   readonly rank: number;
   readonly squares: readonly Square[];
+  /** The line's evaluation, for Player 1, in half points. */
+  readonly evaluationHalfPoints?: number;
+}
+
+/** The group placing on `square`, on a board of any size. */
+export function candidateAt(
+  groups: readonly CandidatePlacementGroup[],
+  square: Square,
+): CandidatePlacementGroup | null {
+  return (
+    groups.find((group) => group.squares.some((candidate) => sameSquare(candidate, square))) ?? null
+  );
 }
 
 /** Works on a board of any size. */
@@ -23,10 +35,5 @@ export function candidateRankAt(
   groups: readonly CandidatePlacementGroup[],
   square: Square,
 ): number | null {
-  for (const group of groups) {
-    if (group.squares.some((candidate) => sameSquare(candidate, square))) {
-      return group.rank;
-    }
-  }
-  return null;
+  return candidateAt(groups, square)?.rank ?? null;
 }

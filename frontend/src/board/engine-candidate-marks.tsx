@@ -1,8 +1,9 @@
 import type { Player } from "@poe2/rules";
 
 import { filesOf, gridColumns, gridRows, ranksOf } from "./board-model.ts";
+import { engineEvaluationToneClass, formatEngineEvaluation } from "./engine-evaluation.ts";
 import {
-  candidateRankAt,
+  candidateAt,
   DEFAULT_CANDIDATE_MARKS,
   type CandidateMarks,
   type CandidatePlacementGroup,
@@ -13,21 +14,32 @@ const CORNER =
 
 /** The size of a piece, centred where the piece would go. */
 const GHOST =
-  "engine-candidate-ghost num flex aspect-square w-[66%] items-center justify-center rounded-full text-sm leading-none font-bold sm:text-xl";
+  "engine-candidate-ghost num flex aspect-square w-[66%] items-center justify-center rounded-full leading-none font-bold";
 
-/** Numbered root-move markers; symmetric placements intentionally share a rank. */
+/** A rank is one digit; an evaluation, such as −12½, needs room for four. */
+const GHOST_RANK = "text-sm text-ink sm:text-xl";
+const GHOST_EVALUATION = "text-[11px] tracking-tight sm:text-base";
+
+/**
+ * Numbered root-move markers; symmetric placements intentionally share a rank.
+ * A ghost piece can show its line's evaluation instead of the rank, coloured
+ * for the player it favours.
+ */
 export function EngineCandidateMarks({
   size,
   groups,
   selectedRank,
   rootPlayer,
   marks = DEFAULT_CANDIDATE_MARKS,
+  evaluations = false,
 }: {
   readonly size: number;
   readonly groups: readonly CandidatePlacementGroup[];
   readonly selectedRank: number;
   readonly rootPlayer: Player;
   readonly marks?: CandidateMarks;
+  /** Whether a ghost piece shows its evaluation instead of its rank. */
+  readonly evaluations?: boolean;
 }) {
   if (groups.length === 0) {
     return null;
@@ -42,7 +54,7 @@ export function EngineCandidateMarks({
       {ranksOf(size).map((row) => (
         <div key={row} className="grid" style={gridColumns(size)}>
           {filesOf(size).map((col) => {
-            const rank = candidateRankAt(groups, { row, col });
+            const group = candidateAt(groups, { row, col });
             return (
               <span
                 key={col}
@@ -50,16 +62,14 @@ export function EngineCandidateMarks({
                   marks === "ghost" ? "flex items-center justify-center" : ""
                 }`}
               >
-                {rank === null ? null : (
-                  <span
-                    data-engine-rank={rank}
-                    data-root-player={rootPlayer}
-                    data-selected={rank === selectedRank ? "true" : "false"}
-                    data-marks={marks}
-                    className={marks === "ghost" ? GHOST : CORNER}
-                  >
-                    {rank}
-                  </span>
+                {group === null ? null : (
+                  <CandidateMark
+                    group={group}
+                    selected={group.rank === selectedRank}
+                    rootPlayer={rootPlayer}
+                    marks={marks}
+                    evaluations={evaluations}
+                  />
                 )}
               </span>
             );
@@ -67,5 +77,51 @@ export function EngineCandidateMarks({
         </div>
       ))}
     </div>
+  );
+}
+
+function CandidateMark({
+  group,
+  selected,
+  rootPlayer,
+  marks,
+  evaluations,
+}: {
+  readonly group: CandidatePlacementGroup;
+  readonly selected: boolean;
+  readonly rootPlayer: Player;
+  readonly marks: CandidateMarks;
+  readonly evaluations: boolean;
+}) {
+  const evaluation = marks === "ghost" && evaluations ? (group.evaluationHalfPoints ?? null) : null;
+  const shared = {
+    "data-engine-rank": group.rank,
+    "data-root-player": rootPlayer,
+    "data-selected": selected ? "true" : "false",
+    "data-marks": marks,
+  };
+
+  if (marks === "corner") {
+    return (
+      <span {...shared} className={CORNER}>
+        {group.rank}
+      </span>
+    );
+  }
+  if (evaluation === null) {
+    return (
+      <span {...shared} className={`${GHOST} ${GHOST_RANK}`}>
+        {group.rank}
+      </span>
+    );
+  }
+  return (
+    <span
+      {...shared}
+      data-evaluation={evaluation}
+      className={`${GHOST} ${GHOST_EVALUATION} ${engineEvaluationToneClass(evaluation)}`}
+    >
+      {formatEngineEvaluation(evaluation)}
+    </span>
   );
 }

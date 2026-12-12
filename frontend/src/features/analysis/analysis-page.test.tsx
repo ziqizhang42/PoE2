@@ -203,7 +203,13 @@ describe("analysis page", () => {
       expect(document.querySelector(".engine-candidate-ghost")).toHaveTextContent("1");
 
       await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+      await userEvent.click(screen.getByRole("switch", { name: "Engine move evaluations" }));
+      expect(document.querySelector(".engine-candidate-ghost")).toHaveTextContent("+2");
       await userEvent.click(screen.getByRole("radio", { name: "Corner" }));
+      // A corner badge has no room for an evaluation.
+      expect(
+        screen.queryByRole("switch", { name: "Engine move evaluations" }),
+      ).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Done" }));
 
       expect(square("e4")).toHaveTextContent(/^\d+$/u);

@@ -339,7 +339,7 @@
   --candidate-fill: 14%;
   --candidate-ring: 40%;
 
-  color: var(--ink);
+  /* No text colour here: an evaluation takes the colour of the side it favours. */
   background-color: color-mix(in srgb, var(--candidate-color) var(--candidate-fill), transparent);
   border: 2px dashed color-mix(in srgb, var(--candidate-color) var(--candidate-ring), transparent);
 }

@@ -51,7 +51,7 @@ export function AnalysisBoard({
   const lastMove = game.moves.at(-1) ?? null;
   const focus = useBoardFocus(lastMove ?? centreSquare(size), size);
   const marks = useBoardMarks().chosen;
-  const candidateMarks = useDisplaySettings().settings.candidateMarks;
+  const { candidateMarks, candidateEvaluations } = useDisplaySettings().settings;
   const { runs, singletons } = useMemo(() => boardRuns(game.board), [game.board]);
   const runMarks = useMemo(
     () => (marks.runValues ? topRunMarks(runs, size) : NO_MARKS),
@@ -77,6 +77,7 @@ export function AnalysisBoard({
             selectedRank={selectedRank}
             rootPlayer={player}
             marks={candidateMarks}
+            evaluations={candidateEvaluations}
           />
         </>
       }

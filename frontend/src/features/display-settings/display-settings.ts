@@ -25,6 +25,8 @@ export interface DisplaySettings {
   readonly timelineGridlines: boolean;
   /** How the engine's candidate moves are marked on an analysis board. */
   readonly candidateMarks: CandidateMarks;
+  /** Whether a ghost piece shows its line's evaluation instead of its rank. */
+  readonly candidateEvaluations: boolean;
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
@@ -33,6 +35,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   timelineAxis: DEFAULT_TIMELINE_LOOK.axis,
   timelineGridlines: DEFAULT_TIMELINE_LOOK.gridlines,
   candidateMarks: DEFAULT_CANDIDATE_MARKS,
+  candidateEvaluations: false,
 };
 
 /** How the strips under the board draw, from these settings. */
@@ -71,6 +74,7 @@ function readSettings(value: unknown): DisplaySettings | null {
     timelineAxis: switchAt("timelineAxis"),
     timelineGridlines: switchAt("timelineGridlines"),
     candidateMarks: candidateMarks ?? DEFAULT_DISPLAY_SETTINGS.candidateMarks,
+    candidateEvaluations: switchAt("candidateEvaluations"),
   };
 }
 
