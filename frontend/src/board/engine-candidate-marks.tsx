@@ -1,7 +1,19 @@
 import type { Player } from "@poe2/rules";
 
 import { filesOf, gridColumns, gridRows, ranksOf } from "./board-model.ts";
-import { candidateRankAt, type CandidatePlacementGroup } from "./engine-candidate.ts";
+import {
+  candidateRankAt,
+  DEFAULT_CANDIDATE_MARKS,
+  type CandidateMarks,
+  type CandidatePlacementGroup,
+} from "./engine-candidate.ts";
+
+const CORNER =
+  "engine-candidate-rank num absolute top-[5px] right-[5px] flex size-5 items-center justify-center rounded-full border text-[10px] leading-none font-bold shadow-lift sm:size-6 sm:text-xs";
+
+/** Over the square's tile, which sits 2px inside its cell. */
+const SQUARE =
+  "engine-candidate-square num absolute inset-[2px] flex items-center justify-center rounded-sm text-base leading-none font-bold sm:text-2xl";
 
 /** Numbered root-move markers; symmetric placements intentionally share a rank. */
 export function EngineCandidateMarks({
@@ -9,11 +21,13 @@ export function EngineCandidateMarks({
   groups,
   selectedRank,
   rootPlayer,
+  marks = DEFAULT_CANDIDATE_MARKS,
 }: {
   readonly size: number;
   readonly groups: readonly CandidatePlacementGroup[];
   readonly selectedRank: number;
   readonly rootPlayer: Player;
+  readonly marks?: CandidateMarks;
 }) {
   if (groups.length === 0) {
     return null;
@@ -36,7 +50,8 @@ export function EngineCandidateMarks({
                     data-engine-rank={rank}
                     data-root-player={rootPlayer}
                     data-selected={rank === selectedRank ? "true" : "false"}
-                    className="engine-candidate-rank num absolute top-[5px] right-[5px] flex size-5 items-center justify-center rounded-full border text-[10px] leading-none font-bold shadow-lift sm:size-6 sm:text-xs"
+                    data-marks={marks}
+                    className={marks === "square" ? SQUARE : CORNER}
                   >
                     {rank}
                   </span>

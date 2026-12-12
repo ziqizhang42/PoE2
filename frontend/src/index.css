@@ -329,6 +329,52 @@
   outline-offset: 1px;
 }
 
+/*
+ * A candidate over its whole square: a tint of the side to move's colour that
+ * fades with rank, and a ring, so it reads as a mark on an empty square rather
+ * than a round piece. The tint is mixed with transparent, so the tile shows
+ * through it.
+ */
+.engine-candidate-square {
+  --candidate-color: var(--pen-1);
+  --candidate-fill: 14%;
+  --candidate-ring: 40%;
+
+  color: var(--ink);
+  background-color: color-mix(in srgb, var(--candidate-color) var(--candidate-fill), transparent);
+  box-shadow: inset 0 0 0 2px
+    color-mix(in srgb, var(--candidate-color) var(--candidate-ring), transparent);
+}
+
+.engine-candidate-square[data-root-player="2"] {
+  --candidate-color: var(--pen-2);
+}
+
+.engine-candidate-square[data-engine-rank="1"] {
+  --candidate-fill: 44%;
+  --candidate-ring: 95%;
+}
+
+.engine-candidate-square[data-engine-rank="2"] {
+  --candidate-fill: 32%;
+  --candidate-ring: 75%;
+}
+
+.engine-candidate-square[data-engine-rank="3"] {
+  --candidate-fill: 24%;
+  --candidate-ring: 60%;
+}
+
+.engine-candidate-square[data-engine-rank="4"] {
+  --candidate-fill: 18%;
+  --candidate-ring: 48%;
+}
+
+.engine-candidate-square[data-selected="true"] {
+  outline: 2px solid color-mix(in srgb, var(--candidate-color) 72%, var(--ink));
+  outline-offset: 1px;
+}
+
 /* ViewBox units keep run labels near 13px at the board's maximum rendered size. */
 @utility run-mark {
   font-family: var(--font-mono);

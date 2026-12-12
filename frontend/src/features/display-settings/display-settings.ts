@@ -1,4 +1,9 @@
 import {
+  CANDIDATE_MARKS,
+  DEFAULT_CANDIDATE_MARKS,
+  type CandidateMarks,
+} from "../../board/engine-candidate.ts";
+import {
   DEFAULT_TIMELINE_LOOK,
   TIMELINE_CHARTS,
   type TimelineChart,
@@ -18,6 +23,8 @@ export interface DisplaySettings {
   readonly timelineAxis: boolean;
   /** Whether faint lines cross the strip at the scale's numbers. */
   readonly timelineGridlines: boolean;
+  /** How the engine's candidate moves are marked on an analysis board. */
+  readonly candidateMarks: CandidateMarks;
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
@@ -25,6 +32,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   timelineChart: DEFAULT_TIMELINE_LOOK.chart,
   timelineAxis: DEFAULT_TIMELINE_LOOK.axis,
   timelineGridlines: DEFAULT_TIMELINE_LOOK.gridlines,
+  candidateMarks: DEFAULT_CANDIDATE_MARKS,
 };
 
 /** How the strips under the board draw, from these settings. */
@@ -52,6 +60,7 @@ function readSettings(value: unknown): DisplaySettings | null {
   }
   const stored = value as Record<string, unknown>;
   const timelineChart = TIMELINE_CHARTS.find((chart) => chart === stored["timelineChart"]);
+  const candidateMarks = CANDIDATE_MARKS.find((marks) => marks === stored["candidateMarks"]);
   const switchAt = (key: keyof Switches): boolean => {
     const chosen = stored[key];
     return typeof chosen === "boolean" ? chosen : DEFAULT_DISPLAY_SETTINGS[key];
@@ -61,6 +70,7 @@ function readSettings(value: unknown): DisplaySettings | null {
     timelineChart: timelineChart ?? DEFAULT_DISPLAY_SETTINGS.timelineChart,
     timelineAxis: switchAt("timelineAxis"),
     timelineGridlines: switchAt("timelineGridlines"),
+    candidateMarks: candidateMarks ?? DEFAULT_DISPLAY_SETTINGS.candidateMarks,
   };
 }
 

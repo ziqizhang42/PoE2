@@ -29,6 +29,7 @@ import { Counter } from "../../board/counter.tsx";
 import { RunBands, RunMarks } from "../../board/run-bands.tsx";
 import { useBoardFocus } from "../../board/use-board-focus.ts";
 import { useBoardMarks } from "../board-marks/board-marks-context.ts";
+import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
 
 const NO_GAINS: ReadonlyMap<number, number> = new Map();
 const NO_MARKS: readonly never[] = [];
@@ -50,6 +51,7 @@ export function AnalysisBoard({
   const lastMove = game.moves.at(-1) ?? null;
   const focus = useBoardFocus(lastMove ?? centreSquare(size), size);
   const marks = useBoardMarks().chosen;
+  const candidateMarks = useDisplaySettings().settings.candidateMarks;
   const { runs, singletons } = useMemo(() => boardRuns(game.board), [game.board]);
   const runMarks = useMemo(
     () => (marks.runValues ? topRunMarks(runs, size) : NO_MARKS),
@@ -74,6 +76,7 @@ export function AnalysisBoard({
             groups={candidateGroups}
             selectedRank={selectedRank}
             rootPlayer={player}
+            marks={candidateMarks}
           />
         </>
       }
@@ -101,6 +104,9 @@ export function AnalysisBoard({
               const candidateRank = candidateRankAt(candidateGroups, square);
               const index = squareIndex(square, size);
               const gain = gains.get(index);
+              // A candidate over the whole square is laid over its gain.
+              const gainShown =
+                gain !== undefined && !(candidateMarks === "square" && candidateRank !== null);
 
               return (
                 <button
@@ -150,7 +156,7 @@ export function AnalysisBoard({
                       isLastMove={isLastMove}
                     />
                   )}
-                  {piece === null && gain !== undefined ? (
+                  {piece === null && gainShown ? (
                     <span
                       aria-hidden="true"
                       className={`num relative z-3 text-sm ${

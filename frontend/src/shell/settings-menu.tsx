@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { CANDIDATE_MARKS, type CandidateMarks } from "../board/engine-candidate.ts";
 import { TIMELINE_CHARTS, type TimelineChart } from "../board/timeline-chart.ts";
 import { useBoardMarks } from "../features/board-marks/board-marks-context.ts";
 import { useDisplaySettings } from "../features/display-settings/display-settings-context.ts";
@@ -56,6 +57,10 @@ export function SettingsMenu() {
 }
 
 const CHART_LABELS: Record<TimelineChart, string> = { bars: "Bars", line: "Line" };
+const CANDIDATE_MARK_LABELS: Record<CandidateMarks, string> = {
+  corner: "Corner",
+  square: "Full square",
+};
 
 /** Each change takes effect at once and is kept in this browser. */
 function SettingsDialog({
@@ -67,6 +72,7 @@ function SettingsDialog({
 }) {
   const titleId = useId();
   const chartName = useId();
+  const candidateName = useId();
   const { chosen: marks, setRunValues, setSquareGains } = useBoardMarks();
   const { settings, change } = useDisplaySettings();
 
@@ -125,6 +131,28 @@ function SettingsDialog({
               change({ timelineGridlines });
             }}
           />
+        </SettingsSection>
+
+        <SettingsSection title="Engine moves">
+          <div
+            role="radiogroup"
+            aria-label="Engine moves"
+            className="inline-flex gap-1 rounded-full border border-line bg-surface p-1"
+          >
+            {CANDIDATE_MARKS.map((candidateMarks) => (
+              <ToggleChip
+                key={candidateMarks}
+                type="radio"
+                size="sm"
+                name={candidateName}
+                label={CANDIDATE_MARK_LABELS[candidateMarks]}
+                checked={settings.candidateMarks === candidateMarks}
+                onChange={() => {
+                  change({ candidateMarks });
+                }}
+              />
+            ))}
+          </div>
         </SettingsSection>
 
         <SettingsSection title="Exponent ladder">
