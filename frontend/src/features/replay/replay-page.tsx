@@ -35,6 +35,7 @@ import {
   engineUnit,
   gameAnalysisLimit,
   positionAnalysisSettings,
+  viewerAtPly,
   viewerOf,
 } from "../analysis/analysis-settings.ts";
 import { useEngineSettings } from "../analysis/engine-settings-context.ts";
@@ -402,7 +403,7 @@ export function ReplayView({
               completeScoreTimeline
               evaluations={hasEngineEvaluations ? engineEvaluations : null}
               evaluationUnit={unit}
-              evaluationViewer={viewer}
+              evaluationViewerAt={(at) => viewerAtPly(settings.perspective, at)}
               onSeek={explore.seek}
               look={look}
             />

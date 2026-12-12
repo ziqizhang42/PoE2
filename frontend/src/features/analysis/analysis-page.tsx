@@ -44,6 +44,7 @@ import {
   analysisLimit,
   engineUnit,
   positionAnalysisSettings,
+  viewerAtPly,
   viewerOf,
 } from "./analysis-settings.ts";
 import { useEngineSettings } from "./engine-settings-context.ts";
@@ -277,7 +278,7 @@ function AnalysisRoom(props: {
               completeScoreTimeline
               evaluations={hasEngineEvaluations ? engineEvaluations : null}
               evaluationUnit={unit}
-              evaluationViewer={viewer}
+              evaluationViewerAt={(at) => viewerAtPly(settings.perspective, at)}
               onSeek={control.seek}
               look={look}
             />

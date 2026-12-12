@@ -55,11 +55,15 @@ describe("EngineEvaluationStrip", () => {
 
     const strip = screen.getByRole("img");
     expect(strip).toHaveAccessibleName(/engine win rate 20% for blue/u);
-    // The axis: Player 1's chance, from a sure win down to a sure loss.
-    expect(strip).toHaveTextContent("1007550250");
+    // The axis: the leader's chance, from Player 1's sure win down to Player 2's.
+    expect(strip).toHaveTextContent("100755075100");
+    const [top, , even, , bottom] = screen.getAllByText(/^\d+$/u);
+    expect(top).toHaveClass("text-pen-1-text");
+    expect(even).toHaveClass("text-ink-3");
+    expect(bottom).toHaveClass("text-pen-2-text");
   });
 
-  it("puts the viewer's side on top, with the colours still the players'", () => {
+  it("keeps Player 1 on top for Player 2, and reads only the value for them", () => {
     const { container } = render(
       <EngineEvaluationStrip
         evaluations={[12, -30]}
@@ -73,24 +77,22 @@ describe("EngineEvaluationStrip", () => {
 
     const strip = screen.getByRole("img");
     expect(strip).toHaveAccessibleName(/engine win rate 80% for orange/u);
-    // Player 2's chance, from their sure win at the top, in their colour.
-    expect(strip).toHaveTextContent("1007550250");
-    expect(screen.getByText("100")).toHaveClass("text-pen-2-text");
+    // The same axis, colours and drawing as for Player 1.
+    expect(strip).toHaveTextContent("100755075100");
     const stops = [...container.querySelectorAll("stop")].map(
       (stop) => (stop as SVGStopElement).style.stopColor,
     );
-    expect(stops).toEqual(["var(--pen-2)", "var(--pen-1)"]);
-    // Player 2's lead rises; Player 1's falls.
+    expect(stops).toEqual(["var(--pen-1)", "var(--pen-2)"]);
     expect(container.querySelector('[data-ply="1"]')).toHaveClass("bg-pen-2");
     const top = (ply: number): number =>
       Number.parseFloat(
         (container.querySelector(`[data-ply="${String(ply)}"]`) as HTMLElement).style.top,
       );
-    expect(top(1)).toBeLessThan(50);
-    expect(top(0)).toBeGreaterThan(50);
+    expect(top(0)).toBeLessThan(50);
+    expect(top(1)).toBeGreaterThan(50);
   });
 
-  it("turns a margin's bars and words round for Player 2", () => {
+  it("turns a margin's words round for Player 2, but not its bars", () => {
     const { container } = render(
       <EngineEvaluationStrip
         evaluations={[1, -3]}
@@ -106,8 +108,8 @@ describe("EngineEvaluationStrip", () => {
       /engine evaluation \+1½ for orange, advantage orange/u,
     );
     const [blue, orange] = [...container.querySelectorAll(".lead-bar")];
-    expect(blue).toHaveClass("bg-pen-1", "rounded-b-[1px]");
-    expect(orange).toHaveClass("bg-pen-2", "rounded-t-[1px]");
+    expect(blue).toHaveClass("bg-pen-1", "rounded-t-[1px]");
+    expect(orange).toHaveClass("bg-pen-2", "rounded-b-[1px]");
   });
 
   it("describes the selected evaluation and partial whole-game progress", () => {

@@ -4,14 +4,11 @@ const MOST_STEPS = 4;
 /** The narrowest span a scale covers, in half-points, so a flat line does not fill the strip. */
 const NARROWEST_SPAN = 2;
 
-/**
- * A strip's vertical scale, in half-points. Player 1's values usually rise
- * above zero; a flipped scale puts Player 2's on top.
- */
+/** A strip's vertical scale, in half-points. */
 export interface TimelineScale {
   /** The value at the bottom of the plot. */
   readonly low: number;
-  /** The value at the top of the plot; below `low` when the scale is flipped. */
+  /** The value at the top of the plot. */
   readonly high: number;
   /** The values the scale marks, from the top down, both ends included. */
   readonly ticks: readonly number[];
@@ -64,16 +61,6 @@ export function timelineScale(
       }
     }
   }
-}
-
-/** The same scale upside down, so Player 2's values rise above zero. */
-export function flippedScale(scale: TimelineScale): TimelineScale {
-  return { ...scale, low: scale.high, high: scale.low, ticks: [...scale.ticks].reverse() };
-}
-
-/** Whether the scale's top is Player 2's side. */
-export function isFlipped(scale: TimelineScale): boolean {
-  return scale.high < scale.low;
 }
 
 /** How far down the plot a value sits, from 0 at the top to 1 at the bottom, unclamped. */

@@ -17,6 +17,7 @@ import {
   liveAnalysisLimit,
   MAX_ANALYSIS_TIME_MS,
   positionAnalysisSettings,
+  viewerAtPly,
   viewerOf,
 } from "./analysis-settings.ts";
 
@@ -160,6 +161,8 @@ describe("engine settings", () => {
     expect(viewerOf("playerOne", 2)).toBe(1);
     expect(viewerOf("sideToMove", 1)).toBe(1);
     expect(viewerOf("sideToMove", 2)).toBe(2);
+    expect([0, 1, 2, 3].map((ply) => viewerAtPly("sideToMove", ply))).toStrictEqual([1, 2, 1, 2]);
+    expect([0, 1].map((ply) => viewerAtPly("playerOne", ply))).toStrictEqual([1, 1]);
   });
 
   it("counts the memory a 7×7 engine takes as the package documents it", () => {

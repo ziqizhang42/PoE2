@@ -21,7 +21,7 @@ export function TimelineFrame({
   readonly scale: TimelineScale;
   readonly children: ReactNode;
 }) {
-  const showsZero = Math.min(scale.low, scale.high) <= 0 && Math.max(scale.low, scale.high) >= 0;
+  const showsZero = scale.low <= 0 && scale.high >= 0;
 
   return (
     <div role="img" aria-label={label} className="flex h-30 gap-1">
@@ -79,9 +79,8 @@ function heightOf(halfPoints: number, scale: TimelineScale): string {
 const SHORTEST_BAR = 0.04;
 
 /**
- * One ply's bar, from zero to its value: blue for Player 1 and orange for
- * Player 2, up for whichever side the scale puts on top. A level ply has none.
- * Its scale must take zero in.
+ * One ply's bar, from zero to its value: up and blue for Player 1, down and
+ * orange for Player 2. A level ply has none. Its scale must take zero in.
  */
 export function TimelineBar({
   value,
@@ -94,15 +93,13 @@ export function TimelineBar({
     return null;
   }
   const zero = depthOf(0, scale);
-  const depth = depthOf(value, scale);
-  const up = depth < zero;
-  const length = Math.max(SHORTEST_BAR, Math.abs(depth - zero));
-  const top = up ? zero - length : zero;
+  const length = Math.max(SHORTEST_BAR, Math.abs(depthOf(value, scale) - zero));
+  const top = value > 0 ? zero - length : zero;
 
   return (
     <span
-      className={`lead-bar absolute inset-x-0 ${up ? "rounded-t-[1px]" : "rounded-b-[1px]"} ${
-        value > 0 ? "bg-pen-1" : "bg-pen-2"
+      className={`lead-bar absolute inset-x-0 ${
+        value > 0 ? "rounded-t-[1px] bg-pen-1" : "rounded-b-[1px] bg-pen-2"
       }`}
       style={
         {

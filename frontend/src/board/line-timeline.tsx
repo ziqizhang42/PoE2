@@ -3,7 +3,7 @@ import { useContext, useId } from "react";
 import { HoveredPlyContext } from "./hovered-ply.ts";
 import { TimelineFrame } from "./timeline-frame.tsx";
 import type { TimelineLook } from "./timeline-chart.ts";
-import { depthOf, isFlipped, type TimelineScale } from "./timeline-scale.ts";
+import { depthOf, type TimelineScale } from "./timeline-scale.ts";
 
 type LineTimelineProps = {
   /** The strip's one accessible description. */
@@ -24,9 +24,9 @@ interface Point {
 
 /**
  * The same values as a bar strip, on the same axis: a point per ply, joined by a
- * line over a shaded area, blue on Player 1's side of zero and orange on
- * Player 2's. Zero can sit anywhere on the scale, or off it. A ply without a
- * value breaks the line.
+ * line over a shaded area, blue above zero where Player 1 leads and orange below
+ * it. Zero can sit anywhere on the scale, or off it. A ply without a value
+ * breaks the line.
  */
 export function LineTimeline({ label, values, currentPly, scale, look }: LineTimelineProps) {
   const gradientId = `timeline-${useId().replace(/[^\w-]/gu, "")}`;
@@ -38,9 +38,6 @@ export function LineTimeline({ label, values, currentPly, scale, look }: LineTim
   // colour turns there and the shading runs towards it.
   const zero = Math.max(0, Math.min(100, depthOf(0, scale) * 100));
   const fill = `url(#${gradientId})`;
-  const [above, below] = isFlipped(scale)
-    ? ["var(--pen-2)", "var(--pen-1)"]
-    : ["var(--pen-1)", "var(--pen-2)"];
 
   return (
     <TimelineFrame label={label} look={look} scale={scale}>
@@ -60,8 +57,8 @@ export function LineTimeline({ label, values, currentPly, scale, look }: LineTim
             x2="0"
             y2="100"
           >
-            <stop offset={zero / 100} style={{ stopColor: above }} />
-            <stop offset={zero / 100} style={{ stopColor: below }} />
+            <stop offset={zero / 100} style={{ stopColor: "var(--pen-1)" }} />
+            <stop offset={zero / 100} style={{ stopColor: "var(--pen-2)" }} />
           </linearGradient>
         </defs>
         {runs.map((run) => {

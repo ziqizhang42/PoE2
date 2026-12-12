@@ -82,6 +82,23 @@ describe("Scrubber", () => {
       expect(onSeek).not.toHaveBeenCalled();
     });
 
+    it("reads each position's value for whoever it says, position by position", () => {
+      renderScrubber({ evaluationViewerAt: (ply) => (ply % 2 === 0 ? 1 : 2) });
+
+      // After one move Player 2 is to move, a point behind.
+      hover(30);
+      expect(note()).toHaveTextContent("Move 1 d4 · −1");
+      // After two, Player 1 is to move, a point and a half behind.
+      hover(50);
+      expect(note()).toHaveTextContent("Move 2 a1 · −1½");
+      // The value still takes the leader's colour.
+      expect(screen.getByText("−1½")).toHaveClass("text-pen-2-text");
+      expect(screen.getByRole("slider", { name: "Position after ply" })).toHaveAttribute(
+        "aria-valuetext",
+        "Ply 4 of 4, engine evaluation +2½, advantage blue",
+      );
+    });
+
     it("draws the point it rests on larger, and lets it go when it leaves", () => {
       renderScrubber();
       const point = (ply: number): Element | null =>

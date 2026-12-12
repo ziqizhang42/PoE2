@@ -1,5 +1,5 @@
 import type { Search } from "@poe2/engine-wasm";
-import type { Player } from "@poe2/rules";
+import { PLAYER_ONE, PLAYER_TWO, type Player } from "@poe2/rules";
 
 import type { EngineUnit } from "../../board/engine-evaluation.ts";
 import { localKeyValueStore, type KeyValueStore } from "../../theme/theme.ts";
@@ -32,6 +32,11 @@ export function isValuePerspective(value: unknown): value is ValuePerspective {
 /** The player whose side the numbers take, in a position where `toMove` moves next. */
 export function viewerOf(perspective: ValuePerspective, toMove: Player): Player {
   return perspective === "sideToMove" ? toMove : 1;
+}
+
+/** The player whose side the numbers take after `ply` moves; Player 1 moves first. */
+export function viewerAtPly(perspective: ValuePerspective, ply: number): Player {
+  return viewerOf(perspective, ply % 2 === 0 ? PLAYER_ONE : PLAYER_TWO);
 }
 
 /** What the values of a search on this board count. */

@@ -34,11 +34,15 @@ type ScrubberProps = {
   evaluations?: readonly (number | null)[] | null;
   /** What `evaluations` count: half points, or win rates as a lead over 50%. */
   evaluationUnit?: EngineUnit;
-  /** Whose side the evaluations are shown for: on top of the strip, and in its numbers. */
-  evaluationViewer?: Player;
+  /** Who the evaluation of the position after `ply` moves is read for; Player 1 when left out. */
+  evaluationViewerAt?: (ply: number) => Player;
   onSeek: (ply: number) => void;
   look?: TimelineLook;
 };
+
+function readForPlayerOne(): Player {
+  return 1;
+}
 
 /**
  * A strip of the line's positions under the board, to move through them. A
@@ -55,7 +59,7 @@ export function Scrubber({
   axisFinalPly,
   evaluations = null,
   evaluationUnit = "halfPoints",
-  evaluationViewer = 1,
+  evaluationViewerAt = readForPlayerOne,
   onSeek,
   look = DEFAULT_TIMELINE_LOOK,
 }: ScrubberProps) {
@@ -91,7 +95,7 @@ export function Scrubber({
             <EngineEvaluationStrip
               evaluations={evaluations}
               unit={evaluationUnit}
-              viewer={evaluationViewer}
+              viewer={evaluationViewerAt(ply)}
               currentPly={ply}
               finalPly={finalPly}
               axisFinalPly={axisEnd}
@@ -119,7 +123,7 @@ export function Scrubber({
                   ply,
                   finalPly,
                   evaluationUnit,
-                  evaluationViewer,
+                  evaluationViewerAt(ply),
                 )
           }
           className={`pointer-events-none absolute -top-1.5 -bottom-1.5 ${plotSpan(look)} opacity-0`}
@@ -144,7 +148,7 @@ export function Scrubber({
                 }
                 kind={evaluations === null ? "lead" : "evaluation"}
                 unit={evaluationUnit}
-                viewer={evaluationViewer}
+                viewer={evaluationViewerAt(hovered)}
                 left={((hovered + 0.5) / (axisEnd + 1)) * 100}
                 marked={hovered !== ply}
               />
