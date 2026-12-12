@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 
 import type { KeyValueStore } from "../../theme/theme.ts";
 import {
+  ANALYSIS_NODE_CHOICES,
+  analysisNodesAt,
+  analysisNodesIndex,
   analysisTimeAt,
   analysisTimeIndex,
   browserEngineSettingsStorage,
   DEFAULT_ENGINE_SETTINGS,
   ENGINE_SETTINGS_STORAGE_KEY,
   engineMemoryMb,
+  formatAnalysisLimit,
+  gameAnalysisLimit,
+  liveAnalysisLimit,
   MAX_ANALYSIS_TIME_MS,
   positionAnalysisSettings,
 } from "./analysis-settings.ts";
@@ -30,9 +36,43 @@ describe("engine settings", () => {
     for (let index = 0; index <= analysisTimeIndex(MAX_ANALYSIS_TIME_MS); index += 1) {
       expect(analysisTimeIndex(analysisTimeAt(index))).toBe(index);
     }
-    expect(positionAnalysisSettings(20_000, 5)).toEqual({
+    expect(positionAnalysisSettings({ kind: "time", timeMs: 20_000 }, 5)).toEqual({
       candidateCount: 5,
-      searchTimeMs: 20_000,
+      limit: { kind: "time", timeMs: 20_000 },
+    });
+  });
+
+  it("round-trips every node choice through its slider index", () => {
+    ANALYSIS_NODE_CHOICES.forEach((nodes, index) => {
+      expect(analysisNodesIndex(nodes)).toBe(index);
+      expect(analysisNodesAt(index)).toBe(nodes);
+    });
+    expect(analysisNodesAt(-1)).toBe(1_000);
+    expect(analysisNodesAt(99)).toBe(100_000_000_000);
+  });
+
+  it("names a limit briefly or in full", () => {
+    expect(formatAnalysisLimit({ kind: "time", timeMs: 5_000 }, "short")).toBe("5 sec");
+    expect(formatAnalysisLimit({ kind: "nodes", nodes: 300_000 }, "short")).toBe("300K nodes");
+    expect(formatAnalysisLimit({ kind: "nodes", nodes: 300_000 })).toBe("300 thousand nodes");
+    expect(formatAnalysisLimit({ kind: "nodes", nodes: 10_000_000_000 }, "short")).toBe(
+      "10B nodes",
+    );
+  });
+
+  it("stops live and game analysis each by its own kind of limit, keeping the other's value", () => {
+    const settings = {
+      ...DEFAULT_ENGINE_SETTINGS,
+      liveAnalysisBy: "nodes",
+      liveAnalysisNodes: 3_000_000,
+      gameAnalysisTimeMs: 5_000,
+    } as const;
+
+    expect(liveAnalysisLimit(settings)).toEqual({ kind: "nodes", nodes: 3_000_000 });
+    expect(gameAnalysisLimit(settings)).toEqual({ kind: "time", timeMs: 5_000 });
+    expect(gameAnalysisLimit({ ...settings, gameAnalysisBy: "nodes" })).toEqual({
+      kind: "nodes",
+      nodes: 1_000_000,
     });
   });
 
@@ -41,8 +81,12 @@ describe("engine settings", () => {
     const storage = browserEngineSettingsStorage(store);
     const settings = {
       candidateCount: 5,
+      liveAnalysisBy: "nodes",
       liveAnalysisTimeMs: MAX_ANALYSIS_TIME_MS,
+      liveAnalysisNodes: 30_000_000,
+      gameAnalysisBy: "time",
       gameAnalysisTimeMs: 20_000,
+      gameAnalysisNodes: 100_000,
       threads: 6,
       hashMb: 256,
     } as const;
@@ -51,24 +95,31 @@ describe("engine settings", () => {
 
     expect(storage.read()).toEqual(settings);
     expect(store.entries.get(ENGINE_SETTINGS_STORAGE_KEY)).toBe(
-      '{"candidateCount":5,"liveAnalysisTimeMs":43200000,"gameAnalysisTimeMs":20000,"threads":6,"hashMb":256}',
+      '{"candidateCount":5,"liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
     );
 
-    // Saved before the candidate count, threads and table were settings.
+    // Saved before the candidate count, node limits, threads and table were settings.
     store.entries.set(
       ENGINE_SETTINGS_STORAGE_KEY,
       '{"liveAnalysisTimeMs":5000,"gameAnalysisTimeMs":20000}',
     );
     expect(storage.read()).toEqual({
       candidateCount: 1,
+      liveAnalysisBy: "time",
       liveAnalysisTimeMs: 5_000,
+      liveAnalysisNodes: 1_000_000,
+      gameAnalysisBy: "time",
       gameAnalysisTimeMs: 20_000,
+      gameAnalysisNodes: 1_000_000,
       threads: 1,
       hashMb: 64,
     });
 
     for (const unsupported of [
       '"candidateCount":6',
+      '"liveAnalysisBy":"depth"',
+      '"gameAnalysisBy":"nodes","gameAnalysisNodes":5000',
+      '"liveAnalysisNodes":0',
       '"threads":0',
       '"threads":257',
       '"threads":2.5',

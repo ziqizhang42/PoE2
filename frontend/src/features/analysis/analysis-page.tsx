@@ -39,7 +39,7 @@ import { AnalysisBoard } from "./analysis-board.tsx";
 import { AnalysisControls } from "./analysis-controls.tsx";
 import { AnalysisReadout } from "./analysis-readout.tsx";
 import { BoardSettingsDialog } from "./board-settings-dialog.tsx";
-import { positionAnalysisSettings } from "./analysis-settings.ts";
+import { analysisLimit, positionAnalysisSettings } from "./analysis-settings.ts";
 import { useEngineSettings } from "./engine-settings-context.ts";
 import {
   candidateLineAt,
@@ -104,8 +104,21 @@ function AnalysisRoom(props: {
   const cancelAnalysis = engine.cancel;
   const { settings, saveSettings } = useEngineSettings();
   const livePositionSettings = useMemo(
-    () => positionAnalysisSettings(settings.liveAnalysisTimeMs, settings.candidateCount),
-    [settings.candidateCount, settings.liveAnalysisTimeMs],
+    () =>
+      positionAnalysisSettings(
+        analysisLimit(
+          settings.liveAnalysisBy,
+          settings.liveAnalysisTimeMs,
+          settings.liveAnalysisNodes,
+        ),
+        settings.candidateCount,
+      ),
+    [
+      settings.candidateCount,
+      settings.liveAnalysisBy,
+      settings.liveAnalysisTimeMs,
+      settings.liveAnalysisNodes,
+    ],
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [boardSettingsOpen, setBoardSettingsOpen] = useState(false);

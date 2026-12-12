@@ -28,7 +28,7 @@ describe("useEngineAnalysis", () => {
     expect(result.current.state).toEqual({ status: "idle" });
     expect(result.current.evaluations).toEqual([null, null]);
     act(() => {
-      result.current.analyze({ candidateCount: 3, searchTimeMs: 5_000 });
+      result.current.analyze({ candidateCount: 3, limit: { kind: "time", timeMs: 5_000 } });
     });
 
     expect(result.current.state).toEqual({ status: "loading" });
@@ -88,7 +88,7 @@ describe("useEngineAnalysis", () => {
     const { result } = renderHook(() => useEngineAnalysis(STANDARD_VARIANT, [], client));
 
     act(() => {
-      result.current.analyze({ candidateCount: 1, searchTimeMs: 20_000 });
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 20_000 } });
       client.searches[0]?.callbacks.onStarted();
       client.searches[0]?.callbacks.onProgress(engineSuccess("d4", -1), 250);
       result.current.cancel();
@@ -106,7 +106,10 @@ describe("useEngineAnalysis", () => {
     const { result } = renderHook(() => useEngineAnalysis(STANDARD_VARIANT, [], client));
 
     act(() => {
-      result.current.analyze({ candidateCount: 1, searchTimeMs: MAX_ANALYSIS_TIME_MS });
+      result.current.analyze({
+        candidateCount: 1,
+        limit: { kind: "time", timeMs: MAX_ANALYSIS_TIME_MS },
+      });
     });
     expect(client.searches[0]?.request.searchTimeMs).toBe(43_200_000);
 
@@ -125,11 +128,11 @@ describe("useEngineAnalysis", () => {
     const { result } = renderHook(() => useEngineAnalysis(STANDARD_VARIANT, [], client));
 
     act(() => {
-      result.current.analyze({ candidateCount: 1, searchTimeMs: 1_000 });
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
       client.searches[0]?.callbacks.onResult(
         engineSuccess("d4", 7, { completedDepth: 8, nodes: 50_000 }),
       );
-      result.current.analyze({ candidateCount: 1, searchTimeMs: 20_000 });
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 20_000 } });
       client.searches[1]?.callbacks.onStarted();
       client.searches[1]?.callbacks.onProgress(
         engineSuccess("d4", 1, { completedDepth: 1, nodes: 100 }),
@@ -161,7 +164,7 @@ describe("useEngineAnalysis", () => {
     );
 
     act(() => {
-      result.current.analyze({ candidateCount: 1, searchTimeMs: 1_000 });
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
     });
     rerender({ moves: [square("d4"), square("a1")] });
 
@@ -178,14 +181,14 @@ describe("useEngineAnalysis", () => {
     );
 
     act(() => {
-      result.current.analyze({ candidateCount: 1, searchTimeMs: 1_000 });
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
       client.searches[0]?.callbacks.onResult(engineSuccess("a1", 5));
     });
     rerender({ moves: [square("d4"), square("a1")] });
     rerender({ moves: [square("d4")] });
 
     act(() => {
-      result.current.analyze({ candidateCount: 1, searchTimeMs: 1_000 });
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
     });
 
     expect(client.searches).toHaveLength(1);
@@ -205,12 +208,12 @@ describe("useEngineAnalysis", () => {
     );
 
     act(() => {
-      result.current.analyze({ candidateCount: 1, searchTimeMs: 1_000 });
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
       client.searches[0]?.callbacks.onResult(engineSuccess("a1", 5));
     });
     rerender({ moves: [square("d4"), square("a1")] });
     act(() => {
-      result.current.analyze({ candidateCount: 1, searchTimeMs: 1_000 });
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
       client.searches[1]?.callbacks.onResult(engineSuccess("e4", -2));
     });
 
@@ -225,7 +228,7 @@ describe("useEngineAnalysis", () => {
     const { result } = renderHook(() => useEngineAnalysis(fiveByFive, [square("c3")], client));
 
     act(() => {
-      result.current.analyze({ candidateCount: 1, searchTimeMs: 1_000 });
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
     });
     expect(client.searches[0]?.request).toMatchObject({ boardSize: 5, handicapHalfPoints: 16 });
 
@@ -249,7 +252,7 @@ describe("useEngineAnalysis", () => {
     });
 
     act(() => {
-      result.current.analyze({ candidateCount: 1, searchTimeMs: 60_000 });
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 60_000 } });
     });
     // An exact answer needs no longer search.
     expect(client.searches).toHaveLength(1);

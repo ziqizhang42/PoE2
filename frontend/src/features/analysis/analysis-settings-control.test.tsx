@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AnalysisSettingsDialog, type LoadedEngineSource } from "./analysis-settings-control.tsx";
 import {
+  ANALYSIS_NODE_CHOICES,
   ANALYSIS_TIME_CHOICES,
   DEFAULT_ENGINE_SETTINGS,
   HASH_SIZES_MB,
@@ -29,8 +30,8 @@ describe("AnalysisSettingsDialog", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Engine settings" });
     const candidates = screen.getByRole("combobox", { name: "Candidate lines" });
-    const live = screen.getByRole("slider", { name: "Live analysis time" });
-    const game = screen.getByRole("slider", { name: "Game analysis time per move" });
+    const live = screen.getByRole("slider", { name: "Live analysis" });
+    const game = screen.getByRole("slider", { name: "Game analysis per move" });
 
     expect(dialog.parentElement).toHaveClass("fixed", "place-items-center");
     expect(candidates).toHaveValue("1");
@@ -53,8 +54,8 @@ describe("AnalysisSettingsDialog", () => {
       />,
     );
 
-    const live = screen.getByRole("slider", { name: "Live analysis time" });
-    const game = screen.getByRole("slider", { name: "Game analysis time per move" });
+    const live = screen.getByRole("slider", { name: "Live analysis" });
+    const game = screen.getByRole("slider", { name: "Game analysis per move" });
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Candidate lines" }), "5");
     fireEvent.change(live, { target: { value: String(ANALYSIS_TIME_CHOICES.length - 1) } });
     fireEvent.change(game, { target: { value: "4" } });
@@ -69,6 +70,55 @@ describe("AnalysisSettingsDialog", () => {
       candidateCount: 5,
       liveAnalysisTimeMs: MAX_ANALYSIS_TIME_MS,
       gameAnalysisTimeMs: 20_000,
+    });
+  });
+
+  it("stops either search at a node count instead, keeping the time to switch back to", async () => {
+    const onSave = vi.fn();
+    render(
+      <AnalysisSettingsDialog
+        settings={{ ...DEFAULT_ENGINE_SETTINGS, liveAnalysisTimeMs: 5_000 }}
+        onSave={onSave}
+        onDismiss={vi.fn()}
+      />,
+    );
+
+    const liveLimit = screen.getByRole("radiogroup", { name: "Live analysis limit" });
+    expect(screen.getByRole("radiogroup", { name: "Game analysis per move limit" })).toBeVisible();
+    expect(screen.getAllByRole("radio", { name: "Time" })[0]).toBeChecked();
+    expect(screen.queryByText("Searches on one thread.")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getAllByRole("radio", { name: "Nodes" })[0]!);
+
+    const live = screen.getByRole("slider", { name: "Live analysis" });
+    expect(liveLimit).toBeInTheDocument();
+    expect(live).toHaveAttribute("max", String(ANALYSIS_NODE_CHOICES.length - 1));
+    expect(live).toHaveAttribute("aria-valuetext", "1 million nodes");
+    expect(screen.getByText("1M nodes")).toBeInTheDocument();
+    expect(screen.getByText("Searches on one thread.")).toBeInTheDocument();
+
+    fireEvent.change(live, {
+      target: { value: String(ANALYSIS_NODE_CHOICES.indexOf(30_000_000)) },
+    });
+    expect(live).toHaveAttribute("aria-valuetext", "30 million nodes");
+
+    await userEvent.click(screen.getAllByRole("radio", { name: "Nodes" })[1]!);
+    expect(screen.getByRole("slider", { name: "Game analysis per move" })).toHaveAttribute(
+      "aria-valuetext",
+      "1 million nodes per move",
+    );
+    expect(screen.getByText("1M nodes / move")).toBeInTheDocument();
+
+    await userEvent.click(screen.getAllByRole("radio", { name: "Time" })[0]!);
+    expect(live).toHaveAttribute("aria-valuetext", "5 seconds");
+
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({
+      ...DEFAULT_ENGINE_SETTINGS,
+      liveAnalysisBy: "time",
+      liveAnalysisTimeMs: 5_000,
+      liveAnalysisNodes: 30_000_000,
+      gameAnalysisBy: "nodes",
     });
   });
 
@@ -216,7 +266,7 @@ describe("AnalysisSettingsDialog", () => {
       />,
     );
 
-    fireEvent.change(screen.getByRole("slider", { name: "Live analysis time" }), {
+    fireEvent.change(screen.getByRole("slider", { name: "Live analysis" }), {
       target: { value: "8" },
     });
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Candidate lines" }), "3");

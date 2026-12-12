@@ -10,17 +10,26 @@ import { ICON_BUTTON, ICON_BUTTON_IDLE } from "../../ui/classes.ts";
 import { RestartIcon } from "../../ui/icons.tsx";
 import { Modal } from "../../ui/modal.tsx";
 import { StepSlider } from "../../ui/step-slider.tsx";
+import { ToggleChip } from "../../ui/toggle-chip.tsx";
 import { browserEngineClient, type BrowserEngineClient } from "./browser-engine-client.ts";
 import {
+  ANALYSIS_LIMIT_KINDS,
+  ANALYSIS_NODE_CHOICES,
   ANALYSIS_TIME_CHOICES,
+  analysisLimit,
+  analysisNodesAt,
+  analysisNodesIndex,
   analysisTimeAt,
   analysisTimeIndex,
   CANDIDATE_COUNTS,
   engineMemoryMb,
-  formatAnalysisTime,
+  formatAnalysisLimit,
+  formatAnalysisNodes,
   HASH_SIZES_MB,
   isCandidateCount,
   MAX_ANALYSIS_TIME_MS,
+  type AnalysisLimitKind,
+  type AnalysisNodes,
   type AnalysisTimeMs,
   type EngineSettings,
   type HashMb,
@@ -110,19 +119,35 @@ export function AnalysisSettingsDialog({
               ))}
             </select>
           </section>
-          <AnalysisTimeSlider
-            label="Live analysis time"
-            value={draft.liveAnalysisTimeMs}
-            onChange={(liveAnalysisTimeMs) => {
+          <AnalysisLimitSlider
+            label="Live analysis"
+            kind={draft.liveAnalysisBy}
+            timeMs={draft.liveAnalysisTimeMs}
+            nodes={draft.liveAnalysisNodes}
+            onKindChange={(liveAnalysisBy) => {
+              setDraft({ ...draft, liveAnalysisBy });
+            }}
+            onTimeChange={(liveAnalysisTimeMs) => {
               setDraft({ ...draft, liveAnalysisTimeMs });
             }}
+            onNodesChange={(liveAnalysisNodes) => {
+              setDraft({ ...draft, liveAnalysisNodes });
+            }}
           />
-          <AnalysisTimeSlider
-            label="Game analysis time per move"
-            value={draft.gameAnalysisTimeMs}
+          <AnalysisLimitSlider
+            label="Game analysis per move"
+            kind={draft.gameAnalysisBy}
+            timeMs={draft.gameAnalysisTimeMs}
+            nodes={draft.gameAnalysisNodes}
             perMove
-            onChange={(gameAnalysisTimeMs) => {
+            onKindChange={(gameAnalysisBy) => {
+              setDraft({ ...draft, gameAnalysisBy });
+            }}
+            onTimeChange={(gameAnalysisTimeMs) => {
               setDraft({ ...draft, gameAnalysisTimeMs });
+            }}
+            onNodesChange={(gameAnalysisNodes) => {
+              setDraft({ ...draft, gameAnalysisNodes });
             }}
           />
           <ThreadsSlider
@@ -199,30 +224,83 @@ function RestartEngineButton({ onRestart }: { readonly onRestart: () => void }) 
   );
 }
 
-function AnalysisTimeSlider({
+const LIMIT_KIND_LABELS: Record<AnalysisLimitKind, string> = { time: "Time", nodes: "Nodes" };
+
+const FIRST_NODES: AnalysisNodes = ANALYSIS_NODE_CHOICES[0];
+const LAST_NODES: AnalysisNodes = ANALYSIS_NODE_CHOICES[ANALYSIS_NODE_CHOICES.length - 1]!;
+
+/** A search's limit: a time or a node count, each with its own stops. */
+function AnalysisLimitSlider({
   label,
-  value,
+  kind,
+  timeMs,
+  nodes,
   perMove = false,
-  onChange,
+  onKindChange,
+  onTimeChange,
+  onNodesChange,
 }: {
   readonly label: string;
-  readonly value: AnalysisTimeMs;
+  readonly kind: AnalysisLimitKind;
+  readonly timeMs: AnalysisTimeMs;
+  readonly nodes: AnalysisNodes;
   readonly perMove?: boolean;
-  readonly onChange: (value: AnalysisTimeMs) => void;
+  readonly onKindChange: (kind: AnalysisLimitKind) => void;
+  readonly onTimeChange: (timeMs: AnalysisTimeMs) => void;
+  readonly onNodesChange: (nodes: AnalysisNodes) => void;
 }) {
-  const visibleTime =
-    value === MAX_ANALYSIS_TIME_MS ? formatAnalysisTime(value) : formatAnalysisTime(value, "short");
+  const kindName = useId();
+  const limit = analysisLimit(kind, timeMs, nodes);
+  const short =
+    limit.kind === "time" && limit.timeMs === MAX_ANALYSIS_TIME_MS
+      ? formatAnalysisLimit(limit)
+      : formatAnalysisLimit(limit, "short");
+  const visible = (text: string) => `${text}${perMove ? " / move" : ""}`;
+  const byTime = kind === "time";
 
   return (
     <StepSlider
       label={label}
-      index={analysisTimeIndex(value)}
-      maximum={ANALYSIS_TIME_CHOICES.length - 1}
-      visibleValue={`${visibleTime}${perMove ? " / move" : ""}`}
-      accessibleValue={`${formatAnalysisTime(value)}${perMove ? " per move" : ""}`}
-      ends={["1 sec", perMove ? "12 hours / move" : "12 hours"]}
+      control={
+        <div
+          role="radiogroup"
+          aria-label={`${label} limit`}
+          className="inline-flex gap-1 rounded-full border border-line bg-surface p-1"
+        >
+          {ANALYSIS_LIMIT_KINDS.map((choice) => (
+            <ToggleChip
+              key={choice}
+              type="radio"
+              size="sm"
+              name={kindName}
+              label={LIMIT_KIND_LABELS[choice]}
+              checked={kind === choice}
+              onChange={() => {
+                onKindChange(choice);
+              }}
+            />
+          ))}
+        </div>
+      }
+      {...(byTime ? {} : { note: "Searches on one thread." })}
+      index={byTime ? analysisTimeIndex(timeMs) : analysisNodesIndex(nodes)}
+      maximum={(byTime ? ANALYSIS_TIME_CHOICES : ANALYSIS_NODE_CHOICES).length - 1}
+      visibleValue={visible(short)}
+      accessibleValue={`${formatAnalysisLimit(limit)}${perMove ? " per move" : ""}`}
+      ends={
+        byTime
+          ? ["1 sec", visible("12 hours")]
+          : [
+              formatAnalysisNodes(FIRST_NODES, "short"),
+              visible(formatAnalysisNodes(LAST_NODES, "short")),
+            ]
+      }
       onChange={(index) => {
-        onChange(analysisTimeAt(index));
+        if (byTime) {
+          onTimeChange(analysisTimeAt(index));
+        } else {
+          onNodesChange(analysisNodesAt(index));
+        }
       }}
     />
   );

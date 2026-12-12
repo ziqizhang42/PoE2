@@ -1,7 +1,7 @@
 import type { Move } from "@poe2/engine-wasm";
 import type { Variant } from "@poe2/rules";
 
-import type { PositionAnalysisSettings } from "./analysis-settings.ts";
+import type { AnalysisLimit, PositionAnalysisSettings } from "./analysis-settings.ts";
 import { betterEngineReport, type EngineAnalysisReport } from "./engine-analysis.ts";
 
 export const ENGINE_ANALYSIS_CACHE_TTL_MS = 15 * 60 * 1_000;
@@ -9,13 +9,24 @@ export const ENGINE_ANALYSIS_CACHE_MAX_POSITIONS = 128;
 
 export interface CachedEngineAnalysis {
   readonly report: EngineAnalysisReport;
-  /** True when the report is exact, or a completed search used at least the requested time. */
+  /**
+   * True when the report is exact, or a completed search used at least the
+   * requested time, or searched at least the requested nodes.
+   */
   readonly satisfiesRequest: boolean;
 }
 
+/** The most any completed search of the position has taken. */
+interface Completed {
+  readonly timeMs: number;
+  readonly nodes: number;
+}
+
+const NOTHING_COMPLETED: Completed = { timeMs: 0, nodes: 0 };
+
 interface CacheEntry {
   readonly report: EngineAnalysisReport;
-  readonly completedSearchTimeMs: number;
+  readonly completed: Completed;
   readonly lastUsedAt: number;
 }
 
@@ -48,9 +59,12 @@ export function readCachedEngineAnalysis(
   cache.set(key, touched);
   return {
     report: touched.report,
-    satisfiesRequest:
-      touched.report.exact || touched.completedSearchTimeMs >= settings.searchTimeMs,
+    satisfiesRequest: touched.report.exact || covers(touched.completed, settings.limit),
   };
+}
+
+function covers(completed: Completed, limit: AnalysisLimit): boolean {
+  return limit.kind === "time" ? completed.timeMs >= limit.timeMs : completed.nodes >= limit.nodes;
 }
 
 /** Keeps a streamed completed depth, without claiming its request finished. */
@@ -61,7 +75,7 @@ export function cacheEngineAnalysisProgress(
   report: EngineAnalysisReport,
   now = Date.now(),
 ): EngineAnalysisReport {
-  return store(variant, moves, settings, report, 0, now);
+  return store(variant, moves, settings, report, NOTHING_COMPLETED, now);
 }
 
 /** Records a finished request while retaining any better result, by `betterEngineReport`. */
@@ -72,7 +86,13 @@ export function cacheEngineAnalysisResult(
   report: EngineAnalysisReport,
   now = Date.now(),
 ): EngineAnalysisReport {
-  return store(variant, moves, settings, report, settings.searchTimeMs, now);
+  const { limit } = settings;
+  // A search stopped by time searched the nodes its report counts.
+  const completed: Completed =
+    limit.kind === "time"
+      ? { timeMs: limit.timeMs, nodes: report.nodes }
+      : { timeMs: 0, nodes: limit.nodes };
+  return store(variant, moves, settings, report, completed, now);
 }
 
 /** Test and hot-reload escape hatch; ordinary UI code never needs to clear the cache. */
@@ -85,7 +105,7 @@ function store(
   moves: readonly Move[],
   settings: PositionAnalysisSettings,
   candidate: EngineAnalysisReport,
-  completedSearchTimeMs: number,
+  completed: Completed,
   now: number,
 ): EngineAnalysisReport {
   pruneExpired(now);
@@ -97,12 +117,13 @@ function store(
       ? current
       : undefined;
   const report = betterEngineReport(compatibleCurrent?.report, candidate);
+  const before = compatibleCurrent?.completed ?? NOTHING_COMPLETED;
   const next: CacheEntry = {
     report,
-    completedSearchTimeMs: Math.max(
-      compatibleCurrent?.completedSearchTimeMs ?? 0,
-      completedSearchTimeMs,
-    ),
+    completed: {
+      timeMs: Math.max(before.timeMs, completed.timeMs),
+      nodes: Math.max(before.nodes, completed.nodes),
+    },
     lastUsedAt: now,
   };
 

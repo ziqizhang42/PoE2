@@ -28,6 +28,32 @@ export type AnalysisTimeMs = (typeof ANALYSIS_TIME_CHOICES)[number]["timeMs"];
 
 export const MAX_ANALYSIS_TIME_MS: AnalysisTimeMs = 43_200_000;
 
+/**
+ * Node limits, in steps of about three. Minimax searches about four million
+ * positions a second on one desktop thread, so the largest takes about seven
+ * hours there; a search under a node limit stops at the longest time anyway.
+ */
+export const ANALYSIS_NODE_CHOICES = [
+  1_000, 3_000, 10_000, 30_000, 100_000, 300_000, 1_000_000, 3_000_000, 10_000_000, 30_000_000,
+  100_000_000, 300_000_000, 1_000_000_000, 3_000_000_000, 10_000_000_000, 30_000_000_000,
+  100_000_000_000,
+] as const;
+
+export type AnalysisNodes = (typeof ANALYSIS_NODE_CHOICES)[number];
+
+/**
+ * What ends a search: a time, or a count of the positions searched. The
+ * engine searches under a node limit on one thread, whatever the threads
+ * setting.
+ */
+export type AnalysisLimitKind = "time" | "nodes";
+
+export const ANALYSIS_LIMIT_KINDS: readonly AnalysisLimitKind[] = ["time", "nodes"];
+
+export type AnalysisLimit =
+  | { readonly kind: "time"; readonly timeMs: AnalysisTimeMs }
+  | { readonly kind: "nodes"; readonly nodes: AnalysisNodes };
+
 /** The 7×7 search table's sizes, in MiB: the engine rounds any other size down to one of these. */
 export const HASH_SIZES_MB = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048] as const;
 export type HashMb = (typeof HASH_SIZES_MB)[number];
@@ -38,10 +64,18 @@ export type HashMb = (typeof HASH_SIZES_MB)[number];
  */
 export const MAX_ENGINE_THREADS = 256;
 
+/**
+ * Live analysis and game analysis each stop at a time or at a node count. Both
+ * values are kept, so switching between them brings the other one back.
+ */
 export interface EngineSettings {
   readonly candidateCount: CandidateCount;
+  readonly liveAnalysisBy: AnalysisLimitKind;
   readonly liveAnalysisTimeMs: AnalysisTimeMs;
+  readonly liveAnalysisNodes: AnalysisNodes;
+  readonly gameAnalysisBy: AnalysisLimitKind;
   readonly gameAnalysisTimeMs: AnalysisTimeMs;
+  readonly gameAnalysisNodes: AnalysisNodes;
   /**
    * Threads asked of the 7×7 engine. It gets at most what the browser allows,
    * and the 3×3 and 5×5 boards, which are solved, always run on one.
@@ -54,20 +88,24 @@ export interface EngineSettings {
 /** Request settings at the engine boundary. */
 export interface PositionAnalysisSettings {
   readonly candidateCount: CandidateCount;
-  readonly searchTimeMs: AnalysisTimeMs;
+  readonly limit: AnalysisLimit;
 }
 
 export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   candidateCount: 1,
+  liveAnalysisBy: "time",
   liveAnalysisTimeMs: 1_000,
+  liveAnalysisNodes: 1_000_000,
+  gameAnalysisBy: "time",
   gameAnalysisTimeMs: 1_000,
+  gameAnalysisNodes: 1_000_000,
   threads: 1,
   hashMb: 64,
 };
 
 export const DEFAULT_POSITION_ANALYSIS_SETTINGS: PositionAnalysisSettings = {
   candidateCount: 1,
-  searchTimeMs: DEFAULT_ENGINE_SETTINGS.liveAnalysisTimeMs,
+  limit: { kind: "time", timeMs: DEFAULT_ENGINE_SETTINGS.liveAnalysisTimeMs },
 };
 
 export const ENGINE_SETTINGS_STORAGE_KEY = "poe2-engine-settings";
@@ -78,10 +116,45 @@ export interface EngineSettingsStorage {
 }
 
 export function positionAnalysisSettings(
-  searchTimeMs: AnalysisTimeMs,
+  limit: AnalysisLimit,
   candidateCount: CandidateCount = 1,
 ): PositionAnalysisSettings {
-  return { candidateCount, searchTimeMs };
+  return { candidateCount, limit };
+}
+
+/** The limit of one kind, from the time and node count kept for it. */
+export function analysisLimit(
+  kind: AnalysisLimitKind,
+  timeMs: AnalysisTimeMs,
+  nodes: AnalysisNodes,
+): AnalysisLimit {
+  return kind === "time" ? { kind, timeMs } : { kind, nodes };
+}
+
+export function liveAnalysisLimit(settings: EngineSettings): AnalysisLimit {
+  return analysisLimit(
+    settings.liveAnalysisBy,
+    settings.liveAnalysisTimeMs,
+    settings.liveAnalysisNodes,
+  );
+}
+
+export function gameAnalysisLimit(settings: EngineSettings): AnalysisLimit {
+  return analysisLimit(
+    settings.gameAnalysisBy,
+    settings.gameAnalysisTimeMs,
+    settings.gameAnalysisNodes,
+  );
+}
+
+/** "1 sec" or "1M nodes"; "1 second" or "1 million nodes" in full. */
+export function formatAnalysisLimit(
+  limit: AnalysisLimit,
+  style: "long" | "short" = "long",
+): string {
+  return limit.kind === "time"
+    ? formatAnalysisTime(limit.timeMs, style)
+    : formatAnalysisNodes(limit.nodes, style);
 }
 
 export function analysisTimeIndex(timeMs: AnalysisTimeMs): number {
@@ -101,6 +174,34 @@ export function formatAnalysisTime(
     ANALYSIS_TIME_CHOICES.find((candidate) => candidate.timeMs === timeMs) ??
     ANALYSIS_TIME_CHOICES[0];
   return style === "short" ? choice.shortLabel : choice.label;
+}
+
+export function analysisNodesIndex(nodes: AnalysisNodes): number {
+  return ANALYSIS_NODE_CHOICES.indexOf(nodes);
+}
+
+export function analysisNodesAt(index: number): AnalysisNodes {
+  const bounded = Math.max(0, Math.min(ANALYSIS_NODE_CHOICES.length - 1, Math.round(index)));
+  return ANALYSIS_NODE_CHOICES[bounded]!;
+}
+
+const COMPACT_SHORT = new Intl.NumberFormat("en", { notation: "compact" });
+const COMPACT_LONG = new Intl.NumberFormat("en", { notation: "compact", compactDisplay: "long" });
+
+/** "300K nodes", or "300 thousand nodes" in full. */
+export function formatAnalysisNodes(
+  nodes: AnalysisNodes,
+  style: "long" | "short" = "long",
+): string {
+  return `${(style === "short" ? COMPACT_SHORT : COMPACT_LONG).format(nodes)} nodes`;
+}
+
+export function isAnalysisNodes(value: unknown): value is AnalysisNodes {
+  return ANALYSIS_NODE_CHOICES.some((choice) => choice === value);
+}
+
+export function isAnalysisLimitKind(value: unknown): value is AnalysisLimitKind {
+  return ANALYSIS_LIMIT_KINDS.some((kind) => kind === value);
 }
 
 export function isAnalysisTimeMs(value: unknown): value is AnalysisTimeMs {
@@ -139,10 +240,20 @@ function readEngineSettings(value: unknown): EngineSettings | null {
   const candidateCount = candidate.candidateCount ?? DEFAULT_ENGINE_SETTINGS.candidateCount;
   const threads = candidate.threads ?? DEFAULT_ENGINE_SETTINGS.threads;
   const hashMb = candidate.hashMb ?? DEFAULT_ENGINE_SETTINGS.hashMb;
+  const liveAnalysisBy = candidate.liveAnalysisBy ?? DEFAULT_ENGINE_SETTINGS.liveAnalysisBy;
+  const liveAnalysisNodes =
+    candidate.liveAnalysisNodes ?? DEFAULT_ENGINE_SETTINGS.liveAnalysisNodes;
+  const gameAnalysisBy = candidate.gameAnalysisBy ?? DEFAULT_ENGINE_SETTINGS.gameAnalysisBy;
+  const gameAnalysisNodes =
+    candidate.gameAnalysisNodes ?? DEFAULT_ENGINE_SETTINGS.gameAnalysisNodes;
   if (
     !isCandidateCount(candidateCount) ||
+    !isAnalysisLimitKind(liveAnalysisBy) ||
     !isAnalysisTimeMs(candidate.liveAnalysisTimeMs) ||
+    !isAnalysisNodes(liveAnalysisNodes) ||
+    !isAnalysisLimitKind(gameAnalysisBy) ||
     !isAnalysisTimeMs(candidate.gameAnalysisTimeMs) ||
+    !isAnalysisNodes(gameAnalysisNodes) ||
     !isEngineThreads(threads) ||
     !isHashMb(hashMb)
   ) {
@@ -150,8 +261,12 @@ function readEngineSettings(value: unknown): EngineSettings | null {
   }
   return {
     candidateCount,
+    liveAnalysisBy,
     liveAnalysisTimeMs: candidate.liveAnalysisTimeMs,
+    liveAnalysisNodes,
+    gameAnalysisBy,
     gameAnalysisTimeMs: candidate.gameAnalysisTimeMs,
+    gameAnalysisNodes,
     threads,
     hashMb,
   };

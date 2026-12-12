@@ -1,8 +1,13 @@
-import { useId, type CSSProperties } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 
-/** A labelled slider over a fixed list of stops, showing the chosen one beside its label. */
+/**
+ * A labelled slider over a fixed list of stops, showing the chosen one beside
+ * its label. `control`, such as a choice of what the slider counts, sits
+ * under the label.
+ */
 export function StepSlider({
   label,
+  control,
   note,
   index,
   maximum,
@@ -12,6 +17,7 @@ export function StepSlider({
   onChange,
 }: {
   readonly label: string;
+  readonly control?: ReactNode;
   readonly note?: string;
   readonly index: number;
   readonly maximum: number;
@@ -39,6 +45,7 @@ export function StepSlider({
           {visibleValue}
         </output>
       </div>
+      {control === undefined ? null : <div className="mt-2">{control}</div>}
       {note === undefined ? null : (
         <p id={noteId} className="mt-1 text-xs leading-relaxed text-ink-3">
           {note}

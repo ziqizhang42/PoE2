@@ -3,7 +3,12 @@ import { useId, type ReactNode } from "react";
 import { CARD, ICON_BUTTON, ICON_BUTTON_IDLE, ICON_BUTTON_OPEN } from "../../ui/classes.ts";
 import { SettingsIcon } from "../../ui/icons.tsx";
 import { AnalysisSettingsDialog } from "./analysis-settings-control.tsx";
-import { formatAnalysisTime, type EngineSettings } from "./analysis-settings.ts";
+import {
+  formatAnalysisLimit,
+  gameAnalysisLimit,
+  liveAnalysisLimit,
+  type EngineSettings,
+} from "./analysis-settings.ts";
 
 export interface EngineAnalysisCardControls {
   readonly settings: EngineSettings;
@@ -78,6 +83,7 @@ export function EngineAnalysisCard({
 }
 
 function settingsSummary(settings: EngineSettings): string {
-  const live = formatAnalysisTime(settings.liveAnalysisTimeMs, "short");
-  return `${String(settings.candidateCount)} ${settings.candidateCount === 1 ? "line" : "lines"} · Live ${live} · Game ${formatAnalysisTime(settings.gameAnalysisTimeMs, "short")}/move`;
+  const live = formatAnalysisLimit(liveAnalysisLimit(settings), "short");
+  const game = formatAnalysisLimit(gameAnalysisLimit(settings), "short");
+  return `${String(settings.candidateCount)} ${settings.candidateCount === 1 ? "line" : "lines"} · Live ${live} · Game ${game}/move`;
 }

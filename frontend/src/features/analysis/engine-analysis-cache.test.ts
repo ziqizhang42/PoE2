@@ -11,8 +11,8 @@ import {
   readCachedEngineAnalysis,
 } from "./engine-analysis-cache.ts";
 
-const FAST = { candidateCount: 1, searchTimeMs: 1_000 } as const;
-const DEEP = { candidateCount: 1, searchTimeMs: 20_000 } as const;
+const FAST = { candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } } as const;
+const DEEP = { candidateCount: 1, limit: { kind: "time", timeMs: 20_000 } } as const;
 const V = STANDARD_VARIANT;
 const FIVE: Variant = { boardSize: 5, handicapHalfPoints: 16 };
 
@@ -30,6 +30,22 @@ describe("engine analysis cache", () => {
       report: { nodes: 10_000 },
       satisfiesRequest: false,
     });
+  });
+
+  it("reuses a search of at least the nodes asked, however it was stopped", () => {
+    const fewNodes = { candidateCount: 1, limit: { kind: "nodes", nodes: 10_000 } } as const;
+    const manyNodes = { candidateCount: 1, limit: { kind: "nodes", nodes: 1_000_000 } } as const;
+    cacheEngineAnalysisResult(V, [], fewNodes, report(10_000, 3), 100);
+
+    expect(readCachedEngineAnalysis(V, [], fewNodes, 101)?.satisfiesRequest).toBe(true);
+    expect(readCachedEngineAnalysis(V, [], manyNodes, 102)?.satisfiesRequest).toBe(false);
+    // Nodes say nothing about how long a search took.
+    expect(readCachedEngineAnalysis(V, [], FAST, 103)?.satisfiesRequest).toBe(false);
+
+    // A timed search counts the nodes it reached.
+    cacheEngineAnalysisResult(V, [], FAST, report(2_000_000, 5), 104);
+    expect(readCachedEngineAnalysis(V, [], manyNodes, 105)?.satisfiesRequest).toBe(true);
+    expect(readCachedEngineAnalysis(V, [], DEEP, 106)?.satisfiesRequest).toBe(false);
   });
 
   it("keeps the higher-node value even when a later completion searched less", () => {

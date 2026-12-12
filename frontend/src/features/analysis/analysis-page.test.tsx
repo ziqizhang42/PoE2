@@ -131,8 +131,8 @@ describe("analysis page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
     const dialog = screen.getByRole("dialog", { name: "Engine settings" });
     const candidates = within(dialog).getByRole("combobox", { name: "Candidate lines" });
-    const live = within(dialog).getByRole("slider", { name: "Live analysis time" });
-    const game = within(dialog).getByRole("slider", { name: "Game analysis time per move" });
+    const live = within(dialog).getByRole("slider", { name: "Live analysis" });
+    const game = within(dialog).getByRole("slider", { name: "Game analysis per move" });
 
     expect(dialog).toBeInTheDocument();
     await userEvent.selectOptions(candidates, "5");

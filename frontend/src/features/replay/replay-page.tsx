@@ -29,7 +29,11 @@ import { useDisplaySettings } from "../display-settings/display-settings-context
 import { timelineLook } from "../display-settings/display-settings.ts";
 import { AnalysisBoard } from "../analysis/analysis-board.tsx";
 import { AnalysisReadout } from "../analysis/analysis-readout.tsx";
-import { positionAnalysisSettings } from "../analysis/analysis-settings.ts";
+import {
+  analysisLimit,
+  gameAnalysisLimit,
+  positionAnalysisSettings,
+} from "../analysis/analysis-settings.ts";
 import { useEngineSettings } from "../analysis/engine-settings-context.ts";
 import {
   candidateLineAt,
@@ -188,8 +192,21 @@ export function ReplayView({
   const cancelBranch = branchEngine.cancel;
   const { settings, saveSettings } = useEngineSettings();
   const livePositionSettings = useMemo(
-    () => positionAnalysisSettings(settings.liveAnalysisTimeMs, settings.candidateCount),
-    [settings.candidateCount, settings.liveAnalysisTimeMs],
+    () =>
+      positionAnalysisSettings(
+        analysisLimit(
+          settings.liveAnalysisBy,
+          settings.liveAnalysisTimeMs,
+          settings.liveAnalysisNodes,
+        ),
+        settings.candidateCount,
+      ),
+    [
+      settings.candidateCount,
+      settings.liveAnalysisBy,
+      settings.liveAnalysisTimeMs,
+      settings.liveAnalysisNodes,
+    ],
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [continuousPositionAnalysis, setContinuousPositionAnalysis] = useState(false);
@@ -251,7 +268,7 @@ export function ReplayView({
     onAnalyzeGame() {
       setContinuousPositionAnalysis(false);
       cancelBranch();
-      analysis.analyzeGame(positionAnalysisSettings(settings.gameAnalysisTimeMs));
+      analysis.analyzeGame(positionAnalysisSettings(gameAnalysisLimit(settings)));
     },
     onCancel: analysis.cancel,
   });

@@ -23,7 +23,10 @@ describe("engine analysis adapter", () => {
     const moves = encodeEngineMoves([square("d4"), square("a1")]);
 
     expect(
-      engineAnalysisRequest(STANDARD_VARIANT, moves, { candidateCount: 3, searchTimeMs: 20_000 }),
+      engineAnalysisRequest(STANDARD_VARIANT, moves, {
+        candidateCount: 3,
+        limit: { kind: "time", timeMs: 20_000 },
+      }),
     ).toEqual({
       moves: ["d4", "a1"],
       searchTimeMs: 20_000,
@@ -31,8 +34,22 @@ describe("engine analysis adapter", () => {
     });
   });
 
+  it("stops a node-limited search at its count, or at the longest time on a slow device", () => {
+    expect(
+      engineAnalysisRequest(STANDARD_VARIANT, [], {
+        candidateCount: 2,
+        limit: { kind: "nodes", nodes: 3_000_000 },
+      }),
+    ).toEqual({
+      moves: [],
+      searchTimeMs: 43_200_000,
+      maxNodes: 3_000_000,
+      multiPv: 2,
+    });
+  });
+
   it("names the board and handicap only where they differ from the standard game", () => {
-    const settings = { candidateCount: 1, searchTimeMs: 1_000 } as const;
+    const settings = { candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } } as const;
 
     expect(
       engineAnalysisRequest({ boardSize: 5, handicapHalfPoints: 16 }, ["c3"], settings),
@@ -55,7 +72,7 @@ describe("engine analysis adapter", () => {
   });
 
   it("names the standard handicap on a smaller board, whose own default differs", () => {
-    const settings = { candidateCount: 5, searchTimeMs: 1_000 } as const;
+    const settings = { candidateCount: 5, limit: { kind: "time", timeMs: 1_000 } } as const;
 
     expect(
       engineAnalysisRequest({ boardSize: 3, handicapHalfPoints: 11 }, ["b2"], settings),
