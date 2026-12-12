@@ -4,6 +4,8 @@ import { useEffect } from "react";
 
 import {
   ANALYSIS_PATH,
+  BOT_GAME_ROUTE,
+  BOT_PATH,
   GAME_ROUTE,
   HOME_PATH,
   LOBBY_PATH,
@@ -22,6 +24,8 @@ const TITLES: Record<string, string> = {
   [GAME_ROUTE]: `Game — ${SITE_NAME}`,
   [REPLAY_ROUTE]: `Replay — ${SITE_NAME}`,
   [PLAYER_ROUTE]: `Player — ${SITE_NAME}`,
+  [BOT_PATH]: `Play the bot — ${SITE_NAME}`,
+  [BOT_GAME_ROUTE]: `Game against the bot — ${SITE_NAME}`,
 };
 
 export const HOME_TITLE = TITLES[HOME_PATH] ?? SITE_NAME;
@@ -31,6 +35,8 @@ export const LOBBY_TITLE = TITLES[LOBBY_PATH] ?? SITE_NAME;
 export const GAME_TITLE = TITLES[GAME_ROUTE] ?? SITE_NAME;
 export const REPLAY_TITLE = TITLES[REPLAY_ROUTE] ?? SITE_NAME;
 export const PLAYER_TITLE = TITLES[PLAYER_ROUTE] ?? SITE_NAME;
+export const BOT_TITLE = TITLES[BOT_PATH] ?? SITE_NAME;
+export const BOT_GAME_TITLE = TITLES[BOT_GAME_ROUTE] ?? SITE_NAME;
 
 export function titleFor(pathname: string): string {
   if (pathname.startsWith("/game/")) {
@@ -41,6 +47,9 @@ export function titleFor(pathname: string): string {
   }
   if (pathname.startsWith("/player/")) {
     return PLAYER_TITLE;
+  }
+  if (pathname.startsWith("/bot/")) {
+    return pathname.endsWith("/review") ? REPLAY_TITLE : BOT_GAME_TITLE;
   }
   return TITLES[pathname] ?? SITE_NAME;
 }

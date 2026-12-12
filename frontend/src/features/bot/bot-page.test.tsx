@@ -1,0 +1,274 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { UNTIMED } from "@poe2/protocol";
+import { parseSquare, STANDARD_VARIANT } from "@poe2/rules";
+
+import {
+  createFakeAuthClient,
+  createTestRuntime,
+  FAKE_WALL_EPOCH_MS,
+  type TestRuntime,
+} from "../../test/fakes.ts";
+import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
+import { renderApp } from "../../test/render.tsx";
+import { playBotGameMove, resignBotGame, startBotGame, type BotGame } from "./bot-game.ts";
+import { BOT_SETUP_STORAGE_KEY, botGameStore } from "./bot-game-storage.ts";
+import { DEFAULT_BOT_OPPONENT } from "./bot-opponent.ts";
+import { MIN_BOT_REPLY_MS } from "./use-bot-game.ts";
+
+let restoreWorker: () => void;
+
+beforeEach(() => {
+  restoreWorker = installEngineWorkerProbe();
+});
+
+afterEach(() => {
+  restoreWorker();
+});
+
+function runtime(): TestRuntime {
+  return createTestRuntime({
+    authClient: createFakeAuthClient({ fetchSession: async () => null }),
+  });
+}
+
+function square(name: string): HTMLElement {
+  return screen.getByRole("gridcell", { name: new RegExp(`^${name},`, "u") });
+}
+
+async function openSetup(app: TestRuntime): Promise<void> {
+  renderApp(app, "/bot");
+  await screen.findByRole("heading", { name: "A game against the engine", level: 1 });
+}
+
+async function startGame(): Promise<void> {
+  await userEvent.click(screen.getByRole("button", { name: "Start the game" }));
+  await screen.findByRole("heading", { name: "You vs the bot", level: 1 });
+}
+
+/** The bot's latest search, once it has asked for one. */
+async function botSearch(count = 1) {
+  await waitFor(() => {
+    expect(EngineWorkerProbe.instances.flatMap((worker) => worker.posted)).toHaveLength(count);
+  });
+  const worker = EngineWorkerProbe.instances.at(-1);
+  const command = worker?.posted.at(-1);
+  if (worker === undefined || command === undefined) {
+    throw new Error("The bot did not ask the engine for a move.");
+  }
+  return { worker, command };
+}
+
+/** The engine answers, and the bot's move lands once its short pause is over. */
+async function botReplies(app: TestRuntime, move: Parameters<typeof engineSuccess>[0], count = 1) {
+  const { worker, command } = await botSearch(count);
+  act(() => {
+    worker.emit({ type: "result", requestId: command.requestId, response: engineSuccess(move) });
+  });
+  act(() => {
+    app.clock.advance(MIN_BOT_REPLY_MS);
+    app.clock.fire();
+  });
+}
+
+function savedGame(overrides: Partial<BotGame> = {}): BotGame {
+  return {
+    ...startBotGame({
+      id: "11111111-1111-4111-8111-111111111111",
+      now: FAKE_WALL_EPOCH_MS,
+      variant: STANDARD_VARIANT,
+      humanSeat: 1,
+      opponent: DEFAULT_BOT_OPPONENT,
+      timeControl: UNTIMED,
+    }),
+    ...overrides,
+  };
+}
+
+function withMove(game: BotGame, text: string): BotGame {
+  const parsed = parseSquare(text, game.variant.boardSize);
+  const next = parsed === null ? null : playBotGameMove(game, parsed, FAKE_WALL_EPOCH_MS);
+  if (next === null) {
+    throw new Error(`${text} was refused`);
+  }
+  return next;
+}
+
+describe("playing the bot", () => {
+  it("needs no account, and is linked from the top of every page", async () => {
+    const app = runtime();
+    renderApp(app, "/");
+
+    await userEvent.click(
+      within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Bot" }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "A game against the engine", level: 1 }),
+    ).toBeVisible();
+  });
+
+  it("starts a game with the choices made, and remembers them for next time", async () => {
+    const app = runtime();
+    await openSetup(app);
+
+    await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
+    await startGame();
+
+    expect(screen.getByText("You are Player 1")).toBeVisible();
+    expect(screen.getByText("MCTS, 10,000 simulations a move")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Your turn");
+    expect(JSON.parse(window.localStorage.getItem(BOT_SETUP_STORAGE_KEY) ?? "{}")).toMatchObject({
+      seat: 1,
+      opponent: { search: "mcts", limit: { kind: "nodes", nodes: 10_000 } },
+    });
+  });
+
+  it("answers your move with the engine's, searched to the node limit on a fresh engine", async () => {
+    const app = runtime();
+    await openSetup(app);
+    await startGame();
+
+    await userEvent.click(square("d4"));
+    const { command } = await botSearch();
+    expect(command.request).toEqual({ moves: ["d4"], searchTimeMs: 60_000, maxNodes: 10_000 });
+    expect(command.engine).toEqual({ threads: 1, hashMb: 64, search: "minimax", fresh: true });
+    expect(screen.getByRole("status")).toHaveTextContent("The bot is thinking");
+    expect(square("a1")).toHaveAttribute("aria-disabled", "true");
+
+    await botReplies(app, "a1");
+
+    expect(screen.getByRole("status")).toHaveTextContent("The bot played a1");
+    expect(square("a1")).toHaveAccessibleName(/^a1, player 2, theirs/u);
+    expect(botGameStore.games()[0]?.moves).toHaveLength(2);
+  });
+
+  it("moves first when you take the second seat", async () => {
+    const app = runtime();
+    await openSetup(app);
+
+    await userEvent.click(screen.getByRole("radio", { name: "Player 2" }));
+    await startGame();
+
+    const { command } = await botSearch();
+    expect(command.request.moves).toEqual([]);
+    await botReplies(app, "d4");
+    expect(screen.getByRole("status")).toHaveTextContent("Your turn");
+  });
+
+  it("explains that the bot plays perfectly on a solved board, in place of its strength", async () => {
+    const app = runtime();
+    await openSetup(app);
+
+    await userEvent.click(screen.getByRole("radio", { name: "5×5" }));
+
+    expect(screen.getByText(/the bot plays every move perfectly/u)).toBeVisible();
+    expect(screen.queryByRole("radio", { name: "MCTS" })).not.toBeInTheDocument();
+  });
+
+  it("loses on time when your clock runs out on your turn", async () => {
+    const app = runtime();
+    await openSetup(app);
+    await userEvent.click(screen.getByRole("checkbox", { name: "No clock" }));
+    await userEvent.click(screen.getByRole("button", { name: "1 + 0" }));
+    await startGame();
+
+    act(() => {
+      app.clock.advance(60_000);
+      app.clock.fire();
+    });
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "You lost" })).toBeVisible();
+    expect(dialog).toHaveTextContent("on time");
+    expect(botGameStore.games()[0]?.outcome?.reason).toBe("timeout");
+  });
+
+  it("lets you resign, then review the game with the engine", async () => {
+    const app = runtime();
+    await openSetup(app);
+    await startGame();
+
+    await userEvent.click(screen.getByRole("button", { name: "Resign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Yes, resign" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("link", { name: "Review the game" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "The bot beat you by resignation", level: 1 }),
+    ).toBeVisible();
+    expect(screen.getByRole("switch", { name: "Engine" })).toBeVisible();
+  });
+
+  it("says why the bot could not move, and tries again when asked", async () => {
+    const app = runtime();
+    await openSetup(app);
+    await startGame();
+    await userEvent.click(square("d4"));
+    const { worker, command } = await botSearch();
+
+    act(() => {
+      worker.emit({
+        type: "failure",
+        requestId: command.requestId,
+        message: "The analysis Worker crashed.",
+      });
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The analysis Worker crashed.");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await botReplies(app, "a1", 2);
+    expect(screen.getByRole("status")).toHaveTextContent("The bot played a1");
+  });
+
+  it("opens a game already decided in the replay", async () => {
+    botGameStore.save(resignBotGame(withMove(savedGame(), "d4"), FAKE_WALL_EPOCH_MS));
+
+    renderApp(runtime(), "/bot/11111111-1111-4111-8111-111111111111");
+
+    expect(
+      await screen.findByRole("heading", { name: "The bot beat you by resignation", level: 1 }),
+    ).toBeVisible();
+  });
+
+  it("says so when the game is not kept in this browser", async () => {
+    renderApp(runtime(), "/bot/22222222-2222-4222-8222-222222222222");
+
+    expect(
+      await screen.findByRole("heading", { name: "This game is not in this browser" }),
+    ).toBeVisible();
+  });
+
+  it("lists the games kept, to resume or review, and forgets one when asked", async () => {
+    botGameStore.save(savedGame());
+    botGameStore.save(
+      resignBotGame(
+        savedGame({
+          id: "33333333-3333-4333-8333-333333333333",
+          createdAt: FAKE_WALL_EPOCH_MS + 1,
+        }),
+        FAKE_WALL_EPOCH_MS + 2,
+      ),
+    );
+    const app = runtime();
+    await openSetup(app);
+
+    const list = within(screen.getByRole("list"));
+    expect(list.getByRole("link", { name: "Resume" })).toHaveAttribute(
+      "href",
+      "/bot/11111111-1111-4111-8111-111111111111",
+    );
+    expect(list.getByRole("link", { name: "Review" })).toHaveAttribute(
+      "href",
+      "/bot/33333333-3333-4333-8333-333333333333/review",
+    );
+    expect(list.getByText("Lost by resignation")).toBeVisible();
+
+    await userEvent.click(list.getAllByRole("button", { name: /^Forget/u })[0] as HTMLElement);
+    await userEvent.click(list.getByRole("button", { name: "Yes, forget it" }));
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
+});

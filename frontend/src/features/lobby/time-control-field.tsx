@@ -16,21 +16,41 @@ type TimeControlFieldsetProps = {
   error: { field: FieldName; message: string } | null;
   disabled: boolean;
   onChange: (fields: TimeControlFields) => void;
+  /** Whose clock this is: both players', or only yours, against the bot. */
+  subject?: "both" | "you";
 };
+
+const COPY = {
+  both: {
+    legend: "How long does each side get?",
+    untimed:
+      "Neither side is on a clock, so a game only ends when the board fills or someone resigns.",
+    increment: "The increment is added after every accepted move.",
+  },
+  you: {
+    legend: "How long do you get?",
+    untimed:
+      "You are not on a clock, and the bot never is, so the game ends when the board fills or you resign.",
+    increment:
+      "Your clock runs only on your turn and cannot be paused, and the increment is added after each of your moves. The bot has no clock.",
+  },
+} as const;
 
 export function TimeControlFieldset({
   fields,
   error,
   disabled,
   onChange,
+  subject = "both",
 }: TimeControlFieldsetProps) {
+  const copy = COPY[subject];
   const parsed = parseTimeControl(fields);
   const messageFor = (field: FieldName): string | null =>
     error !== null && error.field === field ? error.message : null;
 
   return (
     <fieldset className="mt-5 border-0 p-0">
-      <legend className="mb-2 text-sm font-medium text-ink">How long does each side get?</legend>
+      <legend className="mb-2 text-sm font-medium text-ink">{copy.legend}</legend>
 
       <div className={CHIP_GROUP}>
         <ToggleChip
@@ -46,9 +66,7 @@ export function TimeControlFieldset({
       </div>
 
       {fields.untimed ? (
-        <p className={HINT}>
-          Neither side is on a clock, so a game only ends when the board fills or someone resigns.
-        </p>
+        <p className={HINT}>{copy.untimed}</p>
       ) : (
         <>
           <div className="mt-3 grid grid-cols-3 gap-x-3 [&>div]:mb-3">
@@ -106,8 +124,10 @@ export function TimeControlFieldset({
 
           <p className={HINT}>
             {parsed.ok
-              ? `${formatTimeControl(parsed.control)}. The increment is added after every accepted move.`
-              : "Fill in a clock both sides can play to."}
+              ? `${formatTimeControl(parsed.control)}. ${copy.increment}`
+              : subject === "both"
+                ? "Fill in a clock both sides can play to."
+                : "Fill in a clock you can play to."}
           </p>
         </>
       )}

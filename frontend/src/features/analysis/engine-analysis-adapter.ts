@@ -37,6 +37,15 @@ export function engineAnalysisRequest(
     moves,
     searchTimeMs: settings.searchTimeMs,
     multiPv: settings.candidateCount,
+    ...engineVariantFields(variant),
+  };
+}
+
+/** The board and handicap of a request, named as `engineAnalysisRequest` names them. */
+export function engineVariantFields(
+  variant: Variant,
+): Pick<AnalysisRequest, "boardSize" | "handicapHalfPoints"> {
+  return {
     ...(variant.boardSize === BOARD_SIZE ? {} : { boardSize: engineBoardSize(variant.boardSize) }),
     ...(isStandardVariant(variant) ? {} : { handicapHalfPoints: variant.handicapHalfPoints }),
   };

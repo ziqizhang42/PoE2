@@ -1201,7 +1201,9 @@ describe("GamePage", () => {
       holding(runtime, playedGame(MIDGAME));
       await openGame(runtime);
 
-      for (const control of [...screen.getAllByRole("button"), ...screen.getAllByRole("link")]) {
+      // The site's own navigation leads to the bot; the game itself offers nothing of it.
+      const main = within(screen.getByRole("main"));
+      for (const control of [...main.getAllByRole("button"), ...main.getAllByRole("link")]) {
         for (const pattern of ABSENT) {
           expect(control.textContent ?? "").not.toMatch(pattern);
         }

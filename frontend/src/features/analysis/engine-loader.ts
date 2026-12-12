@@ -44,6 +44,8 @@ export async function loadEngine(
     return { engine, loaded: describe(engine, null) };
   }
 
+  // Minimax is the package's default, so only MCTS is named.
+  const search = options.search === "mcts" ? { search: "mcts" as const } : {};
   const sevenBySeven = (threads: number, hashMb: HashMb) =>
     create({
       wasmUrl: files.wasmUrl,
@@ -51,6 +53,7 @@ export async function loadEngine(
       boardSizes: [7],
       threads,
       hashMb,
+      ...search,
     });
   try {
     const engine = await sevenBySeven(options.threads, options.hashMb);

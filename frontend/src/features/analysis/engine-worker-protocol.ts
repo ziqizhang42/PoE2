@@ -1,14 +1,21 @@
-import type { AnalysisRequest, AnalysisResponse, AnalysisSuccess } from "@poe2/engine-wasm";
+import type { AnalysisRequest, AnalysisResponse, AnalysisSuccess, Search } from "@poe2/engine-wasm";
 
 import type { HashMb } from "./analysis-settings.ts";
 
 /**
- * What a 7×7 engine is created with. Both are fixed for the engine's life, so
- * changing either means a new engine. The 3×3 and 5×5 engines ignore them.
+ * What a 7×7 engine is created with. They are fixed for the engine's life, so
+ * changing any means a new engine. The 3×3 and 5×5 engines ignore them.
  */
 export interface EngineOptions {
   readonly threads: number;
   readonly hashMb: HashMb;
+  /** How the 7×7 board is searched: minimax with the net, the default, or MCTS. */
+  readonly search?: Search;
+  /**
+   * Forget earlier searches before each one, so a position searched to a node
+   * limit always gets the same result, whatever was searched before it.
+   */
+  readonly fresh?: boolean;
 }
 
 /** Why an engine has less than its options asked for. */

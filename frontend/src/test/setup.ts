@@ -4,6 +4,7 @@ import { afterEach } from "vitest";
 
 import { ENGINE_SETTINGS_STORAGE_KEY } from "../features/analysis/analysis-settings.ts";
 import { BOARD_MARKS_STORAGE_KEY } from "../features/board-marks/board-marks.ts";
+import { BOT_GAMES_STORAGE_KEY, BOT_SETUP_STORAGE_KEY } from "../features/bot/bot-game-storage.ts";
 import { DISPLAY_SETTINGS_STORAGE_KEY } from "../features/display-settings/display-settings.ts";
 import { MOVE_TREES_STORAGE_KEY } from "../features/move-tree/move-tree-storage.ts";
 
@@ -20,5 +21,7 @@ afterEach(() => {
   window.localStorage?.removeItem(MOVE_TREES_STORAGE_KEY);
   window.localStorage?.removeItem(BOARD_MARKS_STORAGE_KEY);
   window.localStorage?.removeItem(DISPLAY_SETTINGS_STORAGE_KEY);
+  window.localStorage?.removeItem(BOT_GAMES_STORAGE_KEY);
+  window.localStorage?.removeItem(BOT_SETUP_STORAGE_KEY);
   document.title = INITIAL_TITLE;
 });

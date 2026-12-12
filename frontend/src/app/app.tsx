@@ -4,9 +4,21 @@ import { AuthPage } from "../features/auth/auth-page.tsx";
 import { LandingPage } from "../features/landing/landing-page.tsx";
 import { AppShell } from "../shell/app-shell.tsx";
 import { RequireSession } from "../shell/require-session.tsx";
-import { AnalysisPage, GamePage, LobbyPage, PlayerPage, ReplayPage } from "./lazy-routes.ts";
+import {
+  AnalysisPage,
+  BotGamePage,
+  BotPage,
+  BotReviewPage,
+  GamePage,
+  LobbyPage,
+  PlayerPage,
+  ReplayPage,
+} from "./lazy-routes.ts";
 import {
   ANALYSIS_PATH,
+  BOT_GAME_ROUTE,
+  BOT_PATH,
+  BOT_REVIEW_ROUTE,
   GAME_ROUTE,
   HOME_PATH,
   LOBBY_PATH,
@@ -25,6 +37,9 @@ export function App() {
         <Route path={ANALYSIS_PATH} element={<AnalysisPage />} />
         <Route path={PLAYER_ROUTE} element={<PlayerPage />} />
         <Route path={REPLAY_ROUTE} element={<ReplayPage />} />
+        <Route path={BOT_PATH} element={<BotPage />} />
+        <Route path={BOT_GAME_ROUTE} element={<BotGamePage />} />
+        <Route path={BOT_REVIEW_ROUTE} element={<BotReviewPage />} />
         <Route element={<RequireSession />}>
           <Route path={LOBBY_PATH} element={<LobbyPage />} />
           <Route path={GAME_ROUTE} element={<GamePage />} />

@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 
-import type { GameSnapshot } from "@poe2/protocol";
 import { cellCount, type Player, type Square } from "@poe2/rules";
 
 import { ExponentLadder } from "../../board/exponent-ladder.tsx";
@@ -11,7 +10,7 @@ import { usePlyNavigationKeys } from "../../board/use-ply-navigation-keys.ts";
 import { Button } from "../../ui/button.tsx";
 import { CARD, HINT } from "../../ui/classes.ts";
 import { gameAt } from "../move-tree/move-tree.ts";
-import { Board } from "./board.tsx";
+import { Board, type PlayedGame } from "./board.tsx";
 import type { MoveGate } from "./game-state.ts";
 
 /** An earlier position being looked at, which holds only until the next move is played. */
@@ -37,7 +36,7 @@ export function GameBoardCard({
   showLadder,
   look,
 }: {
-  readonly game: GameSnapshot;
+  readonly game: PlayedGame;
   readonly seat: Player;
   readonly gate: MoveGate;
   readonly pendingSquare: Square | null;
@@ -95,7 +94,7 @@ export function GameBoardCard({
               progression={lead}
               moves={game.moves}
               ply={ply}
-              boardFull={game.status === "finished" && game.outcome.reason === "board_full"}
+              boardFull={game.status === "finished" && game.outcome?.reason === "board_full"}
               completeScoreTimeline
               axisFinalPly={cellCount(game.variant.boardSize)}
               onSeek={seek}

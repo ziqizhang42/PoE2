@@ -14,7 +14,6 @@ import {
 import { REPLAY_TITLE, useDocumentTitle } from "../../app/document-title.ts";
 import { HOME_PATH, playerPath } from "../../app/routes.ts";
 import { ExponentLadder } from "../../board/exponent-ladder.tsx";
-import { formatHalfPoints } from "../../board/half-points.ts";
 import { frameAt, replayScript } from "../../board/replay-script.ts";
 import { ScorePanel } from "../../board/score-panel.tsx";
 import { Scrubber } from "../../board/scrubber.tsx";
@@ -58,6 +57,7 @@ import {
 import { GameAnalysisPanel } from "./game-analysis-panel.tsx";
 import { replayAnalysisCardControls } from "./replay-analysis-controls.tsx";
 import { useGameAnalysis } from "./use-game-analysis.ts";
+import { replayMargin, type ReplayIdentity, type ReplayRecord } from "./replay-identity.ts";
 
 export function ReplayPage() {
   useDocumentTitle(REPLAY_TITLE);
@@ -81,7 +81,49 @@ export function ReplayPage() {
   }
 
   // Reset playback when navigating directly between records.
-  return <Replay key={query.data.id} game={query.data} />;
+  return (
+    <ReplayView key={query.data.id} game={query.data} identity={serverReplayIdentity(query.data)} />
+  );
+}
+
+function serverReplayIdentity(game: GameReplay): ReplayIdentity {
+  const { playerOne, playerTwo } = game.players;
+  const winner = game.outcome.winner === 1 ? playerOne : playerTwo;
+  const loser = game.outcome.winner === 1 ? playerTwo : playerOne;
+  return {
+    eyebrow: "A finished game",
+    headline:
+      game.outcome.winner === null ? (
+        <>
+          <PlayerLink username={playerOne.username} className="text-pen-1-text" />{" "}
+          <span className="text-ink-3">drew with</span>{" "}
+          <PlayerLink username={playerTwo.username} className="text-pen-2-text" />
+        </>
+      ) : (
+        <>
+          <PlayerLink
+            username={winner.username}
+            className={game.outcome.winner === 1 ? "text-pen-1-text" : "text-pen-2-text"}
+          />{" "}
+          <span className="text-ink-3">beat</span>{" "}
+          <PlayerLink
+            username={loser.username}
+            className={game.outcome.winner === 1 ? "text-pen-2-text" : "text-pen-1-text"}
+          />{" "}
+          <span className="text-ink-3">{replayMargin(game)}</span>
+        </>
+      ),
+    stakes: game.rated
+      ? { label: "Rated", tone: "player-1" }
+      : { label: "Casual", tone: "neutral" },
+    nameOne: <PlayerLink username={playerOne.username} />,
+    nameTwo: <PlayerLink username={playerTwo.username} />,
+    actions: (
+      <LinkButton to={playerPath(playerOne.username)} variant="quiet" size="sm">
+        {playerOne.username}&rsquo;s games
+      </LinkButton>
+    ),
+  };
 }
 
 const AWAITING_SEARCH: EngineAnalysisState = {
@@ -91,7 +133,19 @@ const AWAITING_SEARCH: EngineAnalysisState = {
   nodesPerSecond: null,
 };
 
-function Replay({ game }: { game: GameReplay }) {
+/**
+ * A finished game to step through and analyze. `moveTimesMs` stands in for
+ * the clock history's move times, for a game that kept them without clocks.
+ */
+export function ReplayView({
+  game,
+  identity,
+  moveTimesMs: givenMoveTimesMs,
+}: {
+  readonly game: ReplayRecord;
+  readonly identity: ReplayIdentity;
+  readonly moveTimesMs?: readonly number[];
+}) {
   // Lines explored off the game are kept per game in this browser; the game
   // itself is locked in as the main line, so the record never changes.
   const variant = game.variant;
@@ -248,49 +302,18 @@ function Replay({ game }: { game: GameReplay }) {
     ply,
   ]);
 
-  const winnerName =
-    game.outcome.winner === 1 ? game.players.playerOne.username : game.players.playerTwo.username;
-  const loserName =
-    game.outcome.winner === 1 ? game.players.playerTwo.username : game.players.playerOne.username;
-
   const remaining = onGame ? remainingAtPly(game, ply, gameFinalPly) : null;
-  const moveTimesMs = game.clockHistory?.moves.map((move) => move.elapsedMs) ?? null;
-
-  const finalMargin = boardFull
-    ? `by ${formatHalfPoints(finalMarginHalfPoints)}`
-    : game.outcome.reason === "timeout"
-      ? "on time"
-      : "by resignation";
+  const moveTimesMs =
+    givenMoveTimesMs ?? game.clockHistory?.moves.map((move) => move.elapsedMs) ?? null;
 
   return (
     <div className={TWO_UP}>
       <div className={STACK}>
         <div>
-          <p className={EYEBROW}>A finished game</p>
-          {game.outcome.winner === null ? (
-            <h1 className={H_XL}>
-              <PlayerLink username={game.players.playerOne.username} className="text-pen-1-text" />{" "}
-              <span className="text-ink-3">drew with</span>{" "}
-              <PlayerLink username={game.players.playerTwo.username} className="text-pen-2-text" />
-            </h1>
-          ) : (
-            <h1 className={H_XL}>
-              <PlayerLink
-                username={winnerName}
-                className={game.outcome.winner === 1 ? "text-pen-1-text" : "text-pen-2-text"}
-              />{" "}
-              <span className="text-ink-3">beat</span>{" "}
-              <PlayerLink
-                username={loserName}
-                className={game.outcome.winner === 1 ? "text-pen-2-text" : "text-pen-1-text"}
-              />{" "}
-              <span className="text-ink-3">{finalMargin}</span>
-            </h1>
-          )}
+          <p className={EYEBROW}>{identity.eyebrow}</p>
+          <h1 className={H_XL}>{identity.headline}</h1>
           <div className="flex flex-wrap items-center gap-2">
-            <Chip tone={game.rated ? "player-1" : "neutral"}>
-              {game.rated ? "Rated" : "Casual"}
-            </Chip>
+            <Chip tone={identity.stakes.tone}>{identity.stakes.label}</Chip>
             <Chip>
               {boardFull
                 ? "Board full"
@@ -387,8 +410,8 @@ function Replay({ game }: { game: GameReplay }) {
           titleId="replay-readout-title"
           scores={frame.scores}
           handicapHalfPoints={variant.handicapHalfPoints}
-          nameOne={<PlayerLink username={game.players.playerOne.username} />}
-          nameTwo={<PlayerLink username={game.players.playerTwo.username} />}
+          nameOne={identity.nameOne}
+          nameTwo={identity.nameTwo}
           {...(remaining === null
             ? {}
             : {
@@ -421,11 +444,7 @@ function Replay({ game }: { game: GameReplay }) {
           }
         />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <LinkButton to={playerPath(game.players.playerOne.username)} variant="quiet" size="sm">
-            {game.players.playerOne.username}&rsquo;s games
-          </LinkButton>
-        </div>
+        <div className="flex flex-wrap items-center gap-2">{identity.actions}</div>
       </div>
     </div>
   );
@@ -433,7 +452,7 @@ function Replay({ game }: { game: GameReplay }) {
 
 /** Uses configured, per-move, or final stopped balances for the selected ply. */
 function remainingAtPly(
-  game: GameReplay,
+  game: ReplayRecord,
   ply: number,
   finalPly: number,
 ): { readonly playerOne: number; readonly playerTwo: number } | null {

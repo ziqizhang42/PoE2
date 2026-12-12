@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import type { GameSnapshot } from "@poe2/protocol";
+import type { GameOutcomeReason, GameSnapshot } from "@poe2/protocol";
 import {
   cellCount,
   formatSquare,
@@ -30,8 +30,23 @@ import { useBoardMarks } from "../board-marks/board-marks-context.ts";
 import { marksFor } from "../board-marks/board-marks.ts";
 import type { MoveGate } from "./game-state.ts";
 
+/**
+ * What the board reads from a game: a live snapshot from the server, or a game
+ * against the bot kept in this browser.
+ */
+export interface PlayedGame {
+  readonly variant: Game["variant"];
+  readonly board: Game["board"];
+  readonly moves: readonly Square[];
+  /** Rated games suppress optional board aids. */
+  readonly rated: boolean;
+  readonly status: GameSnapshot["status"];
+  readonly sideToMove: Player | null;
+  readonly outcome: { readonly reason: GameOutcomeReason } | null;
+}
+
 type BoardProps = {
-  game: GameSnapshot;
+  game: PlayedGame;
   /**
    * An earlier position of this game to draw in place of the live one. It is
    * rebuilt from the authoritative moves and is never playable.

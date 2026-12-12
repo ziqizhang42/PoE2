@@ -203,6 +203,26 @@ describe("BrowserEngineClient", () => {
     expect(live.onResult).toHaveBeenCalledOnce();
   });
 
+  it("ends the 7×7 engine for another search, and sends every option with each search", () => {
+    const workers: FakeWorker[] = [];
+    const client = new BrowserEngineClient(() => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker as unknown as Worker;
+    });
+    const bot = { threads: 1, hashMb: 64, search: "mcts", fresh: true } as const;
+
+    client.configure(bot);
+    client.analyze({ moves: [], searchTimeMs: 1_000, maxNodes: 100 }, callbacks());
+    client.configure({ ...bot });
+    expect(workers[0]?.terminate).not.toHaveBeenCalled();
+    expect(workers[0]?.posted[0]?.engine).toEqual(bot);
+
+    client.configure({ ...bot, search: "minimax" });
+    expect(workers[0]?.terminate).toHaveBeenCalledOnce();
+    expect(workers[1]?.posted[0]?.engine).toEqual({ ...bot, search: "minimax" });
+  });
+
   it("publishes what the 7×7 engine got until the options change", () => {
     const workers: FakeWorker[] = [];
     const client = new BrowserEngineClient(() => {

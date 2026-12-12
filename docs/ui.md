@@ -13,21 +13,25 @@ The frontend is a React single-page application. This document records cross-cut
 | Board annotations | `@poe2/rules` selectors | Derive them from the current snapshot. |
 | Analysis line | `features/analysis/` state and URL | Store legal move history and derive the position through `@poe2/rules`. |
 | Replay engine results | `features/replay/use-game-analysis.ts` | Index completed results by ply and retain them across cancellation or failure. |
+| Games against the bot | `features/bot/bot-game-storage.ts` | Keep them in local storage only; replay every saved move when reading, and drop an entry that does not replay. |
 | UI preferences | Component or provider state | Keep them out of server-backed stores. |
 
 Do not optimistically mutate authoritative game state. A command acknowledgement means its transaction committed; render the following snapshot. If the connection is lost before acknowledgement, the result remains unknown until synchronization.
 
 ## Routes
 
-| Route               | Access    | Purpose                  |
-| ------------------- | --------- | ------------------------ |
-| `/`                 | Public    | Landing page             |
-| `/signin`           | Public    | Registration and sign-in |
-| `/analysis`         | Public    | Local analysis board     |
-| `/player/:username` | Public    | Profile and game history |
-| `/replay/:gameId`   | Public    | Finished-game replay     |
-| `/lobby`            | Signed in | Lobby                    |
-| `/game/:gameId`     | Signed in | Live game                |
+| Route                 | Access    | Purpose                                           |
+| --------------------- | --------- | ------------------------------------------------- |
+| `/`                   | Public    | Landing page                                      |
+| `/signin`             | Public    | Registration and sign-in                          |
+| `/analysis`           | Public    | Local analysis board                              |
+| `/player/:username`   | Public    | Profile and game history                          |
+| `/replay/:gameId`     | Public    | Finished-game replay                              |
+| `/bot`                | Public    | Set up a game against the bot, and its kept games |
+| `/bot/:gameId`        | Public    | A game against the bot                            |
+| `/bot/:gameId/review` | Public    | A finished game against the bot, in the replay    |
+| `/lobby`              | Signed in | Lobby                                             |
+| `/game/:gameId`       | Signed in | Live game                                         |
 
 Authentication redirects may preserve only a same-origin return path. Track deliberate sign-out separately from session expiry.
 
@@ -76,9 +80,15 @@ The engine is a build dependency: Vite emits the Worker, the WASM and the 5×5 t
 
 Engine and API versions shown in the UI come from each engine response; application models must not encode a particular release version. UI-supported time budgets and Multi-PV values live once in `analysis-settings.ts`, and cached reports from different engine or API versions are never compared as interchangeable search results. Serve emitted `.wasm` files as `application/wasm` in production. The 5×5 table is fetched as plain bytes and is already compressed, so any content type works and it needs no further compression. The engine needs WebAssembly's vector instructions and shared memory; in a browser without them `createEngine` rejects with `EngineLoadError` code `unsupported_browser` before downloading anything, and the Worker reports that the browser is too old. Code `out_of_memory` that survives the smaller engine asks the user to close tabs or choose a smaller table.
 
+## Playing the bot
+
+A game against the bot never reaches the server: the engine runs in the browser, and the game is kept in local storage under `poe2-bot-games`, the last setup under `poe2-bot-setup`. The bot has an engine client of its own, [`bot-engine.ts`](../frontend/src/features/bot/bot-engine.ts), apart from the analysis engine, so the analysis settings never change how it plays: one thread, the default 64 MiB table, and `fresh`, which resets the engine before each search. A position searched to a node limit then gets the same move every time, on any device, whatever was searched before it, a resumed game included. On 7×7 the bot searches by minimax or MCTS, chosen when the game starts, to a node limit (`maxNodes`, with `searchTimeMs` only as a cap for slow devices) or a time limit; on 3×3 and 5×5 the engine is exact, so the bot plays perfectly and ignores both. A search that ends before minimax finishes its first depth is asked again for that depth alone. The bot's reply waits at least 400 ms after your move, so you see yours land first.
+
+Only your side has a clock. It runs on your turn and never pauses, closed tab included: the game keeps when your turn began, in wall time, and is lost on time as soon as a page reads it after your balance is spent. A finished game opens in the replay view (`ReplayView`, given who played by a `ReplayIdentity`), with the full engine analysis; saving with the move count it was played on keeps two tabs from both moving.
+
 ## Clocks
 
-PostgreSQL decides elapsed time and timeout. The browser subtracts monotonic time from the latest snapshot only for display; it must never finish a game locally or reset the clock anchor when a screen mounts. Finished replays use persisted final balances.
+PostgreSQL decides elapsed time and timeout for games on the server; only a game against the bot, which the server never sees, is timed in the browser. The browser subtracts monotonic time from the latest snapshot only for display; it must never finish a game locally or reset the clock anchor when a screen mounts. Finished replays use persisted final balances.
 
 ## UI and accessibility
 

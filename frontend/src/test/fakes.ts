@@ -381,7 +381,10 @@ export interface FakeClock extends Clock {
   advance: (milliseconds: number) => void;
 }
 
-/** Deterministic recording clock that never sleeps. */
+/** Where a fake clock's wall time starts: midnight UTC on 1 January 2026. */
+export const FAKE_WALL_EPOCH_MS = Date.UTC(2026, 0, 1);
+
+/** Deterministic recording clock that never sleeps; its wall time moves with it. */
 export function createFakeClock(): FakeClock {
   const timers: FakeTimer[] = [];
   let nowMs = 0;
@@ -391,6 +394,7 @@ export function createFakeClock(): FakeClock {
     timers,
     pending,
     now: () => nowMs,
+    wallNow: () => FAKE_WALL_EPOCH_MS + nowMs,
     schedule(callback, delayMs) {
       const timer: FakeTimer = { callback, delayMs, cancelled: false, fired: false };
       timers.push(timer);

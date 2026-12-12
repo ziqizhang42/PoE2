@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { HOME_TITLE, useDocumentTitle } from "../../app/document-title.ts";
-import { LOBBY_PATH, SIGN_IN_PATH } from "../../app/routes.ts";
+import { BOT_PATH, LOBBY_PATH, SIGN_IN_PATH } from "../../app/routes.ts";
 import { useSession } from "../../auth/queries.ts";
 import { Button, LinkButton } from "../../ui/button.tsx";
 import { HERO, EYEBROW, LEDE } from "../../ui/classes.ts";
@@ -34,15 +34,19 @@ export function LandingPage() {
           </p>
           <div className="mt-8 flex min-h-[42px] flex-wrap items-center gap-3">
             {!resolved ? null : signedIn ? (
-              <LinkButton to={LOBBY_PATH} variant="primary">
-                Enter the lobby
-              </LinkButton>
+              <>
+                <LinkButton to={LOBBY_PATH} variant="primary">
+                  Enter the lobby
+                </LinkButton>
+                <LinkButton to={BOT_PATH}>Play the bot</LinkButton>
+              </>
             ) : (
               <>
                 <LinkButton to={SIGN_IN_PATH} variant="primary">
                   Sign in to play
                 </LinkButton>
                 <LinkButton to={`${SIGN_IN_PATH}?mode=register`}>Create an account</LinkButton>
+                <LinkButton to={BOT_PATH}>Play the bot</LinkButton>
               </>
             )}
             <Button

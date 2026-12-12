@@ -5,6 +5,9 @@ export const LOBBY_PATH = "/lobby";
 export const GAME_ROUTE = "/game/:gameId";
 export const REPLAY_ROUTE = "/replay/:gameId";
 export const PLAYER_ROUTE = "/player/:username";
+export const BOT_PATH = "/bot";
+export const BOT_GAME_ROUTE = "/bot/:gameId";
+export const BOT_REVIEW_ROUTE = "/bot/:gameId/review";
 
 export function gamePath(gameId: string): string {
   return `/game/${encodeURIComponent(gameId)}`;
@@ -12,6 +15,14 @@ export function gamePath(gameId: string): string {
 
 export function replayPath(gameId: string): string {
   return `/replay/${encodeURIComponent(gameId)}`;
+}
+
+export function botGamePath(gameId: string): string {
+  return `/bot/${encodeURIComponent(gameId)}`;
+}
+
+export function botReviewPath(gameId: string): string {
+  return `/bot/${encodeURIComponent(gameId)}/review`;
 }
 
 export function playerPath(username: string): string {

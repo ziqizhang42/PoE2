@@ -7,6 +7,7 @@ import {
   type EngineSearchHandle,
 } from "../features/analysis/browser-engine-client.ts";
 import { clearEngineAnalysisCache } from "../features/analysis/engine-analysis-cache.ts";
+import { botEngineClient } from "../features/bot/bot-engine.ts";
 import type {
   EngineWorkerCommand,
   EngineWorkerEvent,
@@ -67,6 +68,7 @@ export function installEngineWorkerProbe(): () => void {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "Worker");
   EngineWorkerProbe.instances.length = 0;
   browserEngineClient.dispose();
+  botEngineClient.dispose();
   clearEngineAnalysisCache();
   Object.defineProperty(globalThis, "Worker", {
     configurable: true,
@@ -75,6 +77,7 @@ export function installEngineWorkerProbe(): () => void {
 
   return () => {
     browserEngineClient.dispose();
+    botEngineClient.dispose();
     clearEngineAnalysisCache();
     if (descriptor === undefined) {
       Reflect.deleteProperty(globalThis, "Worker");

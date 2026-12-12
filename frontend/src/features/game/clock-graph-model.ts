@@ -139,7 +139,9 @@ export function liveClockTrace(game: GameSnapshot, reading: ClockReading): Clock
 }
 
 /** A finished game's recorded clocks, or null for an untimed game. */
-export function replayClockTrace(game: GameReplay): ClockTrace | null {
+export function replayClockTrace(
+  game: Pick<GameReplay, "timeControl" | "clockHistory" | "outcome">,
+): ClockTrace | null {
   if (game.timeControl.kind === "untimed" || game.clockHistory === null) {
     return null;
   }

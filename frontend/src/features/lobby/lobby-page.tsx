@@ -12,7 +12,7 @@ import {
 } from "@poe2/rules";
 
 import { LOBBY_TITLE, useDocumentTitle } from "../../app/document-title.ts";
-import { gamePath } from "../../app/routes.ts";
+import { BOT_PATH, gamePath } from "../../app/routes.ts";
 import { useSession } from "../../auth/queries.ts";
 import {
   useGames,
@@ -27,7 +27,7 @@ import {
 import { PagePending } from "../../shell/page-pending.tsx";
 import { PlayerLink } from "../../players/player-link.tsx";
 import { useClock } from "../../runtime/context.ts";
-import { Button } from "../../ui/button.tsx";
+import { Button, LinkButton } from "../../ui/button.tsx";
 import { CARD, CARD_TITLE, EYEBROW, H_XL, HINT, NOTE, STACK, TWO_UP } from "../../ui/classes.ts";
 import { Modal } from "../../ui/modal.tsx";
 import { CHIP_GROUP, ToggleChip } from "../../ui/toggle-chip.tsx";
@@ -207,15 +207,20 @@ export function LobbyPage() {
               A room is one open seat. It stays up until another player takes it or you withdraw it.
             </p>
           </div>
-          <Button
-            variant="primary"
-            disabled={!connection.canCommand || busy}
-            onClick={() => {
-              setNewGameOpen(true);
-            }}
-          >
-            New game
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <LinkButton to={BOT_PATH} variant="quiet">
+              Play the bot
+            </LinkButton>
+            <Button
+              variant="primary"
+              disabled={!connection.canCommand || busy}
+              onClick={() => {
+                setNewGameOpen(true);
+              }}
+            >
+              New game
+            </Button>
+          </div>
         </div>
 
         {connection.canCommand ? null : (

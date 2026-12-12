@@ -59,13 +59,13 @@ export class BrowserEngineClient implements AnalysisEngineClient {
   }
 
   /**
-   * Sets the threads and table size of the 7×7 engine. An engine has them for
-   * life, so a change ends the 7×7 engine; its live search, if it has one,
-   * starts again on a new engine. The 3×3 and 5×5 engines have neither and
-   * carry on.
+   * Sets the search, threads and table size of the 7×7 engine. An engine has
+   * them for life, so a change ends the 7×7 engine; its live search, if it has
+   * one, starts again on a new engine. The 3×3 and 5×5 engines have none of
+   * them and carry on.
    */
   configure(options: EngineOptions): void {
-    if (options.threads === this.#options.threads && options.hashMb === this.#options.hashMb) {
+    if (sameEngineOptions(options, this.#options)) {
       return;
     }
     this.#options = options;
@@ -309,6 +309,15 @@ class EngineWorker {
     this.#worker.terminate();
     this.#worker = null;
   }
+}
+
+function sameEngineOptions(left: EngineOptions, right: EngineOptions): boolean {
+  return (
+    left.threads === right.threads &&
+    left.hashMb === right.hashMb &&
+    (left.search ?? "minimax") === (right.search ?? "minimax") &&
+    (left.fresh ?? false) === (right.fresh ?? false)
+  );
 }
 
 function createBrowserWorker(): Worker {

@@ -181,7 +181,6 @@ describe("the landing page's demonstration", () => {
         /\brating\b/i,
         /\bclock\b/i,
         /\btime control/i,
-        /\bbot\b/i,
         /\brated\b/i,
         /\bcasual\b/i,
         /\btournament/i,
@@ -202,7 +201,7 @@ describe("the landing page's demonstration", () => {
         .filter((href): href is string => href !== null);
 
       for (const href of targets) {
-        expect(href).toMatch(/^(#main|\/|\/analysis|\/signin(\?mode=register)?|\/lobby)$/);
+        expect(href).toMatch(/^(#main|\/|\/analysis|\/bot|\/signin(\?mode=register)?|\/lobby)$/);
       }
     });
   });

@@ -65,6 +65,16 @@ describe("loadEngine", () => {
     expect(loaded).toEqual({ threads: 1, hashMb: 0, maxThreads: 8, fallback: null });
   });
 
+  it("creates a 7×7 engine that searches by MCTS when asked, and names minimax never", async () => {
+    const create = creating();
+
+    await loadEngine(7, { threads: 1, hashMb: 64, search: "mcts" }, files, create);
+    await loadEngine(7, { threads: 1, hashMb: 64, search: "minimax" }, files, create);
+
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ boardSizes: [7], search: "mcts" });
+    expect(create.mock.calls[1]?.[0]).not.toHaveProperty("search");
+  });
+
   it("creates the 3×3 engine with neither a table to download nor either option", async () => {
     const create = creating();
 

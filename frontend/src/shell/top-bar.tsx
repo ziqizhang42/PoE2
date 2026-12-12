@@ -1,7 +1,7 @@
 import { NavLink } from "react-router";
 
 import { useSession } from "../auth/queries.ts";
-import { ANALYSIS_PATH, LOBBY_PATH, playerPath } from "../app/routes.ts";
+import { ANALYSIS_PATH, BOT_PATH, LOBBY_PATH, playerPath } from "../app/routes.ts";
 import { describeConnection } from "../features/connection.ts";
 import { useLiveStatus } from "../live/hooks.ts";
 import { ThemeToggle } from "../theme/theme-toggle.tsx";
@@ -28,6 +28,7 @@ export function TopBar() {
           { to: playerPath(user.username), label: "Profile" },
         ]
       : []),
+    { to: BOT_PATH, label: "Bot" },
     { to: ANALYSIS_PATH, label: "Analysis" },
   ];
 
