@@ -19,6 +19,30 @@ function square(notation: string): Square {
 describe("useEngineAnalysis", () => {
   afterEach(clearEngineAnalysisCache);
 
+  it("counts an MCTS search's rate without the playouts it carried over", () => {
+    const client = new FakeEngineClient();
+    const { result } = renderHook(() =>
+      useEngineAnalysis(STANDARD_VARIANT, [square("d4")], client),
+    );
+    const mcts = (nodes: number) => {
+      const success = engineSuccess("a1", 3, { nodes });
+      return { ...success, lines: [{ ...success.lines[0]!, winRate: 0.4, visits: nodes }] };
+    };
+
+    act(() => {
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 5_000 } });
+      client.searches[0]?.callbacks.onStarted();
+      // The tree of the search before already held 400,000 playouts.
+      client.searches[0]?.callbacks.onProgress(mcts(400_001), 1);
+    });
+    expect(result.current.state).toMatchObject({ status: "analyzing", nodesPerSecond: null });
+
+    act(() => {
+      client.searches[0]?.callbacks.onProgress(mcts(500_001), 501);
+    });
+    expect(result.current.state).toMatchObject({ status: "analyzing", nodesPerSecond: 200_000 });
+  });
+
   it("streams and commits a Multi-PV position search", () => {
     const client = new FakeEngineClient();
     const { result } = renderHook(() =>

@@ -170,6 +170,9 @@ describe("engine settings", () => {
     expect(engineMemoryMb(1, 16)).toBe(32);
     expect(engineMemoryMb(16, 1024)).toBe(1_070);
     expect(engineMemoryMb(256, 2048)).toBe(2_574);
+    // MCTS sets aside 1/256 of its tree again, in whole MiB.
+    expect(engineMemoryMb(1, 64, "mcts")).toBe(81);
+    expect(engineMemoryMb(1, 2048, "mcts")).toBe(2_072);
   });
 
   it("degrades safely when storage is unavailable or corrupt", () => {

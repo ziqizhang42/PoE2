@@ -87,6 +87,7 @@ export function engineAnalysisReport(
     principalVariation: line.principalVariation.map(engineSquare),
     exact: line.exact,
     ...(line.winRate === undefined ? {} : { winRate: line.winRate }),
+    ...(line.drawRate === undefined ? {} : { drawRate: line.drawRate }),
     ...(line.visits === undefined ? {} : { visits: line.visits }),
   }));
   const first = lines[0];
@@ -98,10 +99,12 @@ export function engineAnalysisReport(
     bestMove: engineSquare(success.bestMove),
     evaluationHalfPoints: success.evaluationHalfPoints,
     completedDepth: success.completedDepth,
+    ...(success.selectiveDepth === undefined ? {} : { selectiveDepth: success.selectiveDepth }),
     nodes: success.nodes,
     principalVariation: success.principalVariation.map(engineSquare),
     exact: success.exact,
     ...(first.winRate === undefined ? {} : { winRate: first.winRate }),
+    ...(first.drawRate === undefined ? {} : { drawRate: first.drawRate }),
     lines: [first, ...lines.slice(1)],
     engineVersion: success.engineVersion,
     apiVersion: success.apiVersion,

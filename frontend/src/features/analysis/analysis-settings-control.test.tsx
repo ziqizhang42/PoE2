@@ -144,7 +144,9 @@ describe("AnalysisSettingsDialog", () => {
       "aria-valuetext",
       "1 million playouts",
     );
-    expect(screen.getByText(/MCTS and 3×3 and 5×5 always use one/u)).toBeInTheDocument();
+    // MCTS searches on the threads too, and sets aside a little more for its tree.
+    expect(screen.getByText(/More threads search 7×7 faster/u)).toBeInTheDocument();
+    expect(screen.getByText(/81 MB in total/u)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({

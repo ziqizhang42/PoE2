@@ -60,6 +60,22 @@ describe("engine analysis adapter", () => {
     expect(engineAnalysisReport(engineSuccess("d4", 9), 7)).not.toHaveProperty("winRate");
   });
 
+  it("keeps MCTS's deepest playout and its draws, and leaves minimax without them", () => {
+    const first = engineSuccess("d4", 9).lines[0]!;
+    const success: AnalysisSuccess = {
+      ...engineSuccess("d4", 9, { completedDepth: 3 }),
+      selectiveDepth: 7,
+      lines: [{ ...first, winRate: 0.6, drawRate: 0.1, visits: 40_000 }],
+    };
+
+    const report = engineAnalysisReport(success, 7);
+    expect(report).toMatchObject({ completedDepth: 3, selectiveDepth: 7, drawRate: 0.1 });
+    expect(report.lines[0]).toMatchObject({ drawRate: 0.1 });
+    const minimax = engineAnalysisReport(engineSuccess("d4", 9), 7);
+    expect(minimax).not.toHaveProperty("selectiveDepth");
+    expect(minimax).not.toHaveProperty("drawRate");
+  });
+
   it("names the board and handicap only where they differ from the standard game", () => {
     const settings = { candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } } as const;
 

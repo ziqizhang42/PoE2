@@ -22,7 +22,11 @@ import {
 } from "../analysis/engine-analysis-cache.ts";
 import type { EngineAnalysisReport } from "../analysis/engine-analysis.ts";
 import type { PositionAnalysisSettings } from "../analysis/analysis-settings.ts";
-import { calculateNodesPerSecond } from "../analysis/engine-search-rate.ts";
+import {
+  nodesPerSecondSince,
+  rateOrigin,
+  type RateOrigin,
+} from "../analysis/engine-search-rate.ts";
 import type {
   GameAnalysisActivity,
   GameAnalysisController,
@@ -102,6 +106,7 @@ export function useGameAnalysis(
     ) => {
       const searchMoves = encodedMoves.slice(0, ply);
       const isCurrent = () => activeRef.current === active;
+      let rateFrom: RateOrigin | null = null;
       const fail = (message: string) => {
         if (!isCurrent()) {
           return;
@@ -139,12 +144,13 @@ export function useGameAnalysis(
           const report = convert(update);
           if (report !== null && isCurrent()) {
             cacheEngineAnalysisProgress(variant, searchMoves, settings, report);
+            rateFrom ??= rateOrigin(update, elapsedMs);
             publish({
               status: "analyzing",
               points: stateRef.current.points,
               activity: active.activity,
               progress: { ply, report },
-              nodesPerSecond: calculateNodesPerSecond(update.nodes, elapsedMs),
+              nodesPerSecond: nodesPerSecondSince(rateFrom, update.nodes, elapsedMs),
             });
           }
         },

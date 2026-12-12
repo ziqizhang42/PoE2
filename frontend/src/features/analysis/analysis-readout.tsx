@@ -13,6 +13,8 @@ import {
   engineEvaluationToneClass,
   formatEngineLoss,
   formatEngineValue,
+  formatShare,
+  winDrawLoss,
 } from "../../board/engine-evaluation.ts";
 import { NOTE } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
@@ -180,6 +182,11 @@ export function EngineReport({
         {formatEngineValue(value, unit, viewer)}
         <ValueFor viewer={viewer} mcts={mcts} />
       </p>
+      {report.winRate === undefined ||
+      report.drawRate === undefined ||
+      report.drawRate === 0 ? null : (
+        <DrawShares winRate={report.winRate} drawRate={report.drawRate} viewer={viewer} />
+      )}
       <p className="mt-2 text-sm text-ink-2">
         Best move <b className="num font-semibold text-ink">{formatSquare(report.bestMove)}</b>
       </p>
@@ -187,18 +194,22 @@ export function EngineReport({
         {report.exact ? (
           // A solved position has no depth or search rate worth reporting.
           <Chip>exact</Chip>
-        ) : mcts ? (
-          // An MCTS line's depth is only how far its most played moves go.
-          <Chip>
-            <span className="num">{formatNodes(report.nodes)}</span>&nbsp;playouts
-          </Chip>
         ) : (
           <>
             <Chip>
               depth <span className="num ml-1">{report.completedDepth}</span>
+              {report.selectiveDepth === undefined ? null : (
+                // MCTS's depth is its playouts' average; the deepest follows it.
+                <span className="num text-ink-3">
+                  <span aria-hidden="true">/</span>
+                  <span className="sr-only">, deepest </span>
+                  {report.selectiveDepth}
+                </span>
+              )}
             </Chip>
             <Chip>
-              <span className="num">{formatNodes(report.nodes)}</span>&nbsp;nodes
+              <span className="num">{formatNodes(report.nodes)}</span>&nbsp;
+              {mcts ? "playouts" : "nodes"}
             </Chip>
           </>
         )}
@@ -388,6 +399,27 @@ function moveFocusWithArrows(event: KeyboardEvent<HTMLButtonElement>): void {
 }
 
 /** A line with no reported continuation still has its first move. */
+/**
+ * The viewer's wins, draws and losses, under the chance to win when a
+ * whole-point handicap lets playouts draw; that chance counts a draw half.
+ */
+function DrawShares({
+  winRate,
+  drawRate,
+  viewer,
+}: {
+  readonly winRate: number;
+  readonly drawRate: number;
+  readonly viewer: Player;
+}) {
+  const { win, draw, loss } = winDrawLoss(winRate, drawRate, viewer);
+  return (
+    <p className="num mt-1.5 text-xs text-ink-3">
+      {formatShare(win)} win · {formatShare(draw)} draw · {formatShare(loss)} loss
+    </p>
+  );
+}
+
 function variationOf(line: EngineAnalysisReport["lines"][number]): readonly Square[] {
   return line.principalVariation.length === 0 ? [line.move] : line.principalVariation;
 }

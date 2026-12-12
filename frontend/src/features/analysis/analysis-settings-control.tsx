@@ -218,7 +218,6 @@ export function AnalysisSettingsDialog({
           />
           <ThreadsSlider
             value={threads}
-            search={draft.search}
             support={support}
             onChange={(next) => {
               setDraft({ ...draft, threads: next });
@@ -226,7 +225,7 @@ export function AnalysisSettingsDialog({
           />
           <StepSlider
             label="Search table"
-            note={`Bigger helps long searches. ${formatMegabytes(engineMemoryMb(threads, draft.hashMb))} in total.`}
+            note={`Bigger helps long searches. ${formatMegabytes(engineMemoryMb(threads, draft.hashMb, draft.search))} in total.`}
             index={HASH_SIZES_MB.indexOf(draft.hashMb)}
             maximum={HASH_SIZES_MB.length - 1}
             visibleValue={formatMegabytes(draft.hashMb)}
@@ -400,12 +399,10 @@ const NO_THREADS_NOTES: Record<NoThreadsCode, string> = {
 
 function ThreadsSlider({
   value,
-  search,
   support,
   onChange,
 }: {
   readonly value: number;
-  readonly search: Search;
   readonly support: ThreadSupport;
   readonly onChange: (threads: number) => void;
 }) {
@@ -430,11 +427,7 @@ function ThreadsSlider({
   return (
     <StepSlider
       label={label}
-      note={
-        search === "mcts"
-          ? "For minimax. MCTS and 3×3 and 5×5 always use one."
-          : "More threads search 7×7 faster. 3×3 and 5×5 always use one."
-      }
+      note="More threads search 7×7 faster. 3×3 and 5×5 always use one."
       index={value - 1}
       maximum={max - 1}
       visibleValue={formatThreads(value)}

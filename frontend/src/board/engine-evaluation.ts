@@ -35,6 +35,36 @@ export function winChance(lead: number, viewer: Player = 1): number {
   return Math.min(99, Math.max(1, Math.round(chance)));
 }
 
+export interface WinDrawLoss {
+  readonly win: number;
+  readonly draw: number;
+  readonly loss: number;
+}
+
+/**
+ * `viewer`'s wins, draws and losses, each a share from 0 to 1, from Player 1's
+ * win rate, in which a draw counts half, and the share that drew.
+ */
+export function winDrawLoss(winRate: number, drawRate: number, viewer: Player): WinDrawLoss {
+  const playerOneWins = Math.max(0, winRate - drawRate / 2);
+  const playerOneLosses = Math.max(0, 1 - winRate - drawRate / 2);
+  return viewer === 1
+    ? { win: playerOneWins, draw: drawRate, loss: playerOneLosses }
+    : { win: playerOneLosses, draw: drawRate, loss: playerOneWins };
+}
+
+/** A share in whole percent: "58%", and "<1%" or ">99%" rather than a rounded 0 or 100. */
+export function formatShare(share: number): string {
+  const percent = share * 100;
+  if (percent > 0 && percent < 0.5) {
+    return "<1%";
+  }
+  if (percent < 100 && percent >= 99.5) {
+    return ">99%";
+  }
+  return `${String(Math.round(percent))}%`;
+}
+
 /** A finished game's value: its margin, or a certain win, loss or draw. */
 export function terminalValue(marginHalfPoints: number, unit: EngineUnit): number {
   return unit === "winRate" ? Math.sign(marginHalfPoints) * 50 : marginHalfPoints;

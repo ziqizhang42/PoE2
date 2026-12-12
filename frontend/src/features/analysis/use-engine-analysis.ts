@@ -26,7 +26,7 @@ import {
   type EngineAnalysisState,
 } from "./engine-analysis.ts";
 import type { PositionAnalysisSettings } from "./analysis-settings.ts";
-import { calculateNodesPerSecond } from "./engine-search-rate.ts";
+import { nodesPerSecondSince, rateOrigin, type RateOrigin } from "./engine-search-rate.ts";
 
 const IDLE_STATE: EngineAnalysisState = { status: "idle" };
 
@@ -34,6 +34,8 @@ interface ActiveAnalysis {
   handle: EngineSearchHandle | null;
   readonly previous: EngineAnalysisReport | null;
   retained: EngineAnalysisReport | null;
+  /** Where its search's throughput is counted from, once it first reports. */
+  rateFrom: RateOrigin | null;
 }
 
 export interface EngineAnalysisController {
@@ -113,7 +115,7 @@ export function useEngineAnalysis(
       if (previous !== null) {
         remember(positionKey, previous);
       }
-      const active: ActiveAnalysis = { handle: null, previous, retained: previous };
+      const active: ActiveAnalysis = { handle: null, previous, retained: previous, rateFrom: null };
       activeRef.current = active;
       publish({ status: "loading" });
 
@@ -150,12 +152,13 @@ export function useEngineAnalysis(
           if (progress !== null && isCurrent()) {
             const deepest = cacheEngineAnalysisProgress(variant, encodedMoves, settings, progress);
             active.retained = deepest;
+            active.rateFrom ??= rateOrigin(update, elapsedMs);
             remember(positionKey, deepest);
             publish({
               status: "analyzing",
               progress,
               previous,
-              nodesPerSecond: calculateNodesPerSecond(update.nodes, elapsedMs),
+              nodesPerSecond: nodesPerSecondSince(active.rateFrom, update.nodes, elapsedMs),
             });
           }
         },

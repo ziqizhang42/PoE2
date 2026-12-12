@@ -50,6 +50,8 @@ const REPORT: EngineAnalysisReport = {
 const MCTS_REPORT: EngineAnalysisReport = {
   ...REPORT,
   winRate: 0.38,
+  completedDepth: 3,
+  selectiveDepth: 7,
   nodes: 946_176,
   lines: [
     { ...REPORT.lines[0], winRate: 0.38, visits: 850_000 },
@@ -58,7 +60,7 @@ const MCTS_REPORT: EngineAnalysisReport = {
 };
 
 describe("analysis readout", () => {
-  it("shows an MCTS search's win rates and playouts instead of margins and depth", () => {
+  it("shows an MCTS search's win rates, playouts and depths instead of margins and nodes", () => {
     render(
       <AnalysisReadout
         state={{ status: "ready", report: MCTS_REPORT }}
@@ -72,7 +74,11 @@ describe("analysis readout", () => {
     expect(screen.getByText("for Player 2 to win")).toBeInTheDocument();
     expect(screen.getByText("946,176")).toBeInTheDocument();
     expect(screen.getByText(/playouts/u)).toBeInTheDocument();
-    expect(screen.queryByText(/depth/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/nodes/u)).not.toBeInTheDocument();
+    // The playouts' average depth, then the deepest.
+    expect(screen.getByText(/^depth/u)).toHaveTextContent("depth 3/, deepest 7");
+    // No draws are possible at a half-point handicap, so none are mentioned.
+    expect(screen.queryByText(/draw/u)).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", {
         name: /Line 1, win rate 62% for Player 2, 850K playouts,.+best line/u,
@@ -84,6 +90,27 @@ describe("analysis readout", () => {
         name: /Line 2, win rate 56% for Player 2, 27.5K playouts,.+estimated cost 6%/u,
       }),
     ).toBeInTheDocument();
+  });
+
+  it("splits the chance to win into wins, draws and losses when playouts can draw", () => {
+    const drawn: EngineAnalysisReport = {
+      ...MCTS_REPORT,
+      winRate: 0.62,
+      drawRate: 0.08,
+      lines: [{ ...MCTS_REPORT.lines[0], winRate: 0.62, drawRate: 0.08 }],
+    };
+    const { rerender } = render(
+      <AnalysisReadout state={{ status: "ready", report: drawn }} rootPlayer={1} />,
+    );
+
+    // The chance to win still counts a draw half: 58% and half of 8%.
+    expect(screen.getAllByText("62%")[0]).toBeInTheDocument();
+    expect(screen.getByText("58% win · 8% draw · 34% loss")).toBeInTheDocument();
+
+    rerender(
+      <AnalysisReadout state={{ status: "ready", report: drawn }} rootPlayer={1} viewer={2} />,
+    );
+    expect(screen.getByText("34% win · 8% draw · 58% loss")).toBeInTheDocument();
   });
 
   it("gives Player 1's chance by default, whoever is to move", () => {

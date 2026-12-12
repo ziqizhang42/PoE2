@@ -12,8 +12,13 @@ export interface EngineCandidateLine {
   readonly principalVariation: readonly Square[];
   /** The evaluation is the result of perfect play, not an estimate. */
   readonly exact: boolean;
-  /** MCTS only: Player 1's share of the playouts' results through this move, 0 to 1. */
+  /** MCTS only: Player 1's share of the playouts' results through this move, 0 to 1, a draw counting half. */
   readonly winRate?: number;
+  /**
+   * MCTS only: the share of the playouts through this move that drew, which
+   * only a whole-point handicap allows.
+   */
+  readonly drawRate?: number;
   /** MCTS only: the playouts through this move. */
   readonly visits?: number;
 }
@@ -22,13 +27,19 @@ export interface EngineAnalysisReport {
   readonly bestMove: Square;
   /** Signed half-points normalized to Player 1. */
   readonly evaluationHalfPoints: number;
+  /** Minimax's last full depth; with MCTS, its playouts' average depth in the tree. */
   readonly completedDepth: number;
+  /** MCTS only: the deepest any playout went in the tree. */
+  readonly selectiveDepth?: number;
+  /** With MCTS, the root's playouts, those carried over from the search before included. */
   readonly nodes: number;
   readonly principalVariation: readonly Square[];
   /** The first line's `exact`. */
   readonly exact: boolean;
   /** MCTS only: the first line's `winRate`. */
   readonly winRate?: number;
+  /** MCTS only: the first line's `drawRate`. */
+  readonly drawRate?: number;
   /** Engine-ranked root alternatives. The top-level fields alias the first line. */
   readonly lines: readonly [EngineCandidateLine, ...EngineCandidateLine[]];
   readonly engineVersion: string;

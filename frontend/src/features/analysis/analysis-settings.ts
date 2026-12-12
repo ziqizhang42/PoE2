@@ -86,9 +86,9 @@ export const ANALYSIS_NODE_CHOICES = [
 export type AnalysisNodes = (typeof ANALYSIS_NODE_CHOICES)[number];
 
 /**
- * What ends a search: a time, or a count of the positions searched. The
- * engine searches under a node limit on one thread, whatever the threads
- * setting.
+ * What ends a search: a time, or a count of the positions searched, or with
+ * MCTS of the playouts. Minimax searches under a node limit on one thread,
+ * whatever the threads setting; MCTS searches on all of them.
  */
 export type AnalysisLimitKind = "time" | "nodes";
 
@@ -291,10 +291,16 @@ export function isHashMb(value: unknown): value is HashMb {
 /**
  * The memory a 7×7 engine takes when it is created, in MiB, as the package
  * documents it: 16 for the engine, the table, and 2 for each thread after the
- * first.
+ * first. MCTS sets aside 1/256 of its tree again, to prune it once it is full,
+ * counted here in whole MiB.
  */
-export function engineMemoryMb(threads: number, hashMb: HashMb): number {
-  return 16 + hashMb + 2 * (threads - 1);
+export function engineMemoryMb(
+  threads: number,
+  hashMb: HashMb,
+  search: Search = "minimax",
+): number {
+  const pruning = search === "mcts" ? Math.ceil(hashMb / 256) : 0;
+  return 16 + hashMb + pruning + 2 * (threads - 1);
 }
 
 function readEngineSettings(value: unknown): EngineSettings | null {
