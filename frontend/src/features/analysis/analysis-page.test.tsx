@@ -192,7 +192,7 @@ describe("analysis page", () => {
     }
   });
 
-  it("fills an engine move's whole square over its gain once the settings ask", async () => {
+  it("draws an engine move as a ghost piece over its gain once the settings ask", async () => {
     const restoreWorker = installEngineWorkerProbe();
 
     try {
@@ -200,13 +200,13 @@ describe("analysis page", () => {
       expect(square("e4")).toHaveTextContent(/^\d+$/u);
 
       await userEvent.click(screen.getByRole("button", { name: "Settings" }));
-      await userEvent.click(screen.getByRole("radio", { name: "Full square" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Ghost piece" }));
       await userEvent.click(screen.getByRole("button", { name: "Done" }));
 
       expect(square("e4")).toHaveTextContent("");
       expect(square("e4")).toHaveAccessibleName(/worth 1 point, engine candidate rank 1/u);
       expect(square("e5")).toHaveTextContent(/^\d+$/u);
-      expect(document.querySelector(".engine-candidate-square")).toHaveTextContent("1");
+      expect(document.querySelector(".engine-candidate-ghost")).toHaveTextContent("1");
     } finally {
       restoreWorker();
     }

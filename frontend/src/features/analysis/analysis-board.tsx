@@ -104,9 +104,9 @@ export function AnalysisBoard({
               const candidateRank = candidateRankAt(candidateGroups, square);
               const index = squareIndex(square, size);
               const gain = gains.get(index);
-              // A candidate over the whole square is laid over its gain.
+              // A ghost piece is laid over the square's gain.
               const gainShown =
-                gain !== undefined && !(candidateMarks === "square" && candidateRank !== null);
+                gain !== undefined && !(candidateMarks === "ghost" && candidateRank !== null);
 
               return (
                 <button

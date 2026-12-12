@@ -11,9 +11,9 @@ import {
 const CORNER =
   "engine-candidate-rank num absolute top-[5px] right-[5px] flex size-5 items-center justify-center rounded-full border text-[10px] leading-none font-bold shadow-lift sm:size-6 sm:text-xs";
 
-/** Over the square's tile, which sits 2px inside its cell. */
-const SQUARE =
-  "engine-candidate-square num absolute inset-[2px] flex items-center justify-center rounded-sm text-base leading-none font-bold sm:text-2xl";
+/** The size of a piece, centred where the piece would go. */
+const GHOST =
+  "engine-candidate-ghost num flex aspect-square w-[66%] items-center justify-center rounded-full text-sm leading-none font-bold sm:text-xl";
 
 /** Numbered root-move markers; symmetric placements intentionally share a rank. */
 export function EngineCandidateMarks({
@@ -44,14 +44,19 @@ export function EngineCandidateMarks({
           {filesOf(size).map((col) => {
             const rank = candidateRankAt(groups, { row, col });
             return (
-              <span key={col} className="relative min-h-0 min-w-0">
+              <span
+                key={col}
+                className={`relative min-h-0 min-w-0 ${
+                  marks === "ghost" ? "flex items-center justify-center" : ""
+                }`}
+              >
                 {rank === null ? null : (
                   <span
                     data-engine-rank={rank}
                     data-root-player={rootPlayer}
                     data-selected={rank === selectedRank ? "true" : "false"}
                     data-marks={marks}
-                    className={marks === "square" ? SQUARE : CORNER}
+                    className={marks === "ghost" ? GHOST : CORNER}
                   >
                     {rank}
                   </span>

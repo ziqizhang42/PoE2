@@ -40,13 +40,13 @@ describe("browserDisplaySettingsStorage", () => {
       timelineChart: "bars",
       timelineAxis: false,
       timelineGridlines: false,
-      candidateMarks: "square",
+      candidateMarks: "ghost",
     } as const;
     storage.write(chosen);
 
     expect(storage.read()).toEqual(chosen);
     expect(store.entries.get(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-      '{"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"square"}',
+      '{"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"ghost"}',
     );
   });
 

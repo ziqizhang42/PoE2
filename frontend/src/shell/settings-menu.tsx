@@ -59,7 +59,7 @@ export function SettingsMenu() {
 const CHART_LABELS: Record<TimelineChart, string> = { bars: "Bars", line: "Line" };
 const CANDIDATE_MARK_LABELS: Record<CandidateMarks, string> = {
   corner: "Corner",
-  square: "Full square",
+  ghost: "Ghost piece",
 };
 
 /** Each change takes effect at once and is kept in this browser. */

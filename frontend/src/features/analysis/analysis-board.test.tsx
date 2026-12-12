@@ -82,11 +82,11 @@ describe("AnalysisBoard engine candidates", () => {
     expect(cell("a1")).toHaveTextContent(/^\d+$/u);
   });
 
-  it("lays a full-square mark over the gain, which stays in the square's name", async () => {
+  it("lays a ghost piece over the gain, which stays in the square's name", async () => {
     const onPlay = vi.fn();
-    const view = renderBoard({ candidateMarks: "square", squareGains: true, onPlay });
+    const view = renderBoard({ candidateMarks: "ghost", squareGains: true, onPlay });
 
-    expect(view.container.querySelectorAll(".engine-candidate-square")).toHaveLength(3);
+    expect(view.container.querySelectorAll(".engine-candidate-ghost")).toHaveLength(3);
     expect(cell("d4")).toHaveTextContent("");
     expect(cell("c3")).toHaveTextContent("");
     expect(cell("d4")).toHaveAccessibleName(/worth \d+/u);

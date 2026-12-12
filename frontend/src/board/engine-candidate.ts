@@ -4,12 +4,12 @@ import { sameSquare } from "./board-model.ts";
 
 /**
  * How the engine's candidate moves are marked on the board: a numbered badge
- * in the square's corner, or a translucent tint over the whole square with the
- * number in its middle, laid over the square's gain.
+ * in the square's corner, or a ghost piece, a see-through disc where the piece
+ * would go with the number inside it, laid over the square's gain.
  */
-export type CandidateMarks = "corner" | "square";
+export type CandidateMarks = "corner" | "ghost";
 
-export const CANDIDATE_MARKS: readonly CandidateMarks[] = ["corner", "square"];
+export const CANDIDATE_MARKS: readonly CandidateMarks[] = ["corner", "ghost"];
 
 export const DEFAULT_CANDIDATE_MARKS: CandidateMarks = "corner";
 

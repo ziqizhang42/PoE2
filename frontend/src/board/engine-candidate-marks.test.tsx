@@ -34,21 +34,21 @@ describe("EngineCandidateMarks", () => {
     expect(view.container.querySelectorAll('[data-root-player="2"]')).toHaveLength(3);
   });
 
-  it("fills the whole square when asked, keeping the rank and its colour", () => {
+  it("draws a ghost piece when asked, keeping the rank and its colour", () => {
     const view = render(
       <EngineCandidateMarks
         size={7}
         groups={GROUPS}
         selectedRank={1}
         rootPlayer={1}
-        marks="square"
+        marks="ghost"
       />,
     );
 
     const marks = view.container.querySelectorAll('[data-engine-rank="1"]');
     expect(marks).toHaveLength(2);
     for (const mark of marks) {
-      expect(mark).toHaveClass("engine-candidate-square");
+      expect(mark).toHaveClass("engine-candidate-ghost");
       expect(mark).not.toHaveClass("engine-candidate-rank");
       expect(mark).toHaveAttribute("data-selected", "true");
       expect(mark).toHaveTextContent("1");
