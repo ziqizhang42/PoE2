@@ -42,9 +42,7 @@ describe("AuthPage", () => {
     signedIn = true;
     await user.click(submitButton("Sign in"));
 
-    expect(
-      await screen.findByRole("heading", { name: "Create a game or take a seat" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Find a game" })).toBeInTheDocument();
     expect(login).toHaveBeenCalledWith({ username: USER_ONE.username, password: PASSWORD });
     expect(window.location.pathname).toBe("/lobby");
   });
@@ -72,9 +70,7 @@ describe("AuthPage", () => {
     await fillCredentials(user);
     await user.click(submitButton("Sign in"));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "That username and password do not match an account.",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Wrong username or password.");
     expect(window.location.pathname).toBe("/signin");
   });
 
@@ -122,9 +118,7 @@ describe("AuthPage", () => {
     await user.click(submitButton("Create account"));
 
     expect(register).toHaveBeenCalledWith({ username: "New_Player", password: PASSWORD });
-    expect(
-      await screen.findByRole("heading", { name: "Create a game or take a seat" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Find a game" })).toBeInTheDocument();
   });
 
   it("names the username the server rejected as taken", async () => {
@@ -221,7 +215,7 @@ describe("AuthPage", () => {
 
     renderApp(runtime, "/signin");
 
-    expect(await screen.findByText("Restoring your session…")).toBeInTheDocument();
+    expect(await screen.findByText("Loading…")).toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 

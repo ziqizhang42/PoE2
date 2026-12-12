@@ -11,24 +11,24 @@ export function describeCommandFailure(result: FailedCommand): string {
 function describeRejection(result: FailedCommand): string {
   switch (result.code) {
     case "game_not_found":
-      return "That lobby is no longer there.";
+      return "That game is gone.";
     case "game_not_waiting":
-      return "Someone else took that seat first.";
+      return "Someone else joined first.";
     case "cannot_join_own_game":
-      return "You opened that lobby, so you cannot take the other seat.";
+      return "You can't join your own game.";
     case "not_lobby_owner":
-      return "Only the player who opened a lobby can withdraw it.";
+      return "Only the player who opened a game can cancel it.";
     case "not_a_player":
-      return "You hold no seat in that game.";
+      return "You're not in that game.";
     case "lobby_already_open":
-      return "You already have a lobby waiting. Withdraw it before opening another.";
+      return "You already have an open game. Cancel it first.";
     case "rated_requires_clock":
-      return "A rated game needs a clock. Choose a time control, or open a casual game.";
+      return "Rated games need a clock.";
     case "rate_limited":
-      return "That was too many commands at once. Wait a moment and try again.";
+      return "Too many requests. Wait a moment and try again.";
     case "invalid_message":
     case "internal_error":
-      return "The server refused that command.";
+      return "The server refused that.";
     default:
       return result.message ?? UNEXPECTED_FAILURE;
   }

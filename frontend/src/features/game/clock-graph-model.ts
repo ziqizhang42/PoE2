@@ -101,14 +101,14 @@ export function describeClockSamples(samples: readonly ClockSample[]): string {
   return `Time left ${when}: Player 1 ${formatClock(latest.playerOne)}, Player 2 ${formatClock(latest.playerTwo)}.`;
 }
 
-export const UNTIMED = "This game is untimed, so there is no clock to graph.";
+export const UNTIMED = "This game has no clock.";
 
 /** Why a game page cannot draw its clocks, or null when it can. */
 export function liveClockUnavailable(game: GameSnapshot): string | null {
   if (game.timeControl.kind === "untimed") {
     return UNTIMED;
   }
-  return game.clock === null ? "The clocks start when the game does." : null;
+  return game.clock === null ? "The clocks start with the game." : null;
 }
 
 export function liveClockTrace(game: GameSnapshot, reading: ClockReading): ClockTrace | null {

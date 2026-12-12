@@ -18,7 +18,7 @@ export function RequireSession() {
       return (
         <div className="py-12">
           <div className={`${CARD} mx-auto max-w-md`} role="alert">
-            <h1 className={H_LG}>Your session could not be checked</h1>
+            <h1 className={H_LG}>Couldn&rsquo;t check your session</h1>
             <p className={NOTE}>{session.error.message}</p>
             <Button
               variant="primary"
@@ -34,7 +34,7 @@ export function RequireSession() {
       );
     }
 
-    return <PagePending label="Restoring your session…" />;
+    return <PagePending label="Loading…" />;
   }
 
   if (session.data === null) {

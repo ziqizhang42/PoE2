@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 
-import type { GameSnapshot } from "@poe2/protocol";
 import { isStandardVariant, type Square } from "@poe2/rules";
 
 import { GAME_TITLE, useDocumentTitle } from "../../app/document-title.ts";
@@ -40,8 +39,6 @@ import {
 import { moveKey, pendingMoveSquare } from "./move-keys.ts";
 import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
 import { timelineLook } from "../display-settings/display-settings.ts";
-import { useBoardMarks } from "../board-marks/board-marks-context.ts";
-import { marksFor } from "../board-marks/board-marks.ts";
 import { GameResultDialog } from "./game-result-dialog.tsx";
 import { ResignControl } from "./resign-control.tsx";
 import { ScoreReadout } from "./score-readout.tsx";
@@ -50,13 +47,6 @@ import { VariantChip } from "../variant-chip.tsx";
 
 const RESIGN_KEY = "resign";
 const WITHDRAW_KEY = "withdraw";
-
-const PHASE: Record<GameSnapshot["status"], string> = {
-  waiting: "Waiting",
-  ready_check: "Ready check",
-  active: "In play",
-  finished: "Finished",
-};
 
 export function GamePage() {
   useDocumentTitle(GAME_TITLE);
@@ -72,7 +62,6 @@ export function GamePage() {
   const synced = useLiveSynced();
   const commands = useLiveCommands();
   const runner = useCommandRunner(describeMoveFailure);
-  const boardMarks = useBoardMarks().chosen;
   const displaySettings = useDisplaySettings().settings;
   const ladderChosen = displaySettings.exponentLadder;
   const look = timelineLook(displaySettings);
@@ -90,7 +79,7 @@ export function GamePage() {
     return null;
   }
 
-  const connection = describeConnection(status, reconnectAttempts, "game");
+  const connection = describeConnection(status, reconnectAttempts);
 
   if (game === null) {
     // Absence is authoritative only after the opening sequence completes.
@@ -109,13 +98,12 @@ export function GamePage() {
   if (seat === null) {
     return (
       <Missing
-        title="You hold no seat in this game"
-        detail="Only the two players can open a game. There is no spectator view."
+        title="You're not in this game"
+        detail="Only its two players can open a game in progress."
       />
     );
   }
 
-  const showingGains = marksFor(boardMarks, game.rated).squareGains;
   const standing = describeStanding(game, seat);
   const players = playersBySeat(game);
   const pendingSquare = pendingMoveSquare(runner.pending);
@@ -181,7 +169,6 @@ export function GamePage() {
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone={seat === 1 ? "player-1" : "player-2"}>You are Player {seat}</Chip>
-            <Chip>{PHASE[game.status]}</Chip>
             <Chip tone={game.rated ? "player-1" : "neutral"}>
               {game.rated ? "Rated" : "Casual"}
             </Chip>
@@ -217,7 +204,6 @@ export function GamePage() {
           gate={gate}
           pendingSquare={pendingSquare}
           onPlay={play}
-          showingGains={showingGains}
           showLadder={showLadder}
           look={look}
         />
@@ -246,7 +232,7 @@ export function GamePage() {
               disabled={!connection.canCommand || runner.pending !== null}
               onClick={withdraw}
             >
-              {runner.pending === WITHDRAW_KEY ? "Withdrawing…" : "Withdraw this lobby"}
+              {runner.pending === WITHDRAW_KEY ? "Cancelling…" : "Cancel game"}
             </Button>
           ) : null}
           {game.status === "active" ? (
@@ -275,12 +261,12 @@ export function GamePage() {
 
 function failureTitle(key: string | null): string {
   if (key === WITHDRAW_KEY) {
-    return "That lobby withdrawal was not confirmed";
+    return "Cancel not confirmed";
   }
   if (key === RESIGN_KEY) {
-    return "That resignation was not confirmed";
+    return "Resignation not confirmed";
   }
-  return "That move was not confirmed";
+  return "Move not confirmed";
 }
 
 type GameNotShownProps = {
@@ -296,17 +282,13 @@ function GameNotShown({ gameId, status, connection, synced }: GameNotShownProps)
       <div className="py-8">
         <div className="mx-auto max-w-xl">
           <StatusNote tone={connection.tone} title={connection.title} detail={connection.detail} />
-          <p className={`${NOTE} mt-4`}>
-            The board is drawn from the server&rsquo;s own snapshot, so it appears once the
-            connection does.
-          </p>
         </div>
       </div>
     );
   }
 
   if (!synced) {
-    return <PagePending label="Still synchronizing with the game server…" />;
+    return <PagePending label="Loading game…" />;
   }
 
   return <RuledOut gameId={gameId} />;
@@ -317,7 +299,7 @@ function RuledOut({ gameId }: { gameId: string }) {
   const replay = useGameReplay(gameId);
 
   if (replay.isPending) {
-    return <PagePending label="Checking whether this game has finished…" />;
+    return <PagePending label="Loading game…" />;
   }
 
   if (replay.isSuccess) {
@@ -337,10 +319,7 @@ function RuledOut({ gameId }: { gameId: string }) {
   }
 
   return (
-    <Missing
-      title="This game is not one of your open games"
-      detail="The server has finished sending every waiting, ready-check, and active game you hold a seat in, and this was not among them. If it finished, it would be in your history; if it is not yours, there is nothing here to show."
-    />
+    <Missing title="Game not found" detail="It doesn't exist, or it isn't one of your games." />
   );
 }
 
@@ -356,7 +335,7 @@ function ArchiveFailure({
   return (
     <div className="py-12">
       <div className={`${CARD} mx-auto max-w-md`}>
-        <h1 className={H_LG}>That game record could not be checked</h1>
+        <h1 className={H_LG}>Couldn't load the game</h1>
         <p className={NOTE}>{detail}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="primary" disabled={retrying} onClick={onRetry}>

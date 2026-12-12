@@ -27,13 +27,14 @@ describe("describeConnection", () => {
     expect(description.detail).toContain("Attempt 3");
   });
 
-  it("names what the reader is actually waiting for on each screen", () => {
-    expect(describeConnection("connecting", 0, "lobby").detail).toContain("Lobbies");
-    expect(describeConnection("connecting", 0, "game").detail).toContain("board");
-    expect(describeConnection("ready", 0, "game").detail).toContain("board");
+  it("says what to do only when there is something to do", () => {
+    expect(describeConnection("connecting", 0).detail).toBeNull();
+    expect(describeConnection("ready", 0).detail).toBeNull();
+    expect(describeConnection("disconnected", 0).detail).toContain("Reload");
+    expect(describeConnection("unauthenticated", 0).detail).toContain("Sign in");
   });
 
-  it("describes every status in words rather than by colour alone", () => {
+  it("names every status in words rather than by colour alone", () => {
     const statuses: LiveStatus[] = [
       "idle",
       "connecting",
@@ -46,7 +47,6 @@ describe("describeConnection", () => {
     for (const status of statuses) {
       const description = describeConnection(status, 1);
       expect(description.title.length).toBeGreaterThan(0);
-      expect(description.detail.length).toBeGreaterThan(0);
     }
   });
 });

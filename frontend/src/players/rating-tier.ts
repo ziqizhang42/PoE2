@@ -65,7 +65,7 @@ function spreadFrom(current: number, percentile: number): number {
 
 export function describeRatingPercentile(percentile: RatingPercentile): string {
   if (percentile === null) {
-    return "Not ranked yet — a rated game places this rating.";
+    return "Not ranked yet.";
   }
   return `Higher than ${String(percentile)}% of rated players.`;
 }

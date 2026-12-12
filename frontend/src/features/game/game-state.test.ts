@@ -38,14 +38,14 @@ describe("seatOf", () => {
 
 describe("describeStanding", () => {
   it("says nobody has joined a waiting game", () => {
-    expect(describeStanding(waitingGame(), 1).title).toBe("Waiting for a second player");
+    expect(describeStanding(waitingGame(), 1).title).toBe("Waiting for an opponent");
   });
 
   it("reads the turn from the snapshot, for both seats", () => {
     const game = activeGame();
 
     expect(describeStanding(game, 1).title).toBe("Your turn");
-    expect(describeStanding(game, 2).title).toBe("Their turn");
+    expect(describeStanding(game, 2).title).toBe(`${USER_ONE.username}'s turn`);
   });
 
   it("names the opponent's last move so it need not be seen", () => {
@@ -69,30 +69,27 @@ describe("describeStanding", () => {
     }
     const drawn = { ...game, outcome: { ...game.outcome, winner: null } };
 
-    expect(describeStanding(drawn, 1).title).toBe("A draw");
-    expect(describeStanding(drawn, 2).title).toBe("A draw");
-    expect(describeStanding(drawn, 2).detail).toContain("exactly level");
+    expect(describeStanding(drawn, 1).title).toBe("Draw");
+    expect(describeStanding(drawn, 2).title).toBe("Draw");
   });
 
-  it("uses a possessive opponent name when their clock expires", () => {
-    expect(describeStanding(timedOutGame(), 2).detail).toContain(
-      `${USER_ONE.username}'s clock expired`,
-    );
-    expect(describeStanding(timedOutGame(), 1).detail).toContain("Your clock expired");
+  it("says when a clock ran out, from either side", () => {
+    expect(describeStanding(timedOutGame(), 2).title).toBe("You won on time");
+    expect(describeStanding(timedOutGame(), 1).title).toBe("You lost on time");
   });
 });
 
 describe("moveGate", () => {
   it("allows a move only when the snapshot, the seat and the connection all agree", () => {
-    expect(moveGate(activeGame(), 1, true, false)).toStrictEqual({ allowed: true, reason: null });
+    expect(moveGate(activeGame(), 1, true, false)).toStrictEqual({ allowed: true });
   });
 
-  it("refuses in a fixed order, so the most fundamental reason is the one shown", () => {
-    expect(moveGate(waitingGame(), 1, true, false).reason).toContain("other seat");
-    expect(moveGate(finishedGame(), 1, true, false).reason).toContain("over");
-    expect(moveGate(activeGame(), 1, false, false).reason).toContain("live connection");
-    expect(moveGate(activeGame(), 2, true, false).reason).toContain("not your turn");
-    expect(moveGate(activeGame(), 1, true, true).reason).toContain("confirm");
+  it("refuses before the game starts, after it ends, offline, out of turn, and mid-move", () => {
+    expect(moveGate(waitingGame(), 1, true, false).allowed).toBe(false);
+    expect(moveGate(finishedGame(), 1, true, false).allowed).toBe(false);
+    expect(moveGate(activeGame(), 1, false, false).allowed).toBe(false);
+    expect(moveGate(activeGame(), 2, true, false).allowed).toBe(false);
+    expect(moveGate(activeGame(), 1, true, true).allowed).toBe(false);
   });
 });
 

@@ -9,7 +9,7 @@ import { ScoreBlobs } from "./score-blobs.tsx";
 
 export interface ScorePanelProps {
   readonly scores: ScoreByPlayer;
-  /** Player 2's head start in this game. */
+  /** Player 2's handicap in this game. */
   readonly handicapHalfPoints: number;
   readonly nameOne: ReactNode | null;
   readonly nameTwo: ReactNode | null;

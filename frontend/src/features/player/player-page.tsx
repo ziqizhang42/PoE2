@@ -4,7 +4,7 @@ import { PLAYER_TITLE, useDocumentTitle } from "../../app/document-title.ts";
 import { GameHistoryList } from "../../players/game-history-list.tsx";
 import { usePlayerGames, usePlayerProfile } from "../../players/queries.ts";
 import { RatingChart } from "../../players/rating-chart.tsx";
-import { isPlayerNotFound, PlayerRequestError } from "../../players/errors.ts";
+import { isPlayerNotFound } from "../../players/errors.ts";
 import { PagePending } from "../../shell/page-pending.tsx";
 import { Button } from "../../ui/button.tsx";
 import { ASIDE_UP, CARD, CARD_TITLE, EYEBROW, H_XL, NOTE, STACK } from "../../ui/classes.ts";
@@ -17,29 +17,18 @@ export function PlayerPage() {
   const games = usePlayerGames(username);
 
   if (profile.isPending) {
-    return <PagePending label="Fetching the player profile…" />;
+    return <PagePending label="Loading profile…" />;
   }
 
   if (profile.isError) {
     const missing = isPlayerNotFound(profile.error);
-    const protocol =
-      profile.error instanceof PlayerRequestError && profile.error.kind === "protocol";
-    const network = profile.error instanceof PlayerRequestError && profile.error.kind === "network";
     return (
       <div className="py-12">
         <div className="mx-auto max-w-md">
           <StatusNote
             tone="alarm"
-            title={
-              missing
-                ? "No such player"
-                : protocol
-                  ? "That profile could not be read"
-                  : network
-                    ? "The profile server could not be reached"
-                    : "That profile could not be fetched"
-            }
-            detail={missing ? "No public account matches that username." : profile.error.message}
+            title={missing ? "Player not found" : "Couldn't load this profile"}
+            detail={missing ? "No account has that username." : profile.error.message}
             live="alert"
           />
           {missing ? null : (
@@ -90,7 +79,7 @@ export function PlayerPage() {
             <Stat label="Rated" value={statistics.ratedGames} />
             <Stat label="Casual" value={statistics.casualGames} />
             {ratedWinrate === null ? null : (
-              <Stat label="Rated winrate" value={`${String(ratedWinrate)}%`} />
+              <Stat label="Rated win rate" value={`${String(ratedWinrate)}%`} />
             )}
           </dl>
         </RatingChart>

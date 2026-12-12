@@ -105,6 +105,13 @@ Interactive behavior must remain usable without a pointer:
 
 Theme bootstrap in [`index.html`](../frontend/index.html) must remain behaviorally aligned with the React theme provider.
 
+Keep words on screen few and plain:
+
+- name a control or a field, and let a hint add only what the control cannot show;
+- say a state in a line ("Your turn", "Draw"), and leave the reasons the page already shows unsaid;
+- word an error as what happened and what to do, not how the client or server works; and
+- call a placement a move, not a ply, and Player 2's extra points the handicap, not a head start.
+
 The gear in the top bar opens the settings: what the board draws, whether the timeline under the board draws a line (the default) or bars, whether that timeline shows its y-axis (on) and faint grid lines (on), and whether the exponent ladder shows (off until switched on). Each timeline's scale is the tightest round one that holds every value it shows, in at most four even steps of half a point or a round number of points, and at least one point tall, so it changes as the values do and small swings stay visible. A line's scale takes zero in only when its values reach it, so a lead that stays between +1 and +2½ fills the strip; bars measure from zero, so theirs always does, wherever zero then falls. Components in `board/` take the look as a prop rather than reading the settings themselves. A scrubber's range input spans only the plot, past the y-axis, so a click selects the move under it. Each change applies at once and is kept in this browser's local storage, never on the server. Rated games draw neither board aid, whatever is chosen. The settings dialog is portalled to `document.body`, because the top bar's backdrop blur would otherwise contain its fixed overlay.
 
 ## Tests

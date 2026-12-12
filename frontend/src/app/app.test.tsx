@@ -22,7 +22,7 @@ describe("App routing", () => {
 
     renderApp(runtime, "/lobby");
 
-    expect(await screen.findByText("Restoring your session…")).toBeInTheDocument();
+    expect(await screen.findByText("Loading…")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Sign in to play" })).not.toBeInTheDocument();
   });
 
@@ -45,7 +45,7 @@ describe("App routing", () => {
     renderApp(runtime, "/");
 
     expect(await screen.findByRole("link", { name: "Sign in to play" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Enter the lobby" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Play online" })).not.toBeInTheDocument();
   });
 
   it("opens the public analysis board without a session", async () => {
@@ -70,7 +70,7 @@ describe("App routing", () => {
 
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Place a piece.");
     expect(screen.queryByRole("link", { name: "Sign in to play" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Enter the lobby" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Play online" })).not.toBeInTheDocument();
   });
 
   it("offers the lobby to a signed-in visitor", async () => {
@@ -80,7 +80,7 @@ describe("App routing", () => {
 
     renderApp(runtime, "/");
 
-    expect(await screen.findByRole("link", { name: "Enter the lobby" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Play online" })).toBeInTheDocument();
     await waitFor(() => {
       expect(runtime.live.start).toHaveBeenCalledWith(USER_ONE.id);
     });
@@ -93,9 +93,7 @@ describe("App routing", () => {
 
     renderApp(runtime, "/lobby");
 
-    expect(
-      await screen.findByRole("heading", { name: "Create a game or take a seat" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Find a game" })).toBeInTheDocument();
   });
 
   it("reports a session that could not be checked rather than signing the visitor out", async () => {
@@ -109,7 +107,7 @@ describe("App routing", () => {
     renderApp(runtime, "/lobby");
 
     expect(
-      await screen.findByRole("heading", { name: "Your session could not be checked" }),
+      await screen.findByRole("heading", { name: "Couldn’t check your session" }),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe("/lobby");
   });
@@ -139,9 +137,7 @@ describe("deferred screens", () => {
     expect(screen.getByRole("link", { name: "Skip to content" })).toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
 
-    expect(
-      await screen.findByRole("heading", { name: "Create a game or take a seat" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Find a game" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
   });
 
@@ -192,7 +188,7 @@ describe("document titles", () => {
 
     renderApp(runtime, "/lobby");
 
-    await screen.findByRole("heading", { name: "Create a game or take a seat" });
+    await screen.findByRole("heading", { name: "Find a game" });
     expect(document.title).toBe(titleFor("/lobby"));
   });
 

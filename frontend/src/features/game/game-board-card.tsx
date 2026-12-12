@@ -32,7 +32,6 @@ export function GameBoardCard({
   gate,
   pendingSquare,
   onPlay,
-  showingGains,
   showLadder,
   look,
 }: {
@@ -41,7 +40,6 @@ export function GameBoardCard({
   readonly gate: MoveGate;
   readonly pendingSquare: Square | null;
   readonly onPlay: (square: Square) => void;
-  readonly showingGains: boolean;
   readonly showLadder: boolean;
   readonly look: TimelineLook;
 }) {
@@ -78,15 +76,13 @@ export function GameBoardCard({
           pendingSquare={pendingSquare}
           onPlay={onPlay}
         />
-        <p className={HINT}>
-          {lookingBack
-            ? `${ply === 0 ? "This is the empty board" : `This is the board after move ${String(ply)}`}, not the live one. Go back to the live position to play.`
-            : gate.allowed
-              ? showingGains
-                ? "Each empty square shows what it would add to your score. Move with the arrow keys, play with Enter."
-                : "Move with the arrow keys, play with Enter."
-              : gate.reason}
-        </p>
+        {lookingBack ? (
+          <p className={HINT}>
+            {ply === 0
+              ? "Showing the empty board."
+              : `Showing the board after move ${String(ply)}.`}
+          </p>
+        ) : null}
 
         {started ? (
           <div role="group" aria-label="Game so far" className="mt-4 border-t border-line pt-4">
@@ -127,7 +123,7 @@ export function GameBoardCard({
                     seek(livePly);
                   }}
                 >
-                  Back to the live position
+                  Back to live
                 </Button>
               ) : null}
             </div>

@@ -40,21 +40,21 @@ export function describeReadyDepartureFailure(result: FailedCommand): string {
 function describeRejection(result: FailedCommand): string {
   switch (result.code) {
     case "stale_game":
-      return "The position had already moved on, so your move was not played. The board below is the current one; play from that.";
+      return "The position changed before your move arrived. Try again.";
     case "occupied":
-      return "That square was taken before your move arrived, so nothing was played.";
+      return "That square was already taken.";
     case "not_your_turn":
-      return "It was not your turn, so nothing was played.";
+      return "It wasn't your turn.";
     case "game_over":
-      return "This game is already finished, so nothing was played.";
+      return "This game is already over.";
     case "not_a_player":
-      return "You hold no seat in this game, so nothing was played.";
+      return "You're not in this game.";
     case "game_not_found":
-      return "The server has no record of this game.";
+      return "Game not found.";
     case "game_not_ready_check":
-      return "The check has already been settled - it either started or ran out.";
+      return "The ready check already ended.";
     case "rate_limited":
-      return "That was too many commands at once, so nothing was played. Wait a moment and try again.";
+      return "Too many requests. Wait a moment and try again.";
     case "invalid_message":
     case "internal_error":
       return "The server refused that move.";
@@ -66,35 +66,28 @@ function describeRejection(result: FailedCommand): string {
 type GameAction = "withdrawal" | "resignation" | "confirmation" | "departure";
 
 function describeGameActionRejection(result: FailedCommand, action: GameAction): string {
-  const notApplied: Record<GameAction, string> = {
-    withdrawal: "The lobby was not withdrawn.",
-    resignation: "You did not resign.",
-    confirmation: "You were not marked ready.",
-    departure: "You did not leave the ready check.",
-  };
-
   switch (result.code) {
     case "game_not_found":
-      return "The server has no record of this game.";
+      return "Game not found.";
     case "game_not_waiting":
-      return "This game is no longer a waiting lobby, so it was not withdrawn.";
+      return "Someone already joined.";
     case "not_lobby_owner":
-      return "Only the player who opened this lobby can withdraw it.";
+      return "Only the player who opened this game can cancel it.";
     case "game_not_ready_check":
-      return "The ready check has already been settled — it either started or ran out.";
+      return "The ready check already ended.";
     case "stale_game":
       return action === "confirmation" || action === "departure"
-        ? `That ready check had already been replaced by a newer one. ${notApplied[action]}`
-        : `The game had already moved on. ${notApplied[action]}`;
+        ? "A newer ready check replaced that one. Try again."
+        : "The game changed first. Try again.";
     case "game_over":
-      return "This game is already finished, so the resignation was not accepted.";
+      return "This game is already over.";
     case "not_a_player":
-      return `You hold no seat in this game. ${notApplied[action]}`;
+      return "You're not in this game.";
     case "rate_limited":
-      return `That was too many commands at once. ${notApplied[action]} Wait a moment and try again.`;
+      return "Too many requests. Wait a moment and try again.";
     case "invalid_message":
     case "internal_error":
-      return `The server refused that ${action}.`;
+      return "The server refused that.";
     default:
       return result.message ?? UNEXPECTED_FAILURE;
   }

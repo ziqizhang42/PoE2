@@ -22,7 +22,7 @@ export function AppShell() {
         <TopBar />
         <PrefetchRoutes />
         <main id="main" className={`${SHELL} flex-1`}>
-          <Suspense fallback={<PagePending label="Loading this screen…" />}>
+          <Suspense fallback={<PagePending label="Loading…" />}>
             <Outlet />
           </Suspense>
         </main>

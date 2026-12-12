@@ -4,10 +4,10 @@ import { Navigate, useParams } from "react-router";
 import { REPLAY_TITLE, useDocumentTitle } from "../../app/document-title.ts";
 import { BOT_PATH, botGamePath } from "../../app/routes.ts";
 import { LinkButton } from "../../ui/button.tsx";
-import { CARD, H_LG, NOTE } from "../../ui/classes.ts";
 import { replayMargin, type ReplayIdentity } from "../replay/replay-identity.ts";
 import { ReplayView } from "../replay/replay-page.tsx";
 import { botGameRecord, type BotGame, type BotGameOutcome } from "./bot-game.ts";
+import { BotGameMissing } from "./bot-game-missing.tsx";
 import { botGameStore } from "./bot-game-storage.ts";
 import { describeOpponent } from "./bot-opponent.ts";
 
@@ -18,20 +18,7 @@ export function BotReviewPage() {
   const game = useSyncExternalStore(botGameStore.subscribe, () => botGameStore.game(gameId));
 
   if (game === null) {
-    return (
-      <div className="py-12">
-        <div className={`${CARD} mx-auto max-w-md`}>
-          <h1 className={H_LG}>This game is not in this browser</h1>
-          <p className={NOTE}>
-            Games against the bot are kept only in the browser they were played in. It may have been
-            played elsewhere, or forgotten.
-          </p>
-          <LinkButton to={BOT_PATH} variant="primary" className="mt-4">
-            Play the bot
-          </LinkButton>
-        </div>
-      </div>
-    );
+    return <BotGameMissing />;
   }
   if (game.outcome === null) {
     return <Navigate to={botGamePath(gameId)} replace />;
@@ -75,7 +62,7 @@ function botReplayIdentity(
     );
 
   return {
-    eyebrow: "A game against the bot",
+    eyebrow: "Replay",
     headline,
     stakes: {
       label: describeOpponent(game.opponent, game.variant.boardSize),
@@ -85,7 +72,7 @@ function botReplayIdentity(
     nameTwo: game.humanSeat === 1 ? "The bot" : "You",
     actions: (
       <LinkButton to={BOT_PATH} variant="quiet" size="sm">
-        Your games against the bot
+        Play the bot
       </LinkButton>
     ),
   };

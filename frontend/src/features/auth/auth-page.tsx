@@ -23,7 +23,7 @@ export function AuthPage() {
   // Avoid flashing the form before redirecting a restored session.
   if (session.data === undefined) {
     if (!session.isError) {
-      return <PagePending label="Restoring your session…" />;
+      return <PagePending label="Loading…" />;
     }
   } else if (session.data !== null) {
     return <Navigate to={returnPath(location.state)} replace />;
@@ -34,10 +34,7 @@ export function AuthPage() {
       <div>
         <p className={EYEBROW}>Account</p>
         <h1 className={H_XL}>Sign in to play</h1>
-        <p className={`${NOTE} mb-6`}>
-          A game needs two identities that persist, so playing needs an account. Nothing else here
-          does.
-        </p>
+        <p className={`${NOTE} mb-6`}>Only online games need an account.</p>
 
         <div
           role="group"

@@ -28,14 +28,13 @@ import { PagePending } from "../../shell/page-pending.tsx";
 import { PlayerLink } from "../../players/player-link.tsx";
 import { useClock } from "../../runtime/context.ts";
 import { Button, LinkButton } from "../../ui/button.tsx";
-import { CARD, CARD_TITLE, EYEBROW, H_XL, HINT, NOTE, STACK, TWO_UP } from "../../ui/classes.ts";
+import { CARD, CARD_TITLE, EYEBROW, H_XL, HINT, STACK, TWO_UP } from "../../ui/classes.ts";
 import { Modal } from "../../ui/modal.tsx";
 import { CHIP_GROUP, ToggleChip } from "../../ui/toggle-chip.tsx";
 import { StatusNote } from "../../ui/status-note.tsx";
 import { describeConnection } from "../connection.ts";
 import { useCommandRunner } from "../use-command-runner.ts";
 import { VariantPicker } from "../variant-fields.tsx";
-import { formatHalfPoints } from "../../board/half-points.ts";
 import { describeCommandFailure } from "./command-failure.ts";
 import { CREATE_KEY, joinKey } from "./command-keys.ts";
 import { OpenLobbiesPanel } from "./open-lobbies-panel.tsx";
@@ -62,10 +61,10 @@ const SEAT_CHOICES: readonly { readonly label: string; readonly seat: Player }[]
   { label: "Player 2", seat: PLAYER_TWO },
 ];
 
-const RATED_NEEDS_CLOCK = "Rated games need a clock, so this one now starts at 5 + 3.";
-const UNTIMED_IS_CASUAL = "A game with no clock cannot be rated, so this one is casual.";
-const RATED_IS_STANDARD = "Rated games are 7×7 with a 5½-point handicap, so this one now is too.";
-const VARIANT_IS_CASUAL = "Only 7×7 with a 5½-point handicap can be rated, so this one is casual.";
+const RATED_NEEDS_CLOCK = "Rated games need a clock.";
+const UNTIMED_IS_CASUAL = "Games with no clock can't be rated.";
+const RATED_IS_STANDARD = "Rated games use the standard 7×7 board.";
+const VARIANT_IS_CASUAL = "Only the standard 7×7 board can be rated.";
 
 export function LobbyPage() {
   useDocumentTitle(LOBBY_TITLE);
@@ -202,10 +201,7 @@ export function LobbyPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className={EYEBROW}>Lobby</p>
-            <h1 className={H_XL}>Create a game or take a seat</h1>
-            <p className={NOTE}>
-              A room is one open seat. It stays up until another player takes it or you withdraw it.
-            </p>
+            <h1 className={H_XL}>Find a game</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <LinkButton to={BOT_PATH} variant="quiet">
@@ -230,7 +226,7 @@ export function LobbyPage() {
         {runner.failure === null || newGameOpen ? null : (
           <StatusNote
             tone="alarm"
-            title="That command was not confirmed"
+            title="That didn't go through"
             detail={runner.failure}
             live="alert"
           />
@@ -239,7 +235,7 @@ export function LobbyPage() {
         {rejection === null ? null : (
           <StatusNote
             tone="alarm"
-            title="The server refused something this page could not match to a request"
+            title="The server refused a request"
             detail={rejection.message}
             live="alert"
           />
@@ -262,13 +258,9 @@ export function LobbyPage() {
             <h2 id="new-game-title" className="font-display text-xl font-medium tracking-tight">
               New game
             </h2>
-            <p className={`${NOTE} mt-2`}>
-              Choose your seat, board, stakes, and clock. The other seat will appear in the open
-              rooms.
-            </p>
 
             <fieldset className="mt-5 border-0 p-0">
-              <legend className="mb-2 text-sm font-medium text-ink">Which seat do you take?</legend>
+              <legend className="mb-2 text-sm font-medium text-ink">You play as</legend>
               <div className={CHIP_GROUP}>
                 {SEAT_CHOICES.map((choice) => (
                   <ToggleChip
@@ -284,13 +276,10 @@ export function LobbyPage() {
                   />
                 ))}
               </div>
-              <p className={HINT}>{describeSeat(seat, variant.handicapHalfPoints)}</p>
             </fieldset>
 
             <fieldset className="mt-5 border-0 p-0">
-              <legend className="mb-2 text-sm font-medium text-ink">
-                Which board, and how big a head start?
-              </legend>
+              <legend className="mb-2 text-sm font-medium text-ink">Board</legend>
               <VariantPicker
                 idPrefix="lobby"
                 variant={variant}
@@ -300,7 +289,7 @@ export function LobbyPage() {
             </fieldset>
 
             <fieldset className="mt-5 border-0 p-0">
-              <legend className="mb-2 text-sm font-medium text-ink">Does this one count?</legend>
+              <legend className="mb-2 text-sm font-medium text-ink">Stakes</legend>
               <div className={CHIP_GROUP}>
                 {STAKE_CHOICES.map((choice) => (
                   <ToggleChip
@@ -316,11 +305,6 @@ export function LobbyPage() {
                   />
                 ))}
               </div>
-              <p className={HINT}>
-                {rated
-                  ? "Both ratings move once this game is decided, however it is decided."
-                  : "Neither rating moves, whatever happens."}
-              </p>
             </fieldset>
 
             <TimeControlFieldset
@@ -340,7 +324,7 @@ export function LobbyPage() {
               <div className="mt-4">
                 <StatusNote
                   tone="alarm"
-                  title="That game could not be created"
+                  title="Couldn't create the game"
                   detail={runner.failure}
                   live="alert"
                 />
@@ -390,7 +374,7 @@ export function LobbyPage() {
           />
         ) : (
           // Never present a partial opening sequence as the complete lobby.
-          <PagePending label="Fetching open rooms…" />
+          <PagePending label="Loading games…" />
         )}
       </div>
 
@@ -407,18 +391,6 @@ export function LobbyPage() {
       </div>
     </div>
   );
-}
-
-function describeSeat(seat: Player, handicapHalfPoints: number): string {
-  if (handicapHalfPoints === 0) {
-    return seat === PLAYER_ONE
-      ? "You move first; whoever joins plays second, with no head start."
-      : "You move second, with no head start; whoever joins moves first.";
-  }
-  const points = formatHalfPoints(handicapHalfPoints);
-  return seat === PLAYER_ONE
-    ? `You move first; whoever joins plays second with a ${points}-point head start.`
-    : `You move second and start ${points} points ahead; whoever joins moves first.`;
 }
 
 function useRelativeNow(): number {

@@ -262,13 +262,13 @@ describe("analysis readout", () => {
 
   it("distinguishes idle, loading, terminal positions, and failures", () => {
     const view = render(<AnalysisReadout state={{ status: "idle" }} />);
-    expect(screen.getByText(/turn on Engine/iu)).toBeInTheDocument();
+    expect(screen.getByText(/turn on the engine/iu)).toBeInTheDocument();
 
     view.rerender(<AnalysisReadout state={{ status: "loading" }} />);
-    expect(screen.getByText("Loading the analysis engine…")).toBeInTheDocument();
+    expect(screen.getByText("Loading engine…")).toBeInTheDocument();
 
     view.rerender(<AnalysisReadout state={{ status: "terminal" }} />);
-    expect(screen.getByText(/no next move to analyze/u)).toBeInTheDocument();
+    expect(screen.getByText("The board is full.")).toBeInTheDocument();
 
     view.rerender(
       <AnalysisReadout state={{ status: "error", message: "Search failed.", previous: null }} />,

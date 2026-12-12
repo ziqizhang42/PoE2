@@ -198,7 +198,7 @@ describe("replay screen", () => {
     await waitFor(() => {
       expect(scrubber()).toHaveValue("0");
     });
-    expect(readout).not.toHaveTextContent(/ply 0 of 5|ahead/u);
+    expect(readout).not.toHaveTextContent(/move 0 of 5|ahead/u);
 
     const playerOne = within(readout).getByRole("link", { name: USER_ONE.username }).closest("div");
     expect(playerOne).not.toBeNull();
@@ -251,7 +251,7 @@ describe("replay screen", () => {
     expect(readout.getByText("0:00")).toBeInTheDocument();
     expect(readout.getByText("4:00")).toBeInTheDocument();
     expect(readout.queryByText("5:00")).not.toBeInTheDocument();
-    expect(screen.getByText("ply 0 / 0")).toBeInTheDocument();
+    expect(screen.getByText("move 0 / 0")).toBeInTheDocument();
   });
 
   it("draws the clocks only as far as the position being read", async () => {
@@ -511,9 +511,7 @@ describe("replay screen", () => {
     fireEvent.keyDown(document, { key: "ArrowLeft" });
     await user.click(screen.getByRole("gridcell", { name: /^g7, empty/u }));
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Exploring a line off the game, from move 4.",
-    );
+    expect(screen.getByRole("status")).toHaveTextContent("Exploring from move 4.");
     expect(scrubber()).toHaveValue("4");
     expect(scrubber()).toHaveAttribute("max", "4");
     // The game record stops where the line leaves it; the tree holds both.
@@ -528,7 +526,7 @@ describe("replay screen", () => {
 
     expect(scrubber()).toHaveValue("3");
     expect(scrubber()).toHaveAttribute("max", String(MIDGAME.length));
-    expect(screen.queryByText(/Exploring a line off the game/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Exploring from/u)).not.toBeInTheDocument();
     // Game moves cannot be deleted or demoted.
     await user.click(treeMove("a2, move 4, Player 2"));
     expect(screen.getByRole("button", { name: "Delete from here" })).toBeDisabled();
@@ -702,8 +700,8 @@ describe("replay screen", () => {
 
     await openReplay();
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("No such game");
-    expect(screen.getByText(/not readable here until it is decided/u)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Game not found");
+    expect(screen.getByText("Only finished games can be replayed.")).toBeInTheDocument();
   });
 
   it("reports a transport failure as itself rather than as a missing game", async () => {
@@ -718,7 +716,7 @@ describe("replay screen", () => {
 
     await openReplay();
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("could not be fetched");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Couldn't load the game");
   });
 
   it("names both players, because both are entitled to read it", async () => {

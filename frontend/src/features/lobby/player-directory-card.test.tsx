@@ -98,7 +98,7 @@ describe("lobby player directory", () => {
     expect(high.getAttribute("style")).toContain("--tier-7");
     expect(directory.getByText("1620")).toHaveClass("num");
     expect(directory.getByRole("img", { name: "In game" })).toBeInTheDocument();
-    expect(directory.getByRole("img", { name: "Open room" })).toBeInTheDocument();
+    expect(directory.getByRole("img", { name: "Open game" })).toBeInTheDocument();
   });
 
   it("shows a pending state until both HTTP data and opening status are complete", async () => {
@@ -107,7 +107,7 @@ describe("lobby player directory", () => {
     runtime.live.store.setState({ synced: false });
 
     const directory = await openDirectory();
-    expect(directory.getByRole("status")).toHaveTextContent("Fetching players…");
+    expect(directory.getByRole("status")).toHaveTextContent("Loading players…");
 
     pending.resolve(DIRECTORY);
     runtime.live.store.setState({ synced: true });

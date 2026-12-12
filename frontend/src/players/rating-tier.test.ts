@@ -32,9 +32,7 @@ describe("describeRatingPercentile", () => {
   });
 
   it("says an unranked player is unranked rather than giving them a share", () => {
-    expect(describeRatingPercentile(null)).toBe(
-      "Not ranked yet — a rated game places this rating.",
-    );
+    expect(describeRatingPercentile(null)).toBe("Not ranked yet.");
   });
 });
 

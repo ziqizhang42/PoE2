@@ -90,13 +90,13 @@ function TerminalEvaluation({ evaluationHalfPoints }: { readonly evaluationHalfP
 
 function emptyPositionMessage(state: GameAnalysisState, ply: number): string | null {
   if (state.status === "loading") {
-    return "The engine is loading before this search starts.";
+    return "Loading engine…";
   }
   if (state.status === "analyzing") {
     if (state.activity.kind === "position" && state.activity.ply === ply) {
-      return "Searching this position…";
+      return "Searching…";
     }
-    return "This position is waiting for its turn in the game analysis.";
+    return "Waiting to be analyzed…";
   }
   return null;
 }

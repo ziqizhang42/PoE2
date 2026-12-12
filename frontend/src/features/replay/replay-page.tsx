@@ -66,17 +66,14 @@ export function ReplayPage() {
   const query = useGameReplay(gameId);
 
   if (query.isPending) {
-    return <PagePending label="Fetching the game record…" />;
+    return <PagePending label="Loading game…" />;
   }
 
   if (query.isError) {
     return isNotFound(query.error) ? (
-      <Missing
-        title="No such game"
-        detail="No finished game has that address. A game still being played is not readable here until it is decided."
-      />
+      <Missing title="Game not found" detail="Only finished games can be replayed." />
     ) : (
-      <Missing title="That game could not be fetched" detail={query.error.message} />
+      <Missing title="Couldn't load the game" detail={query.error.message} />
     );
   }
 
@@ -91,7 +88,7 @@ function serverReplayIdentity(game: GameReplay): ReplayIdentity {
   const winner = game.outcome.winner === 1 ? playerOne : playerTwo;
   const loser = game.outcome.winner === 1 ? playerTwo : playerOne;
   return {
-    eyebrow: "A finished game",
+    eyebrow: "Replay",
     headline:
       game.outcome.winner === null ? (
         <>
@@ -341,13 +338,11 @@ export function ReplayView({
               branch never moves the squares under the pointer. */}
           {onGame ? (
             isGameOver(position) ? null : (
-              <p className={HINT}>
-                Play a move to explore from here. The game itself stays as it was played.
-              </p>
+              <p className={HINT}>Play a move to explore other lines.</p>
             )
           ) : (
             <p role="status" className={`${HINT} flex flex-wrap items-baseline gap-x-2`}>
-              <span>Exploring a line off the game, from move {gamePly + 1}.</span>
+              <span>Exploring from move {gamePly + 1}.</span>
               <button
                 type="button"
                 onClick={() => {
@@ -427,8 +422,8 @@ export function ReplayView({
           onRemove={explore.remove}
           onPromote={explore.promote}
           onClear={explore.clear}
-          emptyMessage="No moves were played in this game. Play one on the board to explore."
-          clearPrompt="Remove every line you added? The game itself stays."
+          emptyMessage="No moves in this game. Play one to explore."
+          clearPrompt="Remove all the lines you added?"
         />
         <MoveHistory
           moves={game.moves.slice(0, gamePly)}
@@ -475,7 +470,7 @@ function Missing({ title, detail }: { title: string; detail: string }) {
         <h1 className={H_LG}>{title}</h1>
         <p className={NOTE}>{detail}</p>
         <LinkButton to={HOME_PATH} variant="primary" className="mt-4">
-          Back to the start
+          Home
         </LinkButton>
       </div>
     </div>

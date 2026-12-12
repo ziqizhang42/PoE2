@@ -20,7 +20,7 @@ const VIEWS: readonly { readonly value: DirectoryView; readonly label: string }[
 const ACTIVITY: Readonly<
   Record<PlayerActivity | "none", { readonly symbol: string; readonly label: string }>
 > = {
-  open_room: { symbol: "◇", label: "Open room" },
+  open_room: { symbol: "◇", label: "Open game" },
   in_game: { symbol: "●", label: "In game" },
   none: { symbol: "·", label: "No current activity" },
 };
@@ -61,7 +61,7 @@ export function PlayerDirectoryCard({ statusesReady }: { readonly statusesReady:
 
       {pending ? (
         <p className={NOTE} role="status">
-          Fetching players…
+          Loading players…
         </p>
       ) : directory.isError ? (
         <div role="alert">

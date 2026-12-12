@@ -1,6 +1,5 @@
 import type { AuthUser, GameSnapshot } from "@poe2/protocol";
 import {
-  cellCount,
   formatSquare,
   marginHalfPoints,
   PLAYER_ONE,
@@ -10,7 +9,7 @@ import {
 
 import type { StatusTone } from "../../ui/status-tone.ts";
 import { formatHalfPoints } from "../../board/half-points.ts";
-import { describeMargin, isDecidedOnPoints, resultFor } from "../outcome.ts";
+import { describeMargin, resultFor } from "../outcome.ts";
 
 export interface PlayersBySeat {
   readonly playerOne: AuthUser | null;
@@ -47,111 +46,63 @@ export function opponentOf(game: GameSnapshot, seat: Player): AuthUser | null {
 export interface Standing {
   readonly tone: StatusTone;
   readonly title: string;
-  readonly detail: string;
+  readonly detail: string | null;
 }
 
+/** The game in a line: who it waits on, or how it ended. */
 export function describeStanding(game: GameSnapshot, seat: Player): Standing {
   const opponent = opponentOf(game, seat)?.username ?? "your opponent";
 
   if (game.status === "waiting") {
-    return {
-      tone: "wait",
-      title: "Waiting for a second player",
-      detail:
-        game.creatorSeat === PLAYER_ONE
-          ? "Nobody has taken the other seat yet. You move first once someone does."
-          : "Nobody has taken the other seat yet. You play second, so whoever takes it moves first.",
-    };
+    return { tone: "wait", title: "Waiting for an opponent", detail: null };
   }
 
   if (game.status === "ready_check") {
     const mine = seat === 1 ? game.readyCheck.playerOneReady : game.readyCheck.playerTwoReady;
-    const theirs = seat === 1 ? game.readyCheck.playerTwoReady : game.readyCheck.playerOneReady;
-
     return {
       tone: "wait",
-      title: mine ? `Waiting for ${opponent}` : "Both players are here",
-      detail: mine
-        ? `You have confirmed. The game starts, and the clock with it, as soon as ${opponent} does.`
-        : theirs
-          ? `${opponent} has confirmed. The game starts, and the clock with it, as soon as you do.`
-          : "Nothing has started yet. The game begins once both of you confirm.",
+      title: mine ? `Waiting for ${opponent} to confirm` : "Confirm you're ready",
+      detail: null,
     };
   }
 
-  const squares = cellCount(game.variant.boardSize);
-
   if (game.status === "active") {
-    const ply = game.moves.length + 1;
     const last = game.moves.at(-1);
-    const played = last === undefined ? "" : ` ${opponent} played ${formatSquare(last)}.`;
-
     return game.sideToMove === seat
       ? {
           tone: "info",
           title: "Your turn",
-          detail: `Move ${ply} of ${squares}.${played} Choose an empty square.`,
+          detail: last === undefined ? null : `${opponent} played ${formatSquare(last)}.`,
         }
-      : {
-          tone: "wait",
-          title: "Their turn",
-          detail: `Move ${ply} of ${squares}. The board updates as soon as ${opponent} plays.`,
-        };
+      : { tone: "wait", title: `${opponent}'s turn`, detail: null };
   }
 
-  if (resultFor(game.outcome, seat) === "drew") {
-    return {
-      tone: "wait",
-      title: "A draw",
-      detail: `The board is full. ${String(game.moves.length)} moves played, and the handicap left the scores exactly level.`,
-    };
+  const result = resultFor(game.outcome, seat);
+  if (result === "drew") {
+    return { tone: "wait", title: "Draw", detail: null };
   }
-
-  const won = game.outcome.winner === seat;
   const margin = describeMargin(game.outcome, game.scores, game.variant.handicapHalfPoints);
-
   return {
-    tone: won ? "info" : "alarm",
-    title: won ? `You won ${margin}` : `You lost ${margin}`,
-    detail: isDecidedOnPoints(game.outcome)
-      ? `The board is full. ${squares} moves played, and the handicap decided what a full board was worth.`
-      : game.outcome.reason === "timeout"
-        ? `${won ? `${opponent}'s` : "Your"} clock expired after ${game.moves.length} of ${squares} moves.`
-        : `${won ? opponent : "You"} resigned after ${game.moves.length} of ${squares} moves, so the board never decided it.`,
+    tone: result === "won" ? "info" : "alarm",
+    title: result === "won" ? `You won ${margin}` : `You lost ${margin}`,
+    detail: null,
   };
 }
 
+/** Whether the board takes a move from this player now; the server remains authoritative. */
 export interface MoveGate {
   readonly allowed: boolean;
-  readonly reason: string | null;
 }
 
-/** Client move gate derived from the latest snapshot; the server remains authoritative. */
 export function moveGate(
   game: GameSnapshot,
   seat: Player,
   canCommand: boolean,
   moveInFlight: boolean,
 ): MoveGate {
-  if (game.status === "waiting") {
-    return { allowed: false, reason: "Nobody has taken the other seat yet." };
-  }
-  if (game.status === "ready_check") {
-    return { allowed: false, reason: "The game has not started yet." };
-  }
-  if (game.status === "finished") {
-    return { allowed: false, reason: "This game is over." };
-  }
-  if (!canCommand) {
-    return { allowed: false, reason: "Moves are disabled until the live connection is ready." };
-  }
-  if (game.sideToMove !== seat) {
-    return { allowed: false, reason: "It is not your turn." };
-  }
-  if (moveInFlight) {
-    return { allowed: false, reason: "Waiting for the server to confirm your move." };
-  }
-  return { allowed: true, reason: null };
+  return {
+    allowed: game.status === "active" && canCommand && game.sideToMove === seat && !moveInFlight,
+  };
 }
 
 export interface MarginReadout {

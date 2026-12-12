@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../../ui/button.tsx";
-import { HINT } from "../../ui/classes.ts";
 
 type ResignControlProps = {
   canResign: boolean;
@@ -64,7 +63,6 @@ export function ResignControl({ canResign, pending, onResign }: ResignControlPro
           Keep playing
         </Button>
       </div>
-      <p className={HINT}>Your opponent wins, whatever the board is worth.</p>
     </div>
   );
 }

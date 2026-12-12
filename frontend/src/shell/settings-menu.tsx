@@ -78,23 +78,21 @@ function SettingsDialog({
       panelClassName="max-h-[calc(100dvh-2rem)] overflow-y-auto"
       onDismiss={onDismiss}
     >
-      <p className="mb-1 text-xs font-medium tracking-wide text-pen-2-text uppercase">
-        Saved in this browser
-      </p>
+      <p className="mb-1 text-xs font-medium tracking-wide text-pen-2-text uppercase">Display</p>
       <h2 id={titleId} className="font-display text-xl font-medium tracking-tight text-ink">
         Settings
       </h2>
 
       <div className="mt-6 grid gap-3">
-        <SettingsSection title="What the board draws" note="Always off in rated games.">
+        <SettingsSection title="Board hints" note="Off in rated games.">
           <Switch label="Run values" checked={marks.runValues} onChange={setRunValues} />
           <Switch label="Square gains" checked={marks.squareGains} onChange={setSquareGains} />
         </SettingsSection>
 
-        <SettingsSection title="Game evaluation" note="Each move's lead or engine evaluation.">
+        <SettingsSection title="Evaluation chart">
           <div
             role="radiogroup"
-            aria-label="Game evaluation"
+            aria-label="Evaluation chart"
             className="inline-flex gap-1 rounded-full border border-line bg-surface p-1"
           >
             {TIMELINE_CHARTS.map((chart) => (

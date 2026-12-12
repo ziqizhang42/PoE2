@@ -3,8 +3,7 @@ import type { Player } from "@poe2/rules";
 
 import { ScorePanel } from "../../board/score-panel.tsx";
 import { PlayerLink } from "../../players/player-link.tsx";
-import { HINT } from "../../ui/classes.ts";
-import { formatClock, formatTimeControl } from "../time-control.ts";
+import { formatClock } from "../time-control.ts";
 import { playersBySeat } from "./game-state.ts";
 import { useGameClock } from "./use-game-clock.ts";
 
@@ -45,7 +44,6 @@ function ScoreReadoutForGame({ game, seat, receivedAtMs = null }: ScoreReadoutPr
         ? { clockOne: formatClock(clock.playerOne), clockTwo: formatClock(clock.playerTwo) }
         : {})}
     >
-      {timed ? <p className={HINT}>{formatTimeControl(game.timeControl)}</p> : null}
       {/* Keep ticking balances out of the live region. */}
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {clock.announcement}

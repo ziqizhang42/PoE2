@@ -22,7 +22,7 @@ function visitor(reducedMotion = false): TestRuntime {
 }
 
 function demo(): HTMLElement {
-  return screen.getByRole("region", { name: /Watch a full game/ });
+  return screen.getByRole("region", { name: /Sample game/ });
 }
 
 function tick(runtime: TestRuntime): void {
@@ -81,12 +81,12 @@ describe("the landing page's demonstration", () => {
     renderApp(runtime, "/");
     await screen.findByRole("link", { name: "Sign in to play" });
 
-    expect(within(demo()).getByText(`move 0 of ${String(CELL_COUNT)}`)).toBeInTheDocument();
+    expect(within(demo()).getByText(`move 0 / ${String(CELL_COUNT)}`)).toBeInTheDocument();
 
     tick(runtime);
     tick(runtime);
 
-    expect(within(demo()).getByText(`move 2 of ${String(CELL_COUNT)}`)).toBeInTheDocument();
+    expect(within(demo()).getByText(`move 2 / ${String(CELL_COUNT)}`)).toBeInTheDocument();
   });
 
   it("moves the lead strip along with the playback", async () => {
@@ -114,7 +114,7 @@ describe("the landing page's demonstration", () => {
 
     const card = within(demo());
     expect(card.getByText("won by")).toBeInTheDocument();
-    expect(card.getByRole("button", { name: "Watch it again" })).toBeInTheDocument();
+    expect(card.getByRole("button", { name: "Watch again" })).toBeInTheDocument();
     expect(card.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
   });
 
@@ -127,9 +127,9 @@ describe("the landing page's demonstration", () => {
       tick(runtime);
     }
 
-    await user.click(within(demo()).getByRole("button", { name: "Watch it again" }));
+    await user.click(within(demo()).getByRole("button", { name: "Watch again" }));
 
-    expect(within(demo()).getByText(`move 0 of ${String(CELL_COUNT)}`)).toBeInTheDocument();
+    expect(within(demo()).getByText(`move 0 / ${String(CELL_COUNT)}`)).toBeInTheDocument();
   });
 
   it("derives both totals rather than reciting them", async () => {
@@ -152,7 +152,7 @@ describe("the landing page's demonstration", () => {
       renderApp(still, "/");
       await screen.findByRole("link", { name: "Sign in to play" });
 
-      expect(within(demo()).getByText(`move 49 of ${String(CELL_COUNT)}`)).toBeInTheDocument();
+      expect(within(demo()).getByText(`move 49 / ${String(CELL_COUNT)}`)).toBeInTheDocument();
       expect(within(demo()).getByText("won by")).toBeInTheDocument();
       expect(still.clock.timers).toHaveLength(0);
     });
@@ -165,9 +165,9 @@ describe("the landing page's demonstration", () => {
 
       expect(within(demo()).queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
 
-      await user.click(within(demo()).getByRole("button", { name: "Watch it again" }));
+      await user.click(within(demo()).getByRole("button", { name: "Watch again" }));
 
-      expect(within(demo()).getByText(`move 0 of ${String(CELL_COUNT)}`)).toBeInTheDocument();
+      expect(within(demo()).getByText(`move 0 / ${String(CELL_COUNT)}`)).toBeInTheDocument();
     });
   });
 
@@ -201,7 +201,7 @@ describe("the landing page's demonstration", () => {
         .filter((href): href is string => href !== null);
 
       for (const href of targets) {
-        expect(href).toMatch(/^(#main|\/|\/analysis|\/bot|\/signin(\?mode=register)?|\/lobby)$/);
+        expect(href).toMatch(/^(#main|\/|\/analysis|\/bot|\/signin|\/lobby)$/);
       }
     });
   });
@@ -213,7 +213,7 @@ describe("the landing page's rules", () => {
     renderApp(visitor(), "/");
     await screen.findByRole("link", { name: "Sign in to play" });
 
-    await user.click(screen.getByRole("button", { name: "Read the rules" }));
+    await user.click(screen.getByRole("button", { name: "Rules" }));
 
     const dialog = screen.getByRole("dialog", { name: "Game rules" });
     expect(dialog).toHaveClass("max-w-5xl");
@@ -232,9 +232,9 @@ describe("the landing page's rules", () => {
       authClient: createFakeAuthClient({ fetchSession: async () => USER_ONE }),
     });
     renderApp(runtime, "/");
-    await screen.findByRole("link", { name: "Enter the lobby" });
+    await screen.findByRole("link", { name: "Play online" });
 
-    await user.click(screen.getByRole("button", { name: "Read the rules" }));
+    await user.click(screen.getByRole("button", { name: "Rules" }));
 
     expect(screen.getByRole("dialog", { name: "Game rules" })).toBeInTheDocument();
   });

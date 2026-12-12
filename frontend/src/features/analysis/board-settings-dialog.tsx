@@ -6,10 +6,10 @@ import { Button } from "../../ui/button.tsx";
 import { DIALOG_SECTION, DIALOG_SECTION_NOTE, DIALOG_SECTION_TITLE } from "../../ui/classes.ts";
 import { Modal } from "../../ui/modal.tsx";
 import { ToggleChip } from "../../ui/toggle-chip.tsx";
-import { HeadStartSlider } from "../variant-fields.tsx";
+import { HandicapSlider } from "../variant-fields.tsx";
 import { formatBoardSize, OFFERED_BOARD_SIZES, variantOfSize } from "../variant.ts";
 
-/** The analysis board's size and Player 2's head start, saved together. */
+/** The analysis board's size and Player 2's handicap, saved together. */
 export function BoardSettingsDialog({
   dialogId,
   variant,
@@ -77,7 +77,7 @@ export function BoardSettingsDialog({
             </div>
           </section>
 
-          <HeadStartSlider
+          <HandicapSlider
             variant={draft}
             onChange={(handicapHalfPoints) => {
               setDraft({ ...draft, handicapHalfPoints });

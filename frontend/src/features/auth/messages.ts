@@ -34,19 +34,19 @@ export function describeAuthError(error: AuthRequestError, mode: AuthMode): stri
 
   switch (error.code) {
     case "invalid_credentials":
-      return "That username and password do not match an account.";
+      return "Wrong username or password.";
     case "username_taken":
-      return "That username is taken. Choose another one.";
+      return "That username is taken.";
     case "rate_limited":
       return `Too many attempts.${retryHint(error.retryAfterSeconds)}`;
     case "temporarily_unavailable":
-      return `The server is busy and refused the request.${retryHint(error.retryAfterSeconds)}`;
+      return `The server is busy.${retryHint(error.retryAfterSeconds)}`;
     case "unauthenticated":
-      return "That session has ended. Sign in again.";
+      return "You were signed out. Sign in again.";
     case "internal_error":
       return mode === "register"
         ? "The account could not be created. Try again."
-        : "Sign in failed on the server. Try again.";
+        : "Sign-in failed. Try again.";
     default:
       return error.message;
   }

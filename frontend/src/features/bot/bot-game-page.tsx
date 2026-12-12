@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 
 import {
-  cellCount,
   formatSquare,
   isStandardVariant,
   scoreBoard,
@@ -15,20 +14,18 @@ import { BOT_PATH, botGamePath, botReviewPath } from "../../app/routes.ts";
 import { ScorePanel } from "../../board/score-panel.tsx";
 import { useClock } from "../../runtime/context.ts";
 import { Button, LinkButton } from "../../ui/button.tsx";
-import { CARD, EYEBROW, H_LG, H_XL, HINT, NOTE, STACK, TWO_UP } from "../../ui/classes.ts";
+import { EYEBROW, H_XL, STACK, TWO_UP } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
 import { Modal } from "../../ui/modal.tsx";
 import { StatusNote } from "../../ui/status-note.tsx";
 import type { StatusTone } from "../../ui/status-tone.ts";
-import { useBoardMarks } from "../board-marks/board-marks-context.ts";
-import { marksFor } from "../board-marks/board-marks.ts";
 import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
 import { timelineLook } from "../display-settings/display-settings.ts";
 import { GameBoardCard } from "../game/game-board-card.tsx";
 import type { MoveGate } from "../game/game-state.ts";
 import { MoveHistory } from "../game/move-history.tsx";
 import { ResignControl } from "../game/resign-control.tsx";
-import { describeMargin, isDecidedOnPoints, resultFor } from "../outcome.ts";
+import { describeMargin, resultFor } from "../outcome.ts";
 import { formatClock, formatTimeControl } from "../time-control.ts";
 import { VariantChip } from "../variant-chip.tsx";
 import {
@@ -40,11 +37,12 @@ import {
   type BotGame,
   type BotGameOutcome,
 } from "./bot-game.ts";
+import { BotGameMissing } from "./bot-game-missing.tsx";
 import { botGameStore } from "./bot-game-storage.ts";
-import { describeOpponent, formatLimit, playsPerfectly, searchName } from "./bot-opponent.ts";
+import { describeOpponent } from "./bot-opponent.ts";
 import { useBotGame } from "./use-bot-game.ts";
 
-const NO_CLOCK_GRAPH = "Only your clock runs against the bot, so there is no graph of time left.";
+const NO_CLOCK_GRAPH = "Bot games have no time graph.";
 
 export function BotGamePage() {
   useDocumentTitle(BOT_GAME_TITLE);
@@ -58,7 +56,6 @@ function BotGameView({ gameId }: { readonly gameId: string }) {
   const [finishedOnArrival] = useState(() => (botGameStore.game(gameId)?.outcome ?? null) !== null);
   const control = useBotGame(gameId);
   const [resultClosed, setResultClosed] = useState(false);
-  const boardMarks = useBoardMarks().chosen;
   const displaySettings = useDisplaySettings().settings;
   const clock = useClock();
   const navigate = useNavigate();
@@ -68,7 +65,7 @@ function BotGameView({ gameId }: { readonly gameId: string }) {
     return <Navigate to={botReviewPath(gameId)} replace />;
   }
   if (game === null || position === null) {
-    return <Missing />;
+    return <BotGameMissing />;
   }
 
   const seat = game.humanSeat;
@@ -76,19 +73,8 @@ function BotGameView({ gameId }: { readonly gameId: string }) {
   const scores = scoreBoard(position.board);
   const yourTurn = isHumanTurn(game);
   const clockLeft = humanClockAt(game, control.now);
-  const gate: MoveGate =
-    game.outcome !== null
-      ? { allowed: false, reason: "This game is over." }
-      : yourTurn
-        ? { allowed: true, reason: null }
-        : {
-            allowed: false,
-            reason:
-              control.failure === null
-                ? "The bot is choosing its move."
-                : "The bot could not choose a move.",
-          };
-  const standing = describeStanding(game, position, scores);
+  const gate: MoveGate = { allowed: game.outcome === null && yourTurn };
+  const standing = describeStanding(game, position);
   // The panel marks your side "you" itself.
   const you = <span>Player {seat}</span>;
   const bot = <span>The bot</span>;
@@ -110,7 +96,7 @@ function BotGameView({ gameId }: { readonly gameId: string }) {
     <div className={TWO_UP}>
       <div className={STACK}>
         <div>
-          <p className={EYEBROW}>Against the bot</p>
+          <p className={EYEBROW}>Game</p>
           <h1 className={H_XL}>
             <span className={seat === 1 ? "text-pen-1-text" : "text-pen-2-text"}>You</span>{" "}
             <span className="text-ink-3">vs</span>{" "}
@@ -118,13 +104,8 @@ function BotGameView({ gameId }: { readonly gameId: string }) {
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone={seat === 1 ? "player-1" : "player-2"}>You are Player {seat}</Chip>
-            <Chip>{game.outcome === null ? "In play" : "Finished"}</Chip>
             <Chip>{describeOpponent(game.opponent, game.variant.boardSize)}</Chip>
-            <Chip>
-              {game.timeControl.kind === "untimed"
-                ? "No clock"
-                : `Your clock: ${formatTimeControl(game.timeControl)}`}
-            </Chip>
+            <Chip>{formatTimeControl(game.timeControl)}</Chip>
             {isStandardVariant(game.variant) ? null : <VariantChip variant={game.variant} />}
           </div>
         </div>
@@ -134,7 +115,7 @@ function BotGameView({ gameId }: { readonly gameId: string }) {
         {control.failure === null ? null : (
           <StatusNote
             tone="alarm"
-            title="The bot could not choose a move"
+            title="The bot couldn't move"
             detail={control.failure}
             live="alert"
           >
@@ -151,7 +132,6 @@ function BotGameView({ gameId }: { readonly gameId: string }) {
           gate={gate}
           pendingSquare={null}
           onPlay={control.play}
-          showingGains={marksFor(boardMarks, false).squareGains}
           showLadder={displaySettings.exponentLadder}
           look={timelineLook(displaySettings)}
         />
@@ -172,14 +152,7 @@ function BotGameView({ gameId }: { readonly gameId: string }) {
             : seat === 1
               ? { clockOne: formatClock(clockLeft) }
               : { clockTwo: formatClock(clockLeft) })}
-        >
-          {clockLeft === null ? null : (
-            <p className={HINT}>
-              Your clock: {formatTimeControl(game.timeControl)}. It runs on your turn and never
-              pauses. The bot has no clock.
-            </p>
-          )}
-        </ScorePanel>
+        />
 
         <MoveHistory
           moves={game.moves}
@@ -189,13 +162,13 @@ function BotGameView({ gameId }: { readonly gameId: string }) {
 
         <div className="flex flex-wrap items-center gap-3">
           <LinkButton to={BOT_PATH} variant="quiet" size="sm">
-            {game.outcome === null ? "Set up another game" : "Back to the bot"}
+            New game
           </LinkButton>
           {game.outcome === null ? (
             <ResignControl canResign pending={false} onResign={control.resign} />
           ) : (
             <LinkButton to={botReviewPath(game.id)} variant="surface" size="sm">
-              Review the game
+              Review
             </LinkButton>
           )}
         </div>
@@ -219,65 +192,29 @@ function BotGameView({ gameId }: { readonly gameId: string }) {
 interface Standing {
   readonly tone: StatusTone;
   readonly title: string;
-  readonly detail: string;
+  readonly detail: string | null;
 }
 
-function describeStanding(game: BotGame, position: Game, scores: ScoreByPlayer): Standing {
-  const squares = cellCount(game.variant.boardSize);
-  const move = game.moves.length + 1;
-
+/** The game in a line: whose turn, or how it ended. The result dialog has the rest. */
+function describeStanding(game: BotGame, position: Game): Standing {
   if (game.outcome === null) {
     if (isHumanTurn(game)) {
       const last = position.moves.at(-1);
       return {
         tone: "info",
         title: "Your turn",
-        detail: `Move ${String(move)} of ${String(squares)}.${
-          last === undefined ? "" : ` The bot played ${formatSquare(last)}.`
-        } Choose an empty square.`,
+        detail: last === undefined ? null : `The bot played ${formatSquare(last)}.`,
       };
     }
-    return {
-      tone: "wait",
-      title: "The bot is thinking",
-      detail: `Move ${String(move)} of ${String(squares)}. ${thinking(game)}`,
-    };
+    return { tone: "wait", title: "The bot is thinking…", detail: null };
   }
 
-  const outcome = botGameOutcome(game.outcome);
-  const result = resultFor(outcome, game.humanSeat);
-  if (result === "drew") {
-    return {
-      tone: "wait",
-      title: "A draw",
-      detail: "The board is full, and the handicap left the scores exactly level.",
-    };
-  }
-  const margin = describeMargin(outcome, scores, game.variant.handicapHalfPoints);
+  const result = resultFor(botGameOutcome(game.outcome), game.humanSeat);
   return {
-    tone: result === "won" ? "info" : "alarm",
-    title: result === "won" ? `You won ${margin}` : `You lost ${margin}`,
-    detail: explain(game, game.outcome),
+    tone: result === "won" ? "info" : result === "lost" ? "alarm" : "wait",
+    title: result === "won" ? "You won" : result === "lost" ? "You lost" : "Draw",
+    detail: null,
   };
-}
-
-function thinking(game: BotGame): string {
-  if (playsPerfectly(game.variant.boardSize)) {
-    return "It plays perfectly on this board.";
-  }
-  const { search, limit } = game.opponent;
-  return `${searchName(search)}, ${formatLimit(search, limit)} for this move.`;
-}
-
-function explain(game: BotGame, outcome: BotGameOutcome): string {
-  const squares = cellCount(game.variant.boardSize);
-  if (isDecidedOnPoints(botGameOutcome(outcome))) {
-    return `The board filled after ${String(squares)} moves, and the handicap decided what it was worth.`;
-  }
-  if (outcome.reason === "timeout") {
-    return `Your clock ran out after ${String(game.moves.length)} of ${String(squares)} moves.`;
-  }
-  return `You resigned after ${String(game.moves.length)} of ${String(squares)} moves.`;
 }
 
 function BotResultDialog({
@@ -303,7 +240,7 @@ function BotResultDialog({
         <p
           className={`text-xs font-medium tracking-wide uppercase ${won ? "text-pen-1-text" : "text-ink-3"}`}
         >
-          Against the bot
+          Bot game
         </p>
         <h2
           id="bot-result-title"
@@ -311,24 +248,15 @@ function BotResultDialog({
             won ? "text-pen-1-text" : "text-ink"
           }`}
         >
-          {won ? "You won" : result === "lost" ? "You lost" : "A draw"}
+          {won ? "You won" : result === "lost" ? "You lost" : "Draw"}
         </h2>
         <p className="mt-2 text-lg text-ink">
           {describeMargin(recorded, scores, game.variant.handicapHalfPoints)}
         </p>
-        <p className={`${NOTE} mt-1 text-sm`}>
-          {result === "drew"
-            ? "The board filled, and the handicap left the scores exactly level."
-            : explain(game, outcome)}
-        </p>
-        <p className={`${HINT} mt-4 border-t border-line pt-4`}>
-          {describeOpponent(game.opponent, game.variant.boardSize)}. The game is kept in this
-          browser.
-        </p>
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <LinkButton to={botReviewPath(game.id)} variant="primary">
-            Review the game
+            Review
           </LinkButton>
           <Button variant="surface" size="sm" onClick={onPlayAgain}>
             Play again
@@ -339,22 +267,5 @@ function BotResultDialog({
         </div>
       </div>
     </Modal>
-  );
-}
-
-function Missing() {
-  return (
-    <div className="py-12">
-      <div className={`${CARD} mx-auto max-w-md`}>
-        <h1 className={H_LG}>This game is not in this browser</h1>
-        <p className={NOTE}>
-          Games against the bot are kept only in the browser they were played in. It may have been
-          played elsewhere, or forgotten.
-        </p>
-        <LinkButton to={BOT_PATH} variant="primary" className="mt-4">
-          Play the bot
-        </LinkButton>
-      </div>
-    </div>
   );
 }

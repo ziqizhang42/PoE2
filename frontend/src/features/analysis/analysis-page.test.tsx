@@ -205,7 +205,7 @@ describe("analysis page", () => {
 
       // The first move answers the click at once; the search waits for the end.
       expect(window.location.search).toBe("?moves=d4,a1,e4");
-      expect(screen.getByText("Searching this position…")).toBeInTheDocument();
+      expect(screen.getByText("Searching…")).toBeInTheDocument();
       expect(EngineWorkerProbe.instances).toHaveLength(1);
 
       act(() => {
@@ -346,7 +346,7 @@ describe("analysis page", () => {
     await user.click(within(ask).getByRole("button", { name: "Clear" }));
 
     expect(window.location.search).toBe("");
-    expect(screen.getByText(/Play a move on the board to start exploring/u)).toBeInTheDocument();
+    expect(screen.getByText(/Play a move to start/u)).toBeInTheDocument();
   });
 
   it("keeps the move tree in this browser for the next visit", async () => {
@@ -419,7 +419,7 @@ describe("analysis page", () => {
     window.history.pushState({}, "", "/analysis?moves=d4,d4");
     window.dispatchEvent(new PopStateEvent("popstate"));
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent("could not be read");
+      expect(screen.getByRole("alert")).toHaveTextContent("Invalid position link");
     });
     expect(
       screen.queryAllByRole("gridcell", { name: /, Player [12](, last move)?$/u }),
@@ -520,7 +520,7 @@ describe("analysis page", () => {
 
     await openBoardSettings(user);
     await user.click(screen.getByRole("radio", { name: "3×3" }));
-    expect(screen.getByRole("slider", { name: "Player 2's head start" })).toHaveValue("14");
+    expect(screen.getByRole("slider", { name: "Player 2's handicap" })).toHaveValue("14");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(screen.getAllByRole("gridcell")).toHaveLength(9);
@@ -546,7 +546,7 @@ describe("analysis page", () => {
 
     await openBoardSettings(user);
     await user.click(screen.getByRole("radio", { name: "5×5" }));
-    expect(screen.getByRole("slider", { name: "Player 2's head start" })).toHaveValue("16");
+    expect(screen.getByRole("slider", { name: "Player 2's handicap" })).toHaveValue("16");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(screen.getAllByRole("gridcell")).toHaveLength(25);
@@ -558,7 +558,7 @@ describe("analysis page", () => {
     expect(window.location.search).toBe("?size=5&moves=c3");
 
     await openBoardSettings(user);
-    fireEvent.change(screen.getByRole("slider", { name: "Player 2's head start" }), {
+    fireEvent.change(screen.getByRole("slider", { name: "Player 2's handicap" }), {
       target: { value: "11" },
     });
     expect(screen.getByText("5½ points")).toBeInTheDocument();
@@ -623,7 +623,7 @@ describe("analysis page", () => {
       });
 
       await openBoardSettings(user);
-      fireEvent.change(screen.getByRole("slider", { name: "Player 2's head start" }), {
+      fireEvent.change(screen.getByRole("slider", { name: "Player 2's handicap" }), {
         target: { value: "20" },
       });
       await user.click(screen.getByRole("button", { name: "Save" }));
@@ -673,12 +673,12 @@ describe("analysis page", () => {
 
     try {
       await openAnalysis("/analysis?moves=d4,a1");
-      await user.click(screen.getByRole("button", { name: "Copy position link" }));
+      await user.click(screen.getByRole("button", { name: "Copy link" }));
 
       expect(writeText).toHaveBeenCalledWith(
         new URL("/analysis?moves=d4,a1", window.location.origin).href,
       );
-      expect(screen.getByRole("status")).toHaveTextContent("Position link copied");
+      expect(screen.getByRole("status")).toHaveTextContent("Link copied");
     } finally {
       if (descriptor === undefined) {
         Reflect.deleteProperty(navigator, "clipboard");
@@ -693,7 +693,7 @@ describe("analysis page", () => {
     await openAnalysis(`/analysis?moves=${history}`);
 
     expect(screen.getByText("Board full")).toBeInTheDocument();
-    expect(screen.getByText(/no next move to analyze/u)).toBeInTheDocument();
+    expect(screen.getByText("The board is full.")).toBeInTheDocument();
     const engine = screen.getByRole("switch", { name: "Engine" });
     expect(engine).toBeEnabled();
     await userEvent.click(engine);

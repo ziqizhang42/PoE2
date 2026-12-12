@@ -85,7 +85,7 @@ function MoveList({
   readonly moveTimesMs: readonly number[] | undefined;
 }) {
   if (moves.length === 0) {
-    return <p className={NOTE}>Nothing has been played yet.</p>;
+    return <p className={NOTE}>No moves yet.</p>;
   }
 
   const turns = Math.ceil(moves.length / 2);

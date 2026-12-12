@@ -39,7 +39,7 @@ function ready(runtime: TestRuntime): void {
 
 async function openLobby(runtime: TestRuntime): Promise<void> {
   renderApp(runtime, "/lobby");
-  await screen.findByRole("heading", { name: "Create a game or take a seat" });
+  await screen.findByRole("heading", { name: "Find a game" });
 }
 
 async function showNewGame(): Promise<void> {
@@ -58,7 +58,7 @@ describe("LobbyPage", () => {
     await openLobby(runtime);
     const main = within(screen.getByRole("main"));
 
-    expect(main.getByText("Connecting to the game server")).toBeInTheDocument();
+    expect(main.getByText("Connecting…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New game" })).toBeDisabled();
     expect(screen.queryByRole("dialog", { name: "New game" })).not.toBeInTheDocument();
   });
@@ -73,13 +73,13 @@ describe("LobbyPage", () => {
     });
     await openLobby(runtime);
 
-    expect(screen.queryByRole("region", { name: /Open rooms/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Open games/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /Your games/ })).not.toBeInTheDocument();
     expect(screen.queryByText(USER_TWO.username)).not.toBeInTheDocument();
 
     runtime.live.store.setState({ status: "ready", synced: true });
 
-    expect(await screen.findByRole("region", { name: /Open rooms/ })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: /Open games/ })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /Your games/ })).not.toBeInTheDocument();
   });
 
@@ -92,7 +92,7 @@ describe("LobbyPage", () => {
     await openLobby(runtime);
     const main = within(screen.getByRole("main"));
 
-    expect(main.getByText("Reconnecting")).toBeInTheDocument();
+    expect(main.getByText("Reconnecting…")).toBeInTheDocument();
     expect(main.getByText(/Attempt 2\./)).toBeInTheDocument();
   });
 
@@ -101,7 +101,7 @@ describe("LobbyPage", () => {
     await openLobby(runtime);
     const main = within(screen.getByRole("main"));
 
-    expect(main.getByText("This session has ended")).toBeInTheDocument();
+    expect(main.getByText("Signed out")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New game" })).toBeDisabled();
   });
 
@@ -112,7 +112,7 @@ describe("LobbyPage", () => {
     });
     await openLobby(runtime);
 
-    const panel = within(screen.getByRole("region", { name: /Open rooms/ }));
+    const panel = within(screen.getByRole("region", { name: /Open games/ }));
     expect(panel.getByText(USER_TWO.username)).toBeInTheDocument();
     expect(panel.queryByText(USER_ONE.username)).not.toBeInTheDocument();
     expect(panel.getAllByRole("button", { name: "Join" })).toHaveLength(1);
@@ -131,7 +131,7 @@ describe("LobbyPage", () => {
     });
     await openLobby(runtime);
 
-    const panel = within(screen.getByRole("region", { name: /Open rooms/ }));
+    const panel = within(screen.getByRole("region", { name: /Open games/ }));
     expect(panel.getAllByText("5×5, 8-point handicap")).toHaveLength(1);
     expect(panel.queryByText(/7×7/u)).not.toBeInTheDocument();
   });
@@ -215,7 +215,7 @@ describe("LobbyPage", () => {
       await user.click(screen.getByRole("button", { name: "Create game" }));
 
       expect(await screen.findByRole("grid")).toBeInTheDocument();
-      expect(screen.getByText("Waiting for a second player")).toBeInTheDocument();
+      expect(screen.getByText("Waiting for an opponent")).toBeInTheDocument();
     });
 
     it("waits for the snapshot rather than the acknowledgement", async () => {
@@ -230,9 +230,7 @@ describe("LobbyPage", () => {
       await waitFor(() => {
         expect(runtime.live.createLobby).toHaveBeenCalledTimes(1);
       });
-      expect(
-        screen.getByRole("heading", { name: "Create a game or take a seat" }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Find a game" })).toBeInTheDocument();
 
       runtime.live.store.setState({ games: [waitingGame(OTHER_GAME_ID, USER_ONE)] });
 
@@ -266,13 +264,9 @@ describe("LobbyPage", () => {
 
       await user.click(screen.getByRole("button", { name: "Create game" }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "That was too many commands at once",
-      );
+      expect(await screen.findByRole("alert")).toHaveTextContent("Too many requests");
       runtime.live.store.setState({ games: [waitingGame(OTHER_GAME_ID, USER_ONE)] });
-      expect(
-        screen.getByRole("heading", { name: "Create a game or take a seat" }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Find a game" })).toBeInTheDocument();
     });
 
     it("opens a lobby whose acknowledgement was lost", async () => {
@@ -289,7 +283,7 @@ describe("LobbyPage", () => {
       await showNewGame();
 
       await user.click(screen.getByRole("button", { name: "Create game" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent(/unknown/i);
+      expect(await screen.findByRole("alert")).toHaveTextContent(/whether it went through/i);
 
       runtime.live.store.setState({ games: [waitingGame(OTHER_GAME_ID, USER_ONE)] });
 
@@ -335,9 +329,7 @@ describe("LobbyPage", () => {
       });
 
       expect(await screen.findByRole("dialog", { name: "Ready to play?" })).toBeInTheDocument();
-      expect(
-        screen.getByRole("heading", { name: "Create a game or take a seat" }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Find a game" })).toBeInTheDocument();
     });
 
     it("answers from where it opened, rather than sending the reader to the board", async () => {
@@ -354,9 +346,7 @@ describe("LobbyPage", () => {
         gameId: GAME_ID,
         readyCheckGeneration: 1,
       });
-      expect(
-        screen.getByRole("heading", { name: "Create a game or take a seat" }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Find a game" })).toBeInTheDocument();
     });
 
     it("reveals the next check once this seat has confirmed the earlier one", async () => {
@@ -396,7 +386,7 @@ describe("LobbyPage", () => {
       await userEvent.click(screen.getByRole("button", { name: "I'm ready" }));
 
       const dialog = screen.getByRole("dialog", { name: "Ready to play?" });
-      expect(dialog).toHaveTextContent("You were not marked ready");
+      expect(dialog).toHaveTextContent("Too many requests");
       expect(dialog).not.toHaveTextContent(/played/u);
     });
 
@@ -418,10 +408,8 @@ describe("LobbyPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Join" }));
 
-    expect(await screen.findByText("Someone else took that seat first.")).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Create a game or take a seat" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Someone else joined first.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Find a game" })).toBeInTheDocument();
   });
 
   it("announces a command the server refused", async () => {
@@ -435,8 +423,8 @@ describe("LobbyPage", () => {
     await user.click(screen.getByRole("button", { name: "Join" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("That command was not confirmed");
-    expect(alert).toHaveTextContent("Someone else took that seat first.");
+    expect(alert).toHaveTextContent("That didn't go through");
+    expect(alert).toHaveTextContent("Someone else joined first.");
   });
 
   it("does not claim a command was dropped when its answer went missing", async () => {
@@ -456,7 +444,7 @@ describe("LobbyPage", () => {
     await user.click(screen.getByRole("button", { name: "Create game" }));
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(/unknown/i);
+    expect(alert).toHaveTextContent(/whether it went through/i);
     expect(alert).not.toHaveTextContent(/nothing was changed/i);
   });
 
@@ -476,12 +464,12 @@ describe("LobbyPage", () => {
 
     await openLobby(switched);
 
-    expect(screen.getByText("Connecting to the game server")).toBeInTheDocument();
+    expect(screen.getByText("Connecting…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New game" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Join" })).not.toBeInTheDocument();
     expect(screen.queryByText("Their turn")).not.toBeInTheDocument();
     expect(screen.queryByText("Malformed frame")).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: /Open rooms/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Open games/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /Your games/ })).not.toBeInTheDocument();
     expect(
       screen.queryByText(
@@ -514,8 +502,8 @@ describe("LobbyPage", () => {
       runtime.live.store.setState({ status: "ready", userId: USER_ONE.id, synced: false });
       await openLobby(runtime);
 
-      expect(screen.getByText("Fetching open rooms…")).toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: /Open rooms/ })).not.toBeInTheDocument();
+      expect(screen.getByText("Loading games…")).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: /Open games/ })).not.toBeInTheDocument();
       expect(screen.queryByRole("region", { name: /Your games/ })).not.toBeInTheDocument();
     });
 
@@ -524,7 +512,7 @@ describe("LobbyPage", () => {
       runtime.live.store.setState({ lobbies: [lobbyEntry(OTHER_GAME_ID, USER_TWO)] });
       await openLobby(runtime);
 
-      expect(screen.getByRole("region", { name: /Open rooms/ })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: /Open games/ })).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: /Your games/ })).not.toBeInTheDocument();
     });
   });
@@ -575,7 +563,7 @@ describe("LobbyPage", () => {
       // The one slider is the handicap, in half-point steps.
       expect(dialog.queryAllByRole("combobox")).toHaveLength(0);
       expect(dialog.getAllByRole("slider")).toStrictEqual([
-        dialog.getByRole("slider", { name: "Player 2's head start" }),
+        dialog.getByRole("slider", { name: "Player 2's handicap" }),
       ]);
       expect(screen.getByRole("checkbox", { name: "No clock" })).not.toBeChecked();
     });
@@ -703,7 +691,7 @@ describe("LobbyPage", () => {
       await userEvent.click(screen.getByRole("checkbox", { name: "No clock" }));
 
       expect(screen.getByRole("radio", { name: "Casual" })).toBeChecked();
-      expect(screen.getByRole("status")).toHaveTextContent(/cannot be rated/u);
+      expect(screen.getByRole("status")).toHaveTextContent(/can't be rated/u);
 
       await userEvent.click(screen.getByRole("button", { name: "Create game" }));
       expect(runtime.live.createLobby).toHaveBeenCalledWith(
@@ -722,12 +710,9 @@ describe("LobbyPage", () => {
 
       await userEvent.click(screen.getByRole("radio", { name: "5×5" }));
 
-      const handicap = screen.getByRole("slider", { name: "Player 2's head start" });
+      const handicap = screen.getByRole("slider", { name: "Player 2's handicap" });
       expect(handicap).toHaveValue("16");
       expect(screen.getByText("8 points")).toBeVisible();
-      expect(
-        screen.getByText(/whoever joins plays second with a 8-point head start/u),
-      ).toBeVisible();
 
       fireEvent.change(handicap, { target: { value: "15" } });
       expect(screen.getByText("7½ points")).toBeVisible();
@@ -748,7 +733,7 @@ describe("LobbyPage", () => {
 
       await userEvent.click(screen.getByRole("radio", { name: "3×3" }));
 
-      expect(screen.getByRole("slider", { name: "Player 2's head start" })).toHaveValue("14");
+      expect(screen.getByRole("slider", { name: "Player 2's handicap" })).toHaveValue("14");
       expect(screen.getByText("7 points")).toBeVisible();
       await userEvent.click(screen.getByRole("button", { name: "Create game" }));
       expect(runtime.live.createLobby).toHaveBeenCalledWith(
@@ -769,7 +754,9 @@ describe("LobbyPage", () => {
       await userEvent.click(screen.getByRole("radio", { name: "3×3" }));
 
       expect(screen.getByRole("radio", { name: "Casual" })).toBeChecked();
-      expect(screen.getByRole("status")).toHaveTextContent(/can be rated, so this one is casual/u);
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /Only the standard 7×7 board can be rated/u,
+      );
     });
 
     it("puts a rated game back on the standard board, and makes another board casual", async () => {
@@ -782,15 +769,19 @@ describe("LobbyPage", () => {
       await userEvent.click(screen.getByRole("radio", { name: "Rated" }));
 
       expect(screen.getByRole("radio", { name: "7×7" })).toBeChecked();
-      expect(screen.getByRole("slider", { name: "Player 2's head start" })).toHaveValue("11");
-      expect(screen.getByRole("status")).toHaveTextContent(/Rated games are 7×7/u);
+      expect(screen.getByRole("slider", { name: "Player 2's handicap" })).toHaveValue("11");
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /Rated games use the standard 7×7 board/u,
+      );
 
-      fireEvent.change(screen.getByRole("slider", { name: "Player 2's head start" }), {
+      fireEvent.change(screen.getByRole("slider", { name: "Player 2's handicap" }), {
         target: { value: "12" },
       });
 
       expect(screen.getByRole("radio", { name: "Casual" })).toBeChecked();
-      expect(screen.getByRole("status")).toHaveTextContent(/can be rated, so this one is casual/u);
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /Only the standard 7×7 board can be rated/u,
+      );
       await userEvent.click(screen.getByRole("button", { name: "Create game" }));
       expect(runtime.live.createLobby).toHaveBeenCalledWith(
         false,

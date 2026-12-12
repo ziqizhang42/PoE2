@@ -1,7 +1,7 @@
 import { supportedBoardSizes, type BoardSize } from "@poe2/engine-wasm";
 import type { Variant } from "@poe2/rules";
 
-/** The largest head start the engine takes, in half-points. */
+/** The largest handicap the engine takes, in half-points. */
 const ENGINE_MAX_HANDICAP_HALF_POINTS = 1_000;
 
 export function isEngineBoardSize(size: number): size is BoardSize {
@@ -22,14 +22,5 @@ export function engineSupports(variant: Variant): boolean {
   );
 }
 
-/** "3×3, 5×5 and 7×7". */
-function listBoardSizes(sizes: readonly number[]): string {
-  const names = sizes.map((size) => `${String(size)}×${String(size)}`);
-  const last = names.pop();
-  return names.length === 0 ? (last ?? "") : `${names.join(", ")} and ${String(last)}`;
-}
-
 /** Shown in place of engine results on a board the engine does not play. */
-export const ENGINE_UNSUPPORTED_MESSAGE = `The engine plays only the ${listBoardSizes(
-  supportedBoardSizes,
-)} boards, so it cannot analyze this board.`;
+export const ENGINE_UNSUPPORTED_MESSAGE = "The engine cannot analyze this board.";

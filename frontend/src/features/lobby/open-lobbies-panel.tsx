@@ -27,17 +27,15 @@ export function OpenLobbiesPanel({
   return (
     <section className={CARD} aria-labelledby="open-lobbies-title">
       <h2 id="open-lobbies-title" className={CARD_TITLE}>
-        Open rooms <span className="num">{lobbies.length} open</span>
+        Open games <span className="num">{lobbies.length}</span>
       </h2>
 
       {lobbies.length === 0 ? (
-        <p className={NOTE}>
-          Nobody else is waiting. Create a game and its open seat will appear here for everyone.
-        </p>
+        <p className={NOTE}>No open games right now.</p>
       ) : (
         <div className={TABLE_SCROLL}>
           <table className={TABLE}>
-            <caption className="sr-only">Lobbies waiting for a second player</caption>
+            <caption className="sr-only">Games waiting for an opponent</caption>
             <thead>
               <tr>
                 <th scope="col" className={`${TH} pl-2.5`}>

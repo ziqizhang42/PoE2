@@ -100,7 +100,7 @@ describe("GamePage", () => {
 
       renderApp(switched, gamePath(GAME_ID));
 
-      expect(await screen.findByText("Connecting to the game server")).toBeInTheDocument();
+      expect(await screen.findByText("Connecting…")).toBeInTheDocument();
       expect(screen.queryByRole("grid")).not.toBeInTheDocument();
     });
 
@@ -111,7 +111,7 @@ describe("GamePage", () => {
 
       renderApp(outsider, gamePath(GAME_ID));
 
-      expect(await screen.findByText("You hold no seat in this game")).toBeInTheDocument();
+      expect(await screen.findByText("You're not in this game")).toBeInTheDocument();
       expect(screen.queryByRole("grid")).not.toBeInTheDocument();
     });
   });
@@ -126,9 +126,7 @@ describe("GamePage", () => {
       });
       renderApp(runtime, gamePath(GAME_ID));
 
-      expect(
-        await screen.findByText("Still synchronizing with the game server…"),
-      ).toBeInTheDocument();
+      expect(await screen.findByText("Loading game…")).toBeInTheDocument();
       expect(screen.queryByText(/not one of your open games/)).not.toBeInTheDocument();
     });
 
@@ -140,13 +138,11 @@ describe("GamePage", () => {
         synced: false,
       });
       renderApp(runtime, gamePath(GAME_ID));
-      await screen.findByText("Still synchronizing with the game server…");
+      await screen.findByText("Loading game…");
 
       runtime.live.store.setState({ synced: true });
 
-      expect(
-        await screen.findByText("This game is not one of your open games"),
-      ).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Game not found" })).toBeInTheDocument();
     });
 
     it("reports an archive failure and retries instead of calling the game absent", async () => {
@@ -169,7 +165,7 @@ describe("GamePage", () => {
       renderApp(runtime, gamePath(GAME_ID));
 
       expect(
-        await screen.findByRole("heading", { name: "That game record could not be checked" }),
+        await screen.findByRole("heading", { name: "Couldn't load the game" }),
       ).toBeInTheDocument();
       expect(screen.queryByText("This game is not one of your open games")).not.toBeInTheDocument();
 
@@ -187,7 +183,7 @@ describe("GamePage", () => {
         synced: false,
       });
       renderApp(runtime, gamePath(GAME_ID));
-      await screen.findByText("Still synchronizing with the game server…");
+      await screen.findByText("Loading game…");
 
       runtime.live.store.setState({ games: [activeGame()], synced: true });
 
@@ -213,7 +209,7 @@ describe("GamePage", () => {
       holding(runtime, waitingGame());
       await openGame(runtime);
 
-      expect(screen.getByText("Waiting for a second player")).toBeInTheDocument();
+      expect(screen.getByText("Waiting for an opponent")).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Score" })).not.toBeInTheDocument();
       expect(cell("d4")).toHaveAttribute("aria-disabled", "true");
     });
@@ -263,7 +259,7 @@ describe("GamePage", () => {
       ).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("radio", { name: "List" }));
-      expect(screen.getByText("Nothing has been played yet.")).toBeInTheDocument();
+      expect(screen.getByText("No moves yet.")).toBeInTheDocument();
     });
 
     it("greys out time left for an untimed game and says why", async () => {
@@ -272,16 +268,14 @@ describe("GamePage", () => {
 
       const time = screen.getByRole("radio", { name: "Time left" });
       expect(time).toBeDisabled();
-      expect(time).toHaveAccessibleDescription(
-        "This game is untimed, so there is no clock to graph.",
-      );
+      expect(time).toHaveAccessibleDescription("This game has no clock.");
     });
 
     it("says both players are here but nothing has started", async () => {
       holding(runtime, readyCheckGame());
       await openGame(runtime);
 
-      expect(screen.getByText("Both players are here")).toBeInTheDocument();
+      expect(screen.getByText("Confirm you're ready")).toBeInTheDocument();
       expect(screen.getByRole("dialog", { name: "Ready to play?" })).toBeInTheDocument();
       expect(cell("d4")).toHaveAttribute("aria-disabled", "true");
       expect(screen.queryByRole("button", { name: "Resign" })).not.toBeInTheDocument();
@@ -292,7 +286,7 @@ describe("GamePage", () => {
       await openGame(runtime);
 
       expect(screen.getAllByText("Ready")).toHaveLength(1);
-      expect(screen.getAllByText("Not confirmed yet")).toHaveLength(1);
+      expect(screen.getAllByText("Waiting")).toHaveLength(1);
       expect(screen.getByRole("button", { name: "I'm ready" })).toBeEnabled();
     });
 
@@ -360,9 +354,8 @@ describe("GamePage", () => {
       holding(runtime, playedGame(["d4"]));
       await openGame(runtime);
 
-      expect(screen.getByText("Their turn")).toBeInTheDocument();
+      expect(screen.getByText(`${USER_TWO.username}'s turn`)).toBeInTheDocument();
       expect(cell("e5")).toHaveAttribute("aria-disabled", "true");
-      expect(screen.getByText("It is not your turn.")).toBeInTheDocument();
     });
 
     it("reports the result, the totals and the handicap when the board is full", async () => {
@@ -389,7 +382,6 @@ describe("GamePage", () => {
       expect(cell("e5")).toBeInTheDocument();
       expect(screen.queryByRole("gridcell", { name: /^f1,/u })).not.toBeInTheDocument();
       expect(screen.getByText("5×5, 8-point handicap")).toBeInTheDocument();
-      expect(screen.getByText(/Move 1 of 25\./u)).toBeInTheDocument();
       expect(screen.getByText("0 + 8")).toBeInTheDocument();
       await flipInSettings("Exponent ladder");
       expect(screen.getByRole("rowheader", { name: "16" })).toBeInTheDocument();
@@ -407,7 +399,6 @@ describe("GamePage", () => {
       expect(cell("c3")).toBeInTheDocument();
       expect(screen.queryByRole("gridcell", { name: /^d1,/u })).not.toBeInTheDocument();
       expect(screen.getByText("3×3, 7-point handicap")).toBeInTheDocument();
-      expect(screen.getByText(/Move 1 of 9\./u)).toBeInTheDocument();
       expect(screen.getByText("0 + 7")).toBeInTheDocument();
     });
 
@@ -415,7 +406,7 @@ describe("GamePage", () => {
       holding(runtime, playedGame(PERFECT_THREE_BY_THREE, { variant: THREE_BY_THREE }));
       await openGame(runtime);
 
-      expect(screen.getAllByText("A draw").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Draw").length).toBeGreaterThan(0);
       expect(screen.getAllByText("14")).toHaveLength(2);
       expect(screen.getByText("7 + 7")).toBeInTheDocument();
     });
@@ -424,7 +415,7 @@ describe("GamePage", () => {
       holding(runtime, playedGame(FULL_FIVE_BY_FIVE, { variant: FIVE_BY_FIVE }));
       await openGame(runtime);
 
-      expect(screen.getAllByText("A draw").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Draw").length).toBeGreaterThan(0);
       expect(screen.getAllByText("48")).toHaveLength(2);
       expect(screen.getByText("40 + 8")).toBeInTheDocument();
       expect(screen.getByRole("img", { name: /Who leads/u })).toHaveAccessibleName(
@@ -583,15 +574,14 @@ describe("GamePage", () => {
 
       const result = within(screen.getByRole("dialog", { name: "You won" }));
       expect(result.getByText("by 34\u00bd")).toBeInTheDocument();
-      expect(result.getByText(/board filled after 49 moves/)).toBeInTheDocument();
     });
 
-    it("says a casual game moved nobody's rating, and asks for none", async () => {
+    it("shows no rating after a casual game, and asks for none", async () => {
       holding(runtime, finishedGame());
       await openGame(runtime);
 
       const result = within(screen.getByRole("dialog", { name: "You won" }));
-      expect(result.getByText(/nobody.s rating moved/)).toBeInTheDocument();
+      expect(result.queryByText("Your rating")).not.toBeInTheDocument();
       expect(runtime.playersClient.fetchGames).not.toHaveBeenCalled();
     });
 
@@ -773,7 +763,7 @@ describe("GamePage", () => {
       await openGame(runtime);
 
       await user.click(cell("d5"));
-      await screen.findByText("Waiting for the server to confirm your move.");
+      await screen.findByRole("gridcell", { name: "d5, your move is being sent" });
       await user.click(cell("e5"));
 
       expect(runtime.live.playMove).toHaveBeenCalledTimes(1);
@@ -787,8 +777,8 @@ describe("GamePage", () => {
       await user.click(cell("d5"));
 
       const alert = await screen.findByRole("alert");
-      expect(alert).toHaveTextContent("That move was not confirmed");
-      expect(alert).toHaveTextContent("That square was taken before your move arrived");
+      expect(alert).toHaveTextContent("Move not confirmed");
+      expect(alert).toHaveTextContent("That square was already taken");
     });
 
     it("leaves a lost answer unknown rather than claiming the move was dropped", async () => {
@@ -805,7 +795,7 @@ describe("GamePage", () => {
       await user.click(cell("d5"));
 
       const alert = await screen.findByRole("alert");
-      expect(alert).toHaveTextContent(/unknown/i);
+      expect(alert).toHaveTextContent(/whether it went through/i);
       expect(alert).not.toHaveTextContent(/nothing was played/i);
     });
 
@@ -815,7 +805,9 @@ describe("GamePage", () => {
 
       runtime.live.store.setState({ status: "reconnecting", reconnectAttempts: 2 });
 
-      expect(await within(screen.getByRole("main")).findByText("Reconnecting")).toBeInTheDocument();
+      expect(
+        await within(screen.getByRole("main")).findByText("Reconnecting…"),
+      ).toBeInTheDocument();
       expect(screen.getByRole("grid")).toBeInTheDocument();
       expect(cell("d5")).toHaveAttribute("aria-disabled", "true");
 
@@ -968,7 +960,7 @@ describe("GamePage", () => {
 
       runtime.live.store.setState({ games: [playedGame([...MIDGAME, "g7"])] });
 
-      await screen.findByText("Their turn");
+      await screen.findByText(`${USER_TWO.username}'s turn`);
       expect(document.activeElement).toHaveAttribute("data-square", "d6");
     });
   });
@@ -989,7 +981,7 @@ describe("GamePage", () => {
       expect(cell("d6")).toHaveAccessibleName("d6, player 1, yours, last move");
       expect(screen.getByRole("grid")).toHaveAccessibleName(/earlier position: 4 are played now/u);
       expect(screen.getByRole("slider", { name: "Position after ply" })).toHaveValue("3");
-      expect(screen.getByText(/This is the board after move 3, not the live one/u)).toBeVisible();
+      expect(screen.getByText(/Showing the board after move 3/u)).toBeVisible();
       // Nothing to play for, nor any square priced for a move that cannot be made.
       expect(cell("d5")).toHaveAttribute("aria-disabled", "true");
       expect(cell("d5")).toHaveAccessibleName("d5, empty");
@@ -1003,9 +995,7 @@ describe("GamePage", () => {
       const user = userEvent.setup();
       await openGame(runtime);
       expect(screen.getByRole("button", { name: "Forward" })).toBeDisabled();
-      expect(
-        screen.queryByRole("button", { name: "Back to the live position" }),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Back to live" })).not.toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: "Back" }));
       await user.click(screen.getByRole("button", { name: "Back" }));
@@ -1014,10 +1004,10 @@ describe("GamePage", () => {
       await user.click(screen.getByRole("button", { name: "Forward" }));
       expect(cell("d6")).toHaveAccessibleName("d6, player 1, yours, last move");
 
-      await user.click(screen.getByRole("button", { name: "Back to the live position" }));
+      await user.click(screen.getByRole("button", { name: "Back to live" }));
       expect(cell("a2")).toHaveAccessibleName("a2, player 2, theirs, last move");
       expect(cell("d5")).toHaveAccessibleName("d5, empty, worth 2 points");
-      expect(screen.getByText(/Move with the arrow keys/u)).toBeVisible();
+      expect(screen.queryByText(/Showing the board after/u)).not.toBeInTheDocument();
     });
 
     it("steps with the arrow keys from anywhere but the board", async () => {
@@ -1025,7 +1015,7 @@ describe("GamePage", () => {
       await openGame(runtime);
 
       await user.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}");
-      expect(screen.getByText(/This is the empty board/u)).toBeVisible();
+      expect(screen.getByText(/Showing the empty board/u)).toBeVisible();
       expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
 
       await user.keyboard("{ArrowRight}");
@@ -1039,12 +1029,10 @@ describe("GamePage", () => {
 
       runtime.live.store.setState({ games: [playedGame([...MIDGAME, "g7"])] });
 
-      await screen.findByText("Their turn");
+      await screen.findByText(`${USER_TWO.username}'s turn`);
       expect(cell("g7")).toHaveAccessibleName("g7, player 1, yours, last move");
       expect(cell("a2")).toHaveAccessibleName("a2, player 2, theirs");
-      expect(
-        screen.queryByRole("button", { name: "Back to the live position" }),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Back to live" })).not.toBeInTheDocument();
     });
 
     it("shows the exponent ladder for the position looked at", async () => {
@@ -1145,8 +1133,8 @@ describe("GamePage", () => {
       await userEvent.click(screen.getByRole("button", { name: "Yes, resign" }));
 
       const alert = await screen.findByRole("alert");
-      expect(alert).toHaveTextContent("That resignation was not confirmed");
-      expect(alert).toHaveTextContent(/had already moved on/u);
+      expect(alert).toHaveTextContent("Resignation not confirmed");
+      expect(alert).toHaveTextContent(/changed first/u);
       expect(alert).not.toHaveTextContent(/move was not played/u);
     });
   });
@@ -1157,19 +1145,17 @@ describe("GamePage", () => {
       holding(runtime, waitingGame());
       await openGame(runtime);
 
-      await userEvent.click(screen.getByRole("button", { name: "Withdraw this lobby" }));
+      await userEvent.click(screen.getByRole("button", { name: "Cancel game" }));
 
       expect(runtime.live.cancelLobby).toHaveBeenCalledWith(GAME_ID);
-      expect(
-        await screen.findByRole("heading", { name: "Create a game or take a seat" }),
-      ).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Find a game" })).toBeInTheDocument();
     });
 
     it("is absent once there is a game rather than a seat", async () => {
       holding(runtime, playedGame(MIDGAME));
       await openGame(runtime);
 
-      expect(screen.queryByRole("button", { name: "Withdraw this lobby" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Cancel game" })).not.toBeInTheDocument();
     });
 
     it("describes a refused withdrawal as a withdrawal", async () => {
@@ -1177,11 +1163,11 @@ describe("GamePage", () => {
       holding(runtime, waitingGame());
       await openGame(runtime);
 
-      await userEvent.click(screen.getByRole("button", { name: "Withdraw this lobby" }));
+      await userEvent.click(screen.getByRole("button", { name: "Cancel game" }));
 
       const alert = await screen.findByRole("alert");
-      expect(alert).toHaveTextContent("That lobby withdrawal was not confirmed");
-      expect(alert).toHaveTextContent("The lobby was not withdrawn");
+      expect(alert).toHaveTextContent("Cancel not confirmed");
+      expect(alert).toHaveTextContent("Too many requests");
       expect(alert).not.toHaveTextContent(/played/u);
     });
   });

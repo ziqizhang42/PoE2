@@ -126,7 +126,7 @@ describe("where the graph's clocks come from", () => {
         ...waitingGame(),
         timeControl: { kind: "timed", initialMs: 300_000, incrementMs: 0 },
       }),
-    ).toBe("The clocks start when the game does.");
+    ).toBe("The clocks start with the game.");
     expect(liveClockUnavailable(timedActiveGame())).toBe(null);
   });
 });

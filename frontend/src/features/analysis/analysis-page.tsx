@@ -19,7 +19,6 @@ import { usePlyNavigationKeys } from "../../board/use-ply-navigation-keys.ts";
 import {
   CARD,
   EYEBROW,
-  HINT,
   ICON_BUTTON,
   ICON_BUTTON_IDLE,
   ICON_BUTTON_OPEN,
@@ -173,7 +172,7 @@ function AnalysisRoom(props: {
     <div className={TWO_UP}>
       <div className={STACK}>
         <div>
-          <p className={EYEBROW}>Study room</p>
+          <p className={EYEBROW}>Analysis</p>
           <div className="mb-3 flex items-center gap-3">
             <h1 className="font-display text-xl font-medium tracking-tight sm:text-2xl">
               Analysis board
@@ -217,8 +216,8 @@ function AnalysisRoom(props: {
         {control.urlError === null ? null : (
           <StatusNote
             tone="alarm"
-            title="That position link could not be read"
-            detail={`${control.urlError} An empty board has been opened instead.`}
+            title="Invalid position link"
+            detail={`${control.urlError} Showing an empty board.`}
             live="alert"
           />
         )}
@@ -233,9 +232,6 @@ function AnalysisRoom(props: {
             selectedRank={visibleSelectedRank}
             onPlay={control.play}
           />
-          {finished ? (
-            <p className={HINT}>The board is full. Go back a move to keep exploring.</p>
-          ) : null}
 
           <div
             role="group"
@@ -315,8 +311,8 @@ function AnalysisRoom(props: {
           onRemove={control.remove}
           onPromote={control.promote}
           onClear={control.clear}
-          emptyMessage="Play a move on the board to start exploring. Every line you try is kept here."
-          clearPrompt="Clear the board and every line saved here?"
+          emptyMessage="Play a move to start. Lines you try are saved here."
+          clearPrompt="Clear the board and all lines?"
         />
       </div>
     </div>

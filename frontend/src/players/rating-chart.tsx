@@ -115,9 +115,7 @@ export function RatingChart({
 
       {shape === null ? (
         <p className={`${NOTE} mt-3`}>
-          {history.length < 2
-            ? "Nothing to draw yet. A rated game leaves a point here; two leave a line."
-            : "Nothing to draw in this window. Widen the range to see the line."}
+          {history.length < 2 ? "No rated games yet." : "No rated games in this range."}
         </p>
       ) : (
         <div className="mt-3 rounded-sm bg-sunken p-1">

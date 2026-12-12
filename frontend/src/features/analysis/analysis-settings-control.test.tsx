@@ -91,18 +91,18 @@ describe("AnalysisSettingsDialog", () => {
     expect(threads).toHaveAttribute("aria-valuetext", "1 thread");
     expect(table).toHaveAttribute("max", String(HASH_SIZES_MB.length - 1));
     expect(table).toHaveAttribute("aria-valuetext", "64 megabytes");
-    expect(table).toHaveAccessibleDescription(/The engine takes 80 MB in all\./u);
+    expect(table).toHaveAccessibleDescription(/80 MB in total\./u);
 
     fireEvent.change(threads, { target: { value: "3" } });
     fireEvent.change(table, { target: { value: String(HASH_SIZES_MB.indexOf(256)) } });
 
     expect(threads).toHaveAttribute("aria-valuetext", "4 threads");
     expect(table).toHaveAttribute("aria-valuetext", "256 megabytes");
-    expect(table).toHaveAccessibleDescription(/The engine takes 278 MB in all\./u);
+    expect(table).toHaveAccessibleDescription(/278 MB in total\./u);
     fireEvent.change(table, { target: { value: String(HASH_SIZES_MB.length - 1) } });
     expect(table).toHaveAttribute("aria-valuetext", "2 gigabytes");
     expect(screen.getAllByText("2 GB")).toHaveLength(2);
-    expect(table).toHaveAccessibleDescription(/The engine takes 2,070 MB in all\./u);
+    expect(table).toHaveAccessibleDescription(/2,070 MB in total\./u);
     fireEvent.change(table, { target: { value: String(HASH_SIZES_MB.indexOf(256)) } });
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -142,7 +142,7 @@ describe("AnalysisSettingsDialog", () => {
     expect(threads).toHaveAttribute("max", "63");
     expect(threads).toHaveAttribute("aria-valuetext", "48 threads");
     expect(screen.getByRole("slider", { name: "Search table" })).toHaveAccessibleDescription(
-      /The engine takes 174 MB in all\./u,
+      /174 MB in total\./u,
     );
   });
 
@@ -164,9 +164,9 @@ describe("AnalysisSettingsDialog", () => {
     expect(screen.queryByRole("slider", { name: "Threads" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Threads" })).toBeInTheDocument();
     expect(screen.getByText("1 thread")).toBeInTheDocument();
-    expect(screen.getByText(/served without the headers/u)).toBeInTheDocument();
+    expect(screen.getByText(/This page can't run the engine/u)).toBeInTheDocument();
     expect(screen.getByRole("slider", { name: "Search table" })).toHaveAccessibleDescription(
-      /The engine takes 80 MB in all\./u,
+      /80 MB in total\./u,
     );
   });
 
@@ -200,7 +200,7 @@ describe("AnalysisSettingsDialog", () => {
     );
     expect(
       screen.getByText(
-        "The browser would not start the engine's extra threads, so it is running on 1 thread with a 64 MB table.",
+        "The browser wouldn't start more threads, so the engine is running on 1 thread with a 64 MB table.",
       ),
     ).toBeInTheDocument();
   });
@@ -240,7 +240,7 @@ describe("AnalysisSettingsDialog", () => {
     );
 
     const restart = screen.getByRole("button", { name: "Restart engine" });
-    expect(restart).toHaveAccessibleDescription(/loads it afresh, freeing its memory/u);
+    expect(restart).toHaveAccessibleDescription(/Reloads the engine and frees its memory/u);
     expect(screen.queryByText("Restarted")).not.toBeInTheDocument();
     await userEvent.click(restart);
 

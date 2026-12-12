@@ -23,8 +23,6 @@ describe("engine support", () => {
   });
 
   it("names every board the engine plays", () => {
-    expect(ENGINE_UNSUPPORTED_MESSAGE).toBe(
-      "The engine plays only the 3×3, 5×5 and 7×7 boards, so it cannot analyze this board.",
-    );
+    expect(ENGINE_UNSUPPORTED_MESSAGE).toBe("The engine cannot analyze this board.");
   });
 });

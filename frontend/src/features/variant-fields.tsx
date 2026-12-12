@@ -20,7 +20,7 @@ type VariantPickerProps = {
   readonly onChange: (variant: Variant) => void;
 };
 
-/** Board-size chips, then Player 2's head start on a slider. */
+/** Board-size chips, then Player 2's handicap on a slider. */
 export function VariantPicker({
   idPrefix,
   variant,
@@ -45,7 +45,7 @@ export function VariantPicker({
           />
         ))}
       </div>
-      <HeadStartSlider
+      <HandicapSlider
         variant={variant}
         disabled={disabled}
         onChange={(handicapHalfPoints) => {
@@ -57,10 +57,10 @@ export function VariantPicker({
 }
 
 /**
- * Player 2's head start on a slider, in half-point steps. A yellow line marks
- * the board's usual head start, and the thumb takes a yellow ring on it.
+ * Player 2's handicap on a slider, in half-point steps. A yellow line marks
+ * the board's usual handicap, and the thumb takes a yellow ring on it.
  */
-export function HeadStartSlider({
+export function HandicapSlider({
   variant,
   disabled = false,
   onChange,
@@ -82,7 +82,7 @@ export function HeadStartSlider({
     <div className="rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
       <div className="flex items-baseline justify-between gap-4">
         <label htmlFor={inputId} className="font-display text-sm font-semibold text-ink">
-          Player 2&apos;s head start
+          Player 2&apos;s handicap
         </label>
         {/* The slider announces its own value; this repeats it for the eye. */}
         <span
@@ -101,7 +101,7 @@ export function HeadStartSlider({
           step={1}
           value={value}
           disabled={disabled}
-          aria-valuetext={`${formatPoints(value)}${onUsual ? ", the usual head start" : ""}`}
+          aria-valuetext={`${formatPoints(value)}${onUsual ? ", the usual handicap" : ""}`}
           style={sliderStyle}
           onChange={(event) => {
             onChange(event.currentTarget.valueAsNumber);
@@ -111,7 +111,7 @@ export function HeadStartSlider({
         {onUsual ? null : (
           <span
             aria-hidden="true"
-            data-testid="usual-head-start"
+            data-testid="usual-handicap"
             style={{ left: thumbCentre(usual) }}
             className="pointer-events-none absolute top-1/2 h-3.5 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-default-mark"
           />

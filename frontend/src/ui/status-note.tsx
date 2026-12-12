@@ -11,7 +11,7 @@ const BORDERS: Record<StatusTone, string> = {
 type StatusNoteProps = {
   tone: StatusTone;
   title: string;
-  detail?: string;
+  detail?: string | null;
   /** `alert` interrupts; `status` waits for a pause. */
   live?: "status" | "alert" | "none";
   children?: ReactNode;
@@ -33,7 +33,7 @@ export function StatusNote({ tone, title, detail, live = "status", children }: S
       />
       <div className="min-w-0 flex-1">
         <b className="block text-sm leading-snug font-semibold">{title}</b>
-        {detail === undefined ? null : (
+        {detail === undefined || detail === null ? null : (
           <span className="block text-xs leading-relaxed text-ink-2">{detail}</span>
         )}
         {children}

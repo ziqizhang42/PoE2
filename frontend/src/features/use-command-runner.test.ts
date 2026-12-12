@@ -45,7 +45,7 @@ describe("useCommandRunner", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.failure).toBe("Someone else took that seat first.");
+      expect(result.current.failure).toBe("Someone else joined first.");
     });
     expect(result.current.failureKey).toBe("join");
 
@@ -90,7 +90,7 @@ describe("useCommandRunner", () => {
     await waitFor(() => {
       expect(result.current.pending).toBeNull();
     });
-    expect(result.current.failure).toContain("unknown reason");
+    expect(result.current.failure).toContain("may or may not have gone through");
   });
 
   it("accepts a new command once the previous one has settled", async () => {

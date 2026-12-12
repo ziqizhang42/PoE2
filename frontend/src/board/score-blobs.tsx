@@ -6,7 +6,7 @@ import { formatHalfPoints } from "./half-points.ts";
 
 type ScoreBlobsProps = {
   readonly scores: ScoreByPlayer;
-  /** Player 2's head start in this game. */
+  /** Player 2's handicap in this game. */
   readonly handicapHalfPoints: number;
   readonly nameOne?: ReactNode;
   readonly nameTwo?: ReactNode;

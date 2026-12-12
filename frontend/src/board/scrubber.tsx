@@ -138,7 +138,7 @@ export function Scrubber({
 
       <p className={HINT}>
         <span className="num">
-          ply {ply} / {finalPly}
+          move {ply} / {finalPly}
         </span>
       </p>
     </div>
@@ -150,7 +150,7 @@ function leadValueText(progression: Progression, ply: number, finalPly: number):
   const leader = point.marginHalfPoints === 0 ? "level" : `Player ${String(point.leader)} ahead`;
   const margin =
     point.marginHalfPoints === 0 ? "" : ` by ${formatHalfPoints(point.marginHalfPoints)}`;
-  return `Ply ${String(ply)} of ${String(finalPly)}, ${leader}${margin}`;
+  return `Move ${String(ply)} of ${String(finalPly)}, ${leader}${margin}`;
 }
 
 /**

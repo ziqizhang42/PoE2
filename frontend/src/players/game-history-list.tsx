@@ -47,7 +47,7 @@ export function GameHistoryList({ username, total, games }: GameHistoryListProps
 
 function Body({ username, games }: GameHistoryListProps) {
   if (games.isPending) {
-    return <p className={NOTE}>Fetching finished games…</p>;
+    return <p className={NOTE}>Loading games…</p>;
   }
 
   if (games.isError) {
@@ -55,7 +55,7 @@ function Body({ username, games }: GameHistoryListProps) {
       <>
         <StatusNote
           tone="alarm"
-          title="These games could not be fetched"
+          title="Couldn't load games"
           detail={games.error.message}
           live="alert"
         />

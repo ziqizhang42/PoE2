@@ -31,7 +31,7 @@ describe("describeAuthError", () => {
 
   it("never reveals whether an account exists", () => {
     expect(describeAuthError(http("invalid_credentials"), "login")).toBe(
-      "That username and password do not match an account.",
+      "Wrong username or password.",
     );
   });
 
@@ -42,7 +42,7 @@ describe("describeAuthError", () => {
 
   it("says something different for registering and signing in", () => {
     expect(describeAuthError(http("internal_error"), "register")).toContain("account could not");
-    expect(describeAuthError(http("internal_error"), "login")).toContain("Sign in failed");
+    expect(describeAuthError(http("internal_error"), "login")).toContain("Sign-in failed");
     expect(describeAuthError(http("username_taken"), "register")).toContain("taken");
   });
 });

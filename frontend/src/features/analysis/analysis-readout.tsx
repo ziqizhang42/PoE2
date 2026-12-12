@@ -55,13 +55,13 @@ export function AnalysisReadout({
         {state.status === "unavailable" ? (
           <p className={NOTE}>{ENGINE_UNSUPPORTED_MESSAGE}</p>
         ) : state.status === "idle" ? (
-          <p className={NOTE}>Turn on Engine to analyze this position.</p>
+          <p className={NOTE}>Turn on the engine to analyze.</p>
         ) : state.status === "terminal" ? (
-          <p className={NOTE}>The board is full, so there is no next move to analyze.</p>
+          <p className={NOTE}>The board is full.</p>
         ) : state.status === "loading" ? (
-          <p className={NOTE}>Loading the analysis engine…</p>
+          <p className={NOTE}>Loading engine…</p>
         ) : state.status === "analyzing" && report === null ? (
-          <p className={NOTE}>Searching this position…</p>
+          <p className={NOTE}>Searching…</p>
         ) : report === null ? (
           <p role="alert" className={NOTE}>
             {state.status === "error" ? state.message : "No analysis is available."}
@@ -72,7 +72,7 @@ export function AnalysisReadout({
           >
             {state.status === "error" ? (
               <p role="alert" className="mb-3 text-xs leading-relaxed text-pen-2-text">
-                {state.message} The previous completed result is shown below.
+                {state.message} Showing the last result.
               </p>
             ) : null}
             <EngineReport

@@ -25,7 +25,7 @@ const TITLES: Record<string, string> = {
   [REPLAY_ROUTE]: `Replay — ${SITE_NAME}`,
   [PLAYER_ROUTE]: `Player — ${SITE_NAME}`,
   [BOT_PATH]: `Play the bot — ${SITE_NAME}`,
-  [BOT_GAME_ROUTE]: `Game against the bot — ${SITE_NAME}`,
+  [BOT_GAME_ROUTE]: `Bot game — ${SITE_NAME}`,
 };
 
 export const HOME_TITLE = TITLES[HOME_PATH] ?? SITE_NAME;

@@ -40,11 +40,11 @@ function square(name: string): HTMLElement {
 
 async function openSetup(app: TestRuntime): Promise<void> {
   renderApp(app, "/bot");
-  await screen.findByRole("heading", { name: "A game against the engine", level: 1 });
+  await screen.findByRole("heading", { name: "Play the bot", level: 1 });
 }
 
 async function startGame(): Promise<void> {
-  await userEvent.click(screen.getByRole("button", { name: "Start the game" }));
+  await userEvent.click(screen.getByRole("button", { name: "Start game" }));
   await screen.findByRole("heading", { name: "You vs the bot", level: 1 });
 }
 
@@ -105,9 +105,7 @@ describe("playing the bot", () => {
       within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Bot" }),
     );
 
-    expect(
-      await screen.findByRole("heading", { name: "A game against the engine", level: 1 }),
-    ).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Play the bot", level: 1 })).toBeVisible();
   });
 
   it("starts a game with the choices made, and remembers them for next time", async () => {
@@ -118,7 +116,7 @@ describe("playing the bot", () => {
     await startGame();
 
     expect(screen.getByText("You are Player 1")).toBeVisible();
-    expect(screen.getByText("MCTS, 10,000 simulations a move")).toBeVisible();
+    expect(screen.getByText("MCTS, 10,000 simulations per move")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent("Your turn");
     expect(JSON.parse(window.localStorage.getItem(BOT_SETUP_STORAGE_KEY) ?? "{}")).toMatchObject({
       seat: 1,
@@ -164,7 +162,7 @@ describe("playing the bot", () => {
 
     await userEvent.click(screen.getByRole("radio", { name: "5×5" }));
 
-    expect(screen.getByText(/the bot plays every move perfectly/u)).toBeVisible();
+    expect(screen.getByText(/The bot plays 5×5 perfectly/u)).toBeVisible();
     expect(screen.queryByRole("radio", { name: "MCTS" })).not.toBeInTheDocument();
   });
 
@@ -194,7 +192,7 @@ describe("playing the bot", () => {
     await userEvent.click(screen.getByRole("button", { name: "Resign" }));
     await userEvent.click(screen.getByRole("button", { name: "Yes, resign" }));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.click(within(dialog).getByRole("link", { name: "Review the game" }));
+    await userEvent.click(within(dialog).getByRole("link", { name: "Review" }));
 
     expect(
       await screen.findByRole("heading", { name: "The bot beat you by resignation", level: 1 }),
@@ -236,9 +234,7 @@ describe("playing the bot", () => {
   it("says so when the game is not kept in this browser", async () => {
     renderApp(runtime(), "/bot/22222222-2222-4222-8222-222222222222");
 
-    expect(
-      await screen.findByRole("heading", { name: "This game is not in this browser" }),
-    ).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Game not found" })).toBeVisible();
   });
 
   it("lists the games kept, to resume or review, and forgets one when asked", async () => {
@@ -266,8 +262,10 @@ describe("playing the bot", () => {
     );
     expect(list.getByText("Lost by resignation")).toBeVisible();
 
-    await userEvent.click(list.getAllByRole("button", { name: /^Forget/u })[0] as HTMLElement);
-    await userEvent.click(list.getByRole("button", { name: "Yes, forget it" }));
+    await userEvent.click(
+      list.getAllByRole("button", { name: /^Delete the game/u })[0] as HTMLElement,
+    );
+    await userEvent.click(list.getByRole("button", { name: "Delete" }));
 
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });

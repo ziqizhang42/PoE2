@@ -16,7 +16,7 @@ import { formatBoardSize, startingHandicap } from "../variant.ts";
 
 export const ANALYSIS_MOVES_PARAMETER = "moves";
 export const ANALYSIS_SIZE_PARAMETER = "size";
-/** Player 2's head start in points, with `.5` for a half: `handicap=5.5`. */
+/** Player 2's handicap in points, with `.5` for a half: `handicap=5.5`. */
 export const ANALYSIS_HANDICAP_PARAMETER = "handicap";
 
 /**
@@ -79,10 +79,7 @@ function readSize(values: readonly string[]): Read<number> {
   }
   const size = /^\d{1,2}$/u.test(values[0] ?? "") ? Number(values[0]) : Number.NaN;
   if (values.length > 1 || !isValidBoardSize(size)) {
-    return {
-      ok: false,
-      message: "The position link asks for a board size this site does not play.",
-    };
+    return { ok: false, message: "Unsupported board size." };
   }
   return { ok: true, value: size };
 }
@@ -95,17 +92,14 @@ function readHandicap(values: readonly string[], size: number): Read<number> {
     ? Number(values[0]) * 2
     : Number.NaN;
   if (values.length > 1 || !isValidHandicap(halfPoints)) {
-    return {
-      ok: false,
-      message: "The position link asks for a handicap this site does not play.",
-    };
+    return { ok: false, message: "Unsupported handicap." };
   }
   return { ok: true, value: halfPoints };
 }
 
 function readMoves(values: readonly string[], variant: Variant): Read<readonly Square[]> {
   if (values.length > 1) {
-    return { ok: false, message: "The position link contains more than one move history." };
+    return { ok: false, message: "It has more than one move history." };
   }
 
   const encoded = values[0] ?? "";
@@ -118,7 +112,7 @@ function readMoves(values: readonly string[], variant: Variant): Read<readonly S
   if (tokens.length > squares) {
     return {
       ok: false,
-      message: `The position link contains more than ${String(squares)} moves.`,
+      message: `It has more than ${String(squares)} moves.`,
     };
   }
 
@@ -128,7 +122,7 @@ function readMoves(values: readonly string[], variant: Variant): Read<readonly S
     if (move === null) {
       return {
         ok: false,
-        message: `Move ${String(index + 1)} in the position link is not a square on the ${formatBoardSize(variant.boardSize)} board.`,
+        message: `Move ${String(index + 1)} is not a square on the ${formatBoardSize(variant.boardSize)} board.`,
       };
     }
     moves.push(move);
@@ -138,7 +132,7 @@ function readMoves(values: readonly string[], variant: Variant): Read<readonly S
   if (!rebuilt.ok) {
     return {
       ok: false,
-      message: `Move ${String(rebuilt.index + 1)} in the position link is not legal (${rebuilt.error}).`,
+      message: `Move ${String(rebuilt.index + 1)} is not legal (${rebuilt.error}).`,
     };
   }
 

@@ -90,11 +90,10 @@ export function RulesDialog({ onDismiss }: { readonly onDismiss: () => void }) {
         <section>
           <h3 className="font-display text-base font-semibold text-ink">Winning</h3>
           <p className="mt-2">
-            Player 2 has a{" "}
-            <span className="num">{formatHalfPoints(PLAYER_TWO_HANDICAP_HALF_POINTS)}</span>
-            -point head start. When the board is full, compare Player 1&rsquo;s score with Player
-            2&rsquo;s score plus that handicap. The higher adjusted score wins; the half point means
-            there is never a draw.
+            Player 2 gets a{" "}
+            <span className="num">{formatHalfPoints(PLAYER_TWO_HANDICAP_HALF_POINTS)}</span>-point
+            handicap, added to their score. When the board is full, the higher score wins. The half
+            point means there is never a draw.
           </p>
         </section>
       </div>

@@ -16,7 +16,19 @@ import { botGamePath, botReviewPath } from "../../app/routes.ts";
 import { formatHalfPoints } from "../../board/half-points.ts";
 import { useClock } from "../../runtime/context.ts";
 import { Button, LinkButton } from "../../ui/button.tsx";
-import { CARD, CARD_TITLE, EYEBROW, H_XL, HINT, NOTE, STACK, TWO_UP } from "../../ui/classes.ts";
+import {
+  CARD,
+  CARD_TITLE,
+  EYEBROW,
+  H_XL,
+  HINT,
+  ICON_BUTTON,
+  ICON_BUTTON_IDLE,
+  NOTE,
+  STACK,
+  TWO_UP,
+} from "../../ui/classes.ts";
+import { TrashIcon } from "../../ui/icons.tsx";
 import { StepSlider } from "../../ui/step-slider.tsx";
 import { CHIP_GROUP, ToggleChip } from "../../ui/toggle-chip.tsx";
 import { TimeControlFieldset } from "../lobby/time-control-field.tsx";
@@ -59,7 +71,7 @@ type SeatChoice = Player | "random";
 const SEAT_CHOICES: readonly { readonly label: string; readonly seat: SeatChoice }[] = [
   { label: "Player 1", seat: PLAYER_ONE },
   { label: "Player 2", seat: PLAYER_TWO },
-  { label: "Either", seat: "random" },
+  { label: "Random", seat: "random" },
 ];
 
 const LIMIT_KINDS = [
@@ -98,6 +110,7 @@ export function BotPage({
     message: string;
   } | null>(null);
   const games = useSyncExternalStore(store.subscribe, store.games);
+  const handicap = describeHandicap(seat, variant);
 
   const start = (): void => {
     const parsed = parseTimeControl(timeFields);
@@ -124,13 +137,8 @@ export function BotPage({
     <div className={TWO_UP}>
       <div className={STACK}>
         <div>
-          <p className={EYEBROW}>Play the bot</p>
-          <h1 className={H_XL}>A game against the engine</h1>
-          <p className={NOTE}>
-            The bot runs on this device and the game is kept in this browser, so nothing is sent to
-            the server and no account is needed. Finished games open in the replay, with the
-            engine&rsquo;s analysis.
-          </p>
+          <p className={EYEBROW}>Bot</p>
+          <h1 className={H_XL}>Play the bot</h1>
         </div>
 
         <section className={CARD} aria-labelledby="new-bot-game-title">
@@ -139,7 +147,7 @@ export function BotPage({
           </h2>
 
           <fieldset className="border-0 p-0">
-            <legend className="mb-2 text-sm font-medium text-ink">Which seat do you take?</legend>
+            <legend className="mb-2 text-sm font-medium text-ink">You play as</legend>
             <div className={CHIP_GROUP}>
               {SEAT_CHOICES.map((choice) => (
                 <ToggleChip
@@ -154,25 +162,16 @@ export function BotPage({
                 />
               ))}
             </div>
-            <p className={HINT}>
-              {seat === "random"
-                ? "A coin decides when the game starts. Player 1 moves first."
-                : seat === PLAYER_ONE
-                  ? "You move first."
-                  : "The bot moves first."}
-            </p>
           </fieldset>
 
           <fieldset className="mt-5 border-0 p-0">
-            <legend className="mb-2 text-sm font-medium text-ink">
-              Which board, and how big a head start?
-            </legend>
+            <legend className="mb-2 text-sm font-medium text-ink">Board</legend>
             <VariantPicker idPrefix="bot" variant={variant} onChange={setVariant} />
-            <p className={HINT}>{describeHeadStart(seat, variant)}</p>
+            {handicap === null ? null : <p className={HINT}>{handicap}</p>}
           </fieldset>
 
           <fieldset className="mt-5 border-0 p-0">
-            <legend className="mb-2 text-sm font-medium text-ink">How strong is the bot?</legend>
+            <legend className="mb-2 text-sm font-medium text-ink">Bot settings</legend>
             {playsPerfectly(variant.boardSize) ? (
               <p className={NOTE}>{describePerfectPlay(seat, variant)}</p>
             ) : (
@@ -193,7 +192,7 @@ export function BotPage({
 
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <Button variant="primary" onClick={start}>
-              Start the game
+              Start game
             </Button>
           </div>
         </section>
@@ -219,10 +218,10 @@ function OpponentFields({
   const highest = stops.at(-1) ?? 0;
   const limitLabel =
     opponent.limit.kind === "time"
-      ? "Time for each move"
+      ? "Time per move"
       : opponent.search === "minimax"
-        ? "Positions searched for each move"
-        : "Simulations run for each move";
+        ? "Positions per move"
+        : "Simulations per move";
 
   return (
     <div className="grid gap-4">
@@ -245,7 +244,7 @@ function OpponentFields({
       </div>
 
       <div>
-        <div className={CHIP_GROUP} role="radiogroup" aria-label="What stops each search">
+        <div className={CHIP_GROUP} role="radiogroup" aria-label="Limit">
           {LIMIT_KINDS.map((choice) => (
             <ToggleChip
               key={choice.kind}
@@ -266,8 +265,8 @@ function OpponentFields({
         label={limitLabel}
         note={
           opponent.limit.kind === "nodes"
-            ? "A node limit plays the same on every device. More is stronger, and slower."
-            : "A time limit plays stronger on a faster device."
+            ? "Plays the same on any device."
+            : "Plays stronger on a faster device."
         }
         index={index}
         maximum={stops.length - 1}
@@ -288,41 +287,33 @@ function OpponentFields({
   );
 }
 
-/** Who starts ahead, said from your side of the board. */
-function describeHeadStart(seat: SeatChoice, variant: Variant): string {
-  const points = formatHalfPoints(variant.handicapHalfPoints);
-  const unit = variant.handicapHalfPoints === 2 ? "point" : "points";
-  if (variant.handicapHalfPoints === 0) {
-    return "Neither of you starts ahead.";
+/** Who gets the handicap, said from your side of the board, when you know your seat. */
+function describeHandicap(seat: SeatChoice, variant: Variant): string | null {
+  if (variant.handicapHalfPoints === 0 || seat === "random") {
+    return null;
   }
-  if (seat === "random") {
-    return `Player 2 starts ${points} ${unit} ahead, whichever of you that is.`;
-  }
-  return seat === PLAYER_TWO
-    ? `You start ${points} ${unit} ahead.`
-    : `The bot starts ${points} ${unit} ahead.`;
+  return seat === PLAYER_TWO ? "You get the handicap." : "The bot gets the handicap.";
 }
 
 /**
- * On a solved board the bot never errs, so the head start alone says how a
+ * On a solved board the bot never errs, so the handicap alone says how a
  * game ends when you play perfectly too.
  */
 function describePerfectPlay(seat: SeatChoice, variant: Variant): string {
-  const solved = `The engine has solved ${formatBoardSize(variant.boardSize)}, so the bot plays every move perfectly.`;
-  const usual = startingHandicap(variant.boardSize);
+  const solved = `The bot plays ${formatBoardSize(variant.boardSize)} perfectly.`;
   if (seat === "random") {
-    return `${solved} At the usual head start, a perfect game is a draw; away from it, the side it favors depends on your seat.`;
+    return solved;
   }
   // Your lead over a draw when both sides play perfectly, in half-points.
+  const usual = startingHandicap(variant.boardSize);
   const lead =
     seat === PLAYER_TWO ? variant.handicapHalfPoints - usual : usual - variant.handicapHalfPoints;
   if (lead === 0) {
-    return `${solved} At this head start a perfect game is a draw, so a draw is the best you can do.`;
+    return `${solved} At this handicap, the best you can do is a draw.`;
   }
-  const by = formatHalfPoints(Math.abs(lead));
   return lead > 0
-    ? `${solved} At this head start a perfect game is yours by ${by}, so you can win.`
-    : `${solved} At this head start a perfect game is the bot's by ${by}, so you cannot win. Change the head start to give yourself a chance.`;
+    ? `${solved} At this handicap, you can win by up to ${formatHalfPoints(lead)}.`
+    : `${solved} At this handicap, you can't win.`;
 }
 
 function BotGamesCard({
@@ -335,14 +326,10 @@ function BotGamesCard({
   return (
     <section className={CARD} aria-labelledby="bot-games-title">
       <h2 id="bot-games-title" className={CARD_TITLE}>
-        Your games against the bot{" "}
-        <span className="num text-xs font-normal text-ink-3">{games.length} kept</span>
+        Your games <span className="num text-xs font-normal text-ink-3">{games.length}</span>
       </h2>
       {games.length === 0 ? (
-        <p className={NOTE}>
-          None yet. Games are kept in this browser only, so another browser or device will not have
-          them.
-        </p>
+        <p className={NOTE}>Games you play are saved in this browser.</p>
       ) : (
         <ul className="grid">
           {games.map((game) => (
@@ -368,7 +355,7 @@ function BotGameRow({
   const result = outcome === null ? null : resultFor(outcome, game.humanSeat);
   const summary =
     outcome === null || result === null
-      ? "In play"
+      ? "In progress"
       : result === "drew"
         ? "Drew"
         : `${result === "won" ? "Won" : "Lost"} ${describeMargin(
@@ -378,7 +365,7 @@ function BotGameRow({
           )}`;
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line py-3 first:border-t-0 first:pt-0">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-t border-line py-3 first:border-t-0 first:pt-0">
       <div className="min-w-0">
         <p
           className={`text-sm font-semibold ${
@@ -392,15 +379,15 @@ function BotGameRow({
           {summary}
         </p>
         <p className="text-xs text-ink-3">
-          {formatBoardSize(game.variant.boardSize)}, Player {game.humanSeat},{" "}
+          {formatBoardSize(game.variant.boardSize)} · Player {game.humanSeat} ·{" "}
           {describeOpponent(game.opponent, game.variant.boardSize)}
-          {game.timeControl.kind === "timed" ? `, ${formatTimeControl(game.timeControl)}` : ""}
+          {game.timeControl.kind === "timed" ? ` · ${formatTimeControl(game.timeControl)}` : ""}
         </p>
         <p className="text-xs text-ink-3">
           <time dateTime={new Date(game.createdAt).toISOString()}>
             {STARTED.format(game.createdAt)}
           </time>
-          {", "}
+          {" · "}
           <span className="num">{game.moves.length}</span> moves
         </p>
       </div>
@@ -414,7 +401,7 @@ function BotGameRow({
                 onRemove(game.id);
               }}
             >
-              Yes, forget it
+              Delete
             </Button>
             <Button
               variant="quiet"
@@ -423,7 +410,7 @@ function BotGameRow({
                 setConfirming(false);
               }}
             >
-              Keep
+              Cancel
             </Button>
           </>
         ) : (
@@ -435,16 +422,17 @@ function BotGameRow({
             >
               {game.outcome === null ? "Resume" : "Review"}
             </LinkButton>
-            <Button
-              variant="quiet"
-              size="sm"
-              aria-label={`Forget the game started ${STARTED.format(game.createdAt)}`}
+            <button
+              type="button"
+              aria-label={`Delete the game from ${STARTED.format(game.createdAt)}`}
+              title="Delete"
               onClick={() => {
                 setConfirming(true);
               }}
+              className={`${ICON_BUTTON} ${ICON_BUTTON_IDLE}`}
             >
-              Forget
-            </Button>
+              <TrashIcon />
+            </button>
           </>
         )}
       </div>

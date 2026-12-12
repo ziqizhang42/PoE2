@@ -88,7 +88,7 @@ export function AnalysisSettingsDialog({
                 Candidate lines
               </label>
               <p id={candidateDescriptionId} className="mt-1 text-xs leading-relaxed text-ink-3">
-                Number of engine-ranked moves shown for the current position.
+                How many top moves to show.
               </p>
             </div>
             <select
@@ -134,7 +134,7 @@ export function AnalysisSettingsDialog({
           />
           <StepSlider
             label="Search table"
-            note={`Memory the 7×7 search remembers positions in. A larger table helps only long searches. The engine takes ${formatMegabytes(engineMemoryMb(threads, draft.hashMb))} in all.`}
+            note={`Bigger helps long searches. ${formatMegabytes(engineMemoryMb(threads, draft.hashMb))} in total.`}
             index={HASH_SIZES_MB.indexOf(draft.hashMb)}
             maximum={HASH_SIZES_MB.length - 1}
             visibleValue={formatMegabytes(draft.hashMb)}
@@ -192,8 +192,7 @@ function RestartEngineButton({ onRestart }: { readonly onRestart: () => void }) 
           className="pointer-events-none invisible absolute top-full right-0 z-10 mt-2 w-64 rounded-md border border-line bg-surface px-3.5 py-3 text-xs leading-relaxed text-ink-2 opacity-0 shadow-lift-2 transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-has-[:focus-visible]:visible group-has-[:focus-visible]:opacity-100"
         >
           <span className="mb-0.5 block font-semibold text-ink">Restart engine</span>
-          Stops whatever the engine is working on and loads it afresh, freeing its memory. A search
-          in progress starts over.
+          Reloads the engine and frees its memory.
         </div>
       </div>
     </div>
@@ -230,14 +229,11 @@ function AnalysisTimeSlider({
 }
 
 const NO_THREADS_NOTES: Record<NoThreadsCode, string> = {
-  not_cross_origin_isolated:
-    "This page was served without the headers that let the engine start threads, so it searches on one.",
-  no_shared_memory:
-    "This browser cannot share memory between threads, so the engine searches on one.",
-  no_webassembly_threads:
-    "This browser cannot run the engine on threads, so the engine searches on one.",
-  no_workers: "This browser cannot start the engine's threads, so the engine searches on one.",
-  one_processor: "This device reports a single processor, so the engine searches on one thread.",
+  not_cross_origin_isolated: "This page can't run the engine on more than one thread.",
+  no_shared_memory: "This browser can't run the engine on more than one thread.",
+  no_webassembly_threads: "This browser can't run the engine on more than one thread.",
+  no_workers: "This browser can't run the engine on more than one thread.",
+  one_processor: "This device has one processor.",
 };
 
 function ThreadsSlider({
@@ -270,7 +266,7 @@ function ThreadsSlider({
   return (
     <StepSlider
       label={label}
-      note="Threads search each 7×7 position together, so more reach a depth sooner. The 3×3 and 5×5 boards always use one."
+      note="More threads search 7×7 faster. 3×3 and 5×5 always use one."
       index={value - 1}
       maximum={max - 1}
       visibleValue={formatThreads(value)}
@@ -289,10 +285,10 @@ function LoadedEngineNote({ loaded }: { readonly loaded: LoadedEngine }) {
   let text: string;
   switch (loaded.fallback) {
     case "threads_failed":
-      text = `The browser would not start the engine's extra threads, so it is running on ${running}.`;
+      text = `The browser wouldn't start more threads, so the engine is running on ${running}.`;
       break;
     case "out_of_memory":
-      text = `The browser would not give the engine the memory asked for, so it is running on ${running}.`;
+      text = `The browser wouldn't give it that much memory, so the engine is running on ${running}.`;
       break;
     case null:
       text = `The engine is running on ${running}.`;

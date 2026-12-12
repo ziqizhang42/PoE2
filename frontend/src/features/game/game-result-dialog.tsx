@@ -1,14 +1,13 @@
 import type { AuthUser, FinishedGameSnapshot } from "@poe2/protocol";
-import { cellCount, type Player } from "@poe2/rules";
+import type { Player } from "@poe2/rules";
 
 import { replayPath, LOBBY_PATH } from "../../app/routes.ts";
 import { usePlayerProfile } from "../../players/queries.ts";
 import { ratingScale } from "../../players/rating-tier.ts";
 import { Button, LinkButton } from "../../ui/button.tsx";
-import { HINT, NOTE } from "../../ui/classes.ts";
+import { HINT } from "../../ui/classes.ts";
 import { Modal } from "../../ui/modal.tsx";
-import { describeMargin, isDecidedOnPoints, resultFor } from "../outcome.ts";
-import { opponentOf } from "./game-state.ts";
+import { describeMargin, resultFor } from "../outcome.ts";
 import { ratingMove } from "../../players/rating-change.ts";
 import { useRatingChange } from "./use-rating-change.ts";
 
@@ -25,7 +24,6 @@ export function GameResultDialog({
 }) {
   const result = resultFor(game.outcome, seat);
   const won = result === "won";
-  const opponent = opponentOf(game, seat)?.username ?? "your opponent";
   const margin = describeMargin(game.outcome, game.scores, game.variant.handicapHalfPoints);
 
   return (
@@ -43,18 +41,11 @@ export function GameResultDialog({
             won ? "text-pen-1-text" : "text-ink"
           }`}
         >
-          {result === "won" ? "You won" : result === "lost" ? "You lost" : "A draw"}
+          {result === "won" ? "You won" : result === "lost" ? "You lost" : "Draw"}
         </h2>
         <p className="mt-2 text-lg text-ink">{margin}</p>
-        <p className={`${NOTE} mt-1 text-sm`}>{explain(game, won, opponent)}</p>
 
-        {game.rated ? (
-          <RatingMove gameId={game.id} username={viewer.username} />
-        ) : (
-          <p className={`${HINT} mt-4 border-t border-line pt-4`}>
-            Casual, so nobody&rsquo;s rating moved.
-          </p>
-        )}
+        {game.rated ? <RatingMove gameId={game.id} username={viewer.username} /> : null}
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <LinkButton to={LOBBY_PATH} variant="primary">
@@ -72,23 +63,6 @@ export function GameResultDialog({
   );
 }
 
-function explain(game: FinishedGameSnapshot, won: boolean, opponent: string): string {
-  if (game.outcome.winner === null) {
-    return `The board filled after ${String(game.moves.length)} moves, and the handicap left the scores exactly level.`;
-  }
-  if (isDecidedOnPoints(game.outcome)) {
-    return `The board filled after ${String(cellCount(game.variant.boardSize))} moves.`;
-  }
-  if (game.outcome.reason === "timeout") {
-    return won
-      ? `${opponent}'s clock expired after ${String(game.moves.length)} moves.`
-      : `Your clock expired after ${String(game.moves.length)} moves.`;
-  }
-  return won
-    ? `${opponent} resigned after ${String(game.moves.length)} moves.`
-    : `You resigned after ${String(game.moves.length)} moves.`;
-}
-
 /** Draws the ledger change once both the event and profile scale are available. */
 function RatingMove({ gameId, username }: { readonly gameId: string; readonly username: string }) {
   const change = useRatingChange(username, gameId);
@@ -97,7 +71,7 @@ function RatingMove({ gameId, username }: { readonly gameId: string; readonly us
   if (change.isPending) {
     return (
       <p className={`${HINT} mt-4 border-t border-line pt-4`} aria-live="polite">
-        Working out the rating…
+        Updating rating…
       </p>
     );
   }
@@ -106,9 +80,7 @@ function RatingMove({ gameId, username }: { readonly gameId: string; readonly us
   if (moved === null) {
     return (
       <p className={`${HINT} mt-4 border-t border-line pt-4`}>
-        {change.isError
-          ? "The rating change could not be read. Your profile has it."
-          : "This game left no rating change."}
+        {change.isError ? "Couldn't load the rating change." : "No rating change."}
       </p>
     );
   }

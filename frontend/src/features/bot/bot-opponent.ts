@@ -119,8 +119,8 @@ export function searchName(search: BotSearch): string {
 
 export function describeSearch(search: BotSearch): string {
   return search === "minimax"
-    ? "Searches ahead and judges positions with the engine's trained net. The stronger of the two."
-    : "Plays out random games from each move and picks the one that wins most often. Much weaker, and plays to win rather than to win by more.";
+    ? "Searches ahead with the trained net. The stronger one."
+    : "Plays out random games and only tries to win, not by how much. Much weaker.";
 }
 
 /** "10,000 positions", "1 simulation", "0.5 seconds". */
@@ -138,10 +138,10 @@ export function playsPerfectly(boardSize: number): boolean {
   return boardSize === 3 || boardSize === 5;
 }
 
-/** "Minimax, 10,000 positions a move", or "Perfect play" on a solved board. */
+/** "Minimax, 10,000 positions per move", or "Perfect play" on a solved board. */
 export function describeOpponent(opponent: BotOpponent, boardSize: number): string {
   if (playsPerfectly(boardSize)) {
     return "Perfect play";
   }
-  return `${searchName(opponent.search)}, ${formatLimit(opponent.search, opponent.limit)} a move`;
+  return `${searchName(opponent.search)}, ${formatLimit(opponent.search, opponent.limit)} per move`;
 }

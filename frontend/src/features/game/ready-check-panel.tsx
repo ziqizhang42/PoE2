@@ -89,8 +89,8 @@ export function ReadyCheckPanel({
         Ready to play?
       </h2>
       <p className={`${NOTE} mt-2`}>
-        <span className="font-medium text-ink">{opponent.username}</span> has taken the other seat.
-        The board opens, and any clock with it, once you have both confirmed.
+        Against <span className="font-medium text-ink">{opponent.username}</span>. The game starts
+        when you&rsquo;re both ready.
       </p>
 
       <div
@@ -104,16 +104,14 @@ export function ReadyCheckPanel({
         />
       </div>
       <p className={`${HINT} mt-2`}>
-        <span className="num">{seconds}</span> second{seconds === 1 ? "" : "s"} left. If it runs out
-        the seat is given back and the lobby opens again — nobody loses a game, because there is not
-        one yet.
+        <span className="num">{seconds}</span> second{seconds === 1 ? "" : "s"} left.
       </p>
 
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-line pt-4 text-sm">
         <dt className="text-ink-3">You</dt>
-        <dd className="m-0">{you ? "Ready" : "Not confirmed yet"}</dd>
+        <dd className="m-0">{you ? "Ready" : "Waiting"}</dd>
         <dt className="text-ink-3 break-all">{opponent.username}</dt>
-        <dd className="m-0">{them ? "Ready" : "Not confirmed yet"}</dd>
+        <dd className="m-0">{them ? "Ready" : "Waiting"}</dd>
       </dl>
 
       {failure === null ? null : (

@@ -61,17 +61,17 @@ export function AnalysisControls({
             void copy();
           }}
         >
-          Copy position link
+          Copy link
         </Button>
       </div>
 
       {copyState === "copied" ? (
         <p role="status" className="mt-2 text-xs text-ink-3">
-          Position link copied.
+          Link copied.
         </p>
       ) : copyState === "failed" ? (
         <p role="alert" className="mt-2 text-xs text-pen-2-text">
-          The link could not be copied. Copy it from the address bar instead.
+          Couldn&rsquo;t copy. Use the address bar instead.
         </p>
       ) : null}
     </div>

@@ -14,16 +14,16 @@ function transport(failure: FailedCommand["failure"]): FailedCommand {
 
 describe("describeMoveFailure", () => {
   it("explains each way the server can refuse a move", () => {
-    expect(describeMoveFailure(rejectedCommand("stale_game"))).toContain("already moved on");
-    expect(describeMoveFailure(rejectedCommand("occupied"))).toContain("was taken");
-    expect(describeMoveFailure(rejectedCommand("not_your_turn"))).toContain("not your turn");
-    expect(describeMoveFailure(rejectedCommand("game_over"))).toContain("already finished");
-    expect(describeMoveFailure(rejectedCommand("not_a_player"))).toContain("no seat");
+    expect(describeMoveFailure(rejectedCommand("stale_game"))).toContain("position changed");
+    expect(describeMoveFailure(rejectedCommand("occupied"))).toContain("already taken");
+    expect(describeMoveFailure(rejectedCommand("not_your_turn"))).toContain("wasn't your turn");
+    expect(describeMoveFailure(rejectedCommand("game_over"))).toContain("already over");
+    expect(describeMoveFailure(rejectedCommand("not_a_player"))).toContain("not in this game");
   });
 
-  it("says a refused move was not played, because the server decided that", () => {
+  it("states a refused move as settled, because the server decided it", () => {
     for (const code of ["stale_game", "occupied", "not_your_turn", "game_over"] as const) {
-      expect(describeMoveFailure(rejectedCommand(code))).toMatch(/not played|nothing was played/);
+      expect(describeMoveFailure(rejectedCommand(code))).not.toMatch(/whether it went through/);
     }
   });
 
@@ -35,30 +35,26 @@ describe("describeMoveFailure", () => {
     for (const failure of ["connection_lost", "timed_out"] as const) {
       const message = describeMoveFailure(transport(failure));
 
-      expect(message).toContain("unknown");
-      expect(message).toContain("The board below");
+      expect(message).toContain("whether it went through");
+      expect(message).toContain("Check the board");
       expect(message).not.toMatch(/nothing was (played|changed|sent)/);
     }
   });
 });
 
 describe("non-move game commands", () => {
-  it("names the action a rate limit actually refused", () => {
-    expect(describeWithdrawalFailure(rejectedCommand("rate_limited"))).toContain(
-      "lobby was not withdrawn",
+  it("never calls another command a move", () => {
+    expect(describeWithdrawalFailure(rejectedCommand("rate_limited"))).toContain("Too many");
+    expect(describeWithdrawalFailure(rejectedCommand("rate_limited"))).not.toMatch(/move/u);
+    expect(describeReadyConfirmationFailure(rejectedCommand("internal_error"))).not.toMatch(
+      /move/u,
     );
-    expect(describeReadyConfirmationFailure(rejectedCommand("rate_limited"))).toContain(
-      "not marked ready",
-    );
-    expect(describeWithdrawalFailure(rejectedCommand("rate_limited"))).not.toMatch(/played/u);
   });
 
   it("describes a stale confirmation as an old ready check", () => {
     expect(describeReadyConfirmationFailure(rejectedCommand("stale_game"))).toContain(
-      "replaced by a newer one",
+      "newer ready check",
     );
-    expect(describeReadyConfirmationFailure(rejectedCommand("stale_game"))).toContain(
-      "not marked ready",
-    );
+    expect(describeWithdrawalFailure(rejectedCommand("stale_game"))).not.toContain("ready check");
   });
 });

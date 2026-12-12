@@ -35,23 +35,25 @@ describe("describeCommandFailure", () => {
 
   it("does not promise an unchanged state when the answer went missing", () => {
     for (const message of [transport("connection_lost"), transport("timed_out")]) {
-      expect(message).toMatch(/unknown/i);
+      expect(message).toMatch(/whether it went through/i);
       expect(message).not.toMatch(/nothing was (changed|sent)/i);
     }
   });
 
   it("treats a refusal from the server as final", () => {
-    expect(describeCommandFailure(rejection("game_not_waiting"))).not.toMatch(/unknown/i);
+    expect(describeCommandFailure(rejection("game_not_waiting"))).not.toMatch(
+      /whether it went through/i,
+    );
   });
 
   it("explains the lobby rejections in the reader's terms", () => {
     expect(describeCommandFailure(rejection("game_not_waiting"))).toBe(
-      "Someone else took that seat first.",
+      "Someone else joined first.",
     );
     expect(describeCommandFailure(rejection("not_lobby_owner"))).toBe(
-      "Only the player who opened a lobby can withdraw it.",
+      "Only the player who opened a game can cancel it.",
     );
-    expect(describeCommandFailure(rejection("cannot_join_own_game"))).toContain("other seat");
+    expect(describeCommandFailure(rejection("cannot_join_own_game"))).toContain("your own game");
   });
 
   it("falls back to the server's own wording for the in-game codes", () => {

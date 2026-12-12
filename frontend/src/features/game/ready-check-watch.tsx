@@ -48,7 +48,7 @@ export function ReadyCheckWatch() {
     return null;
   }
 
-  const connection = describeConnection(status, reconnectAttempts, "game");
+  const connection = describeConnection(status, reconnectAttempts);
 
   return (
     <ReadyCheckPanel

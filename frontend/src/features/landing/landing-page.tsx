@@ -36,7 +36,7 @@ export function LandingPage() {
             {!resolved ? null : signedIn ? (
               <>
                 <LinkButton to={LOBBY_PATH} variant="primary">
-                  Enter the lobby
+                  Play online
                 </LinkButton>
                 <LinkButton to={BOT_PATH}>Play the bot</LinkButton>
               </>
@@ -45,7 +45,6 @@ export function LandingPage() {
                 <LinkButton to={SIGN_IN_PATH} variant="primary">
                   Sign in to play
                 </LinkButton>
-                <LinkButton to={`${SIGN_IN_PATH}?mode=register`}>Create an account</LinkButton>
                 <LinkButton to={BOT_PATH}>Play the bot</LinkButton>
               </>
             )}
@@ -55,7 +54,7 @@ export function LandingPage() {
                 setRulesOpen(true);
               }}
             >
-              Read the rules
+              Rules
             </Button>
           </div>
         </div>

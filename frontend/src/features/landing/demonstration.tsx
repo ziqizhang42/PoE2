@@ -1,11 +1,11 @@
-import { CELL_COUNT, PLAYER_TWO_HANDICAP_HALF_POINTS } from "@poe2/rules";
+import { PLAYER_TWO_HANDICAP_HALF_POINTS } from "@poe2/rules";
 
 import { LeadLine, ScoreBlobs } from "../../board/score-blobs.tsx";
 import { Scrubber } from "../../board/scrubber.tsx";
 import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
 import { timelineLook } from "../display-settings/display-settings.ts";
 import { Button } from "../../ui/button.tsx";
-import { CARD, EYEBROW } from "../../ui/classes.ts";
+import { CARD } from "../../ui/classes.ts";
 import { DemoBoard } from "./demo-board.tsx";
 import { DEMO_MOVES } from "./demo-record.ts";
 import { useDemoPlayback } from "./use-demo-playback.ts";
@@ -20,9 +20,8 @@ export function Demonstration() {
 
   return (
     <section className={CARD} aria-labelledby="demo-title">
-      <p className={EYEBROW}>Sample game</p>
       <h2 id="demo-title" className="mb-3 font-display text-lg font-semibold tracking-tight">
-        Watch a full game, scored move by move
+        Sample game
       </h2>
 
       <DemoBoard frame={frame} />
@@ -44,14 +43,13 @@ export function Demonstration() {
           scores={scores}
           handicapHalfPoints={PLAYER_TWO_HANDICAP_HALF_POINTS}
           finished={playback.finished}
-          detail={`move ${String(playback.ply)} of ${String(CELL_COUNT)}`}
         />
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {playback.finished ? (
           <Button variant="surface" size="sm" onClick={playback.replay}>
-            Watch it again
+            Watch again
           </Button>
         ) : playback.playing ? (
           <Button variant="surface" size="sm" onClick={playback.pause}>

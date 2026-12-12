@@ -69,9 +69,7 @@ describe("public player page", () => {
 
     renderApp(runtime, "/player/Player_One");
 
-    expect(
-      await screen.findByText("Not ranked yet — a rated game places this rating."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Not ranked yet.")).toBeInTheDocument();
   });
 
   it("draws the rating line and labels it with the shape in words", async () => {
@@ -130,7 +128,7 @@ describe("public player page", () => {
 
     renderApp(runtime, "/player/Player_One");
 
-    expect(await screen.findByText(/Nothing to draw yet/u)).toBeInTheDocument();
+    expect(await screen.findByText(/No rated games yet/u)).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /Rating over/u })).not.toBeInTheDocument();
   });
 
@@ -178,18 +176,18 @@ describe("public player page", () => {
         kind: "http",
         status: 404,
         code: "player_not_found",
-        message: "No such player",
+        message: "Player not found",
       }),
     );
     renderApp(runtime, "/player/Missing");
 
-    expect(await screen.findByText("No such player")).toBeInTheDocument();
+    expect(await screen.findByText("Player not found")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it.each([
-    ["network", "The profile server could not be reached"],
-    ["protocol", "That profile could not be read"],
+    ["network", "Couldn't load this profile"],
+    ["protocol", "Couldn't load this profile"],
   ] as const)("distinguishes %s failures and offers retry", async (kind, heading) => {
     runtime.playersClient.fetchProfile.mockRejectedValue(
       new PlayerRequestError({
@@ -312,6 +310,6 @@ describe("the games on a public profile", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Player_One" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("These games could not be fetched")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load games")).toBeInTheDocument();
   });
 });
