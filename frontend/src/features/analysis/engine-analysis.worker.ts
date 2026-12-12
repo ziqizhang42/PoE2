@@ -26,9 +26,6 @@ async function analyze(command: EngineWorkerCommand): Promise<void> {
   const boardSize = command.request.boardSize ?? 7;
   try {
     const engine = await engineFor(boardSize, command);
-    if (command.engine.fresh === true) {
-      engine.reset();
-    }
     workerScope.postMessage({ type: "started", requestId: command.requestId });
     const startedAt = performance.now();
 

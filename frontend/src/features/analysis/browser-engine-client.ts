@@ -315,8 +315,7 @@ function sameEngineOptions(left: EngineOptions, right: EngineOptions): boolean {
   return (
     left.threads === right.threads &&
     left.hashMb === right.hashMb &&
-    (left.search ?? "minimax") === (right.search ?? "minimax") &&
-    (left.fresh ?? false) === (right.fresh ?? false)
+    (left.search ?? "minimax") === (right.search ?? "minimax")
   );
 }
 

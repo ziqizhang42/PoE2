@@ -33,12 +33,6 @@ export const NODE_STOPS: Readonly<Record<BotSearch, readonly number[]>> = {
 
 export const TIME_STOPS: readonly number[] = [100, 200, 500, 1_000, 2_000, 5_000, 10_000, 30_000];
 
-/**
- * The longest a node-limited search may run. A device too slow to reach the
- * limit by then plays the move it has, a little weaker.
- */
-export const NODE_LIMIT_TIME_CAP_MS = 60_000;
-
 export const DEFAULT_BOT_OPPONENT: BotOpponent = {
   search: "minimax",
   limit: { kind: "nodes", nodes: 10_000 },

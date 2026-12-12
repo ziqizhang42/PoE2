@@ -210,7 +210,7 @@ describe("BrowserEngineClient", () => {
       workers.push(worker);
       return worker as unknown as Worker;
     });
-    const bot = { threads: 1, hashMb: 64, search: "mcts", fresh: true } as const;
+    const bot = { threads: 1, hashMb: 64, search: "mcts" } as const;
 
     client.configure(bot);
     client.analyze({ moves: [], searchTimeMs: 1_000, maxNodes: 100 }, callbacks());

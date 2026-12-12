@@ -34,7 +34,7 @@ describe("engine analysis adapter", () => {
     });
   });
 
-  it("stops a node-limited search at its count, or at the longest time on a slow device", () => {
+  it("stops a node-limited search at its count alone, however long a slow device takes", () => {
     expect(
       engineAnalysisRequest(STANDARD_VARIANT, [], {
         candidateCount: 2,
@@ -42,7 +42,6 @@ describe("engine analysis adapter", () => {
       }),
     ).toEqual({
       moves: [],
-      searchTimeMs: 43_200_000,
       maxNodes: 3_000_000,
       multiPv: 2,
     });

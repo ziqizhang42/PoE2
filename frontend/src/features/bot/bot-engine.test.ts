@@ -8,7 +8,7 @@ import type { EngineSearchCallbacks } from "../analysis/browser-engine-client.ts
 import { engineSuccess, TEST_ENGINE_API_VERSION, TEST_ENGINE_VERSION } from "../../test/engine.ts";
 import { playBotGameMove, startBotGame, type BotGame } from "./bot-game.ts";
 import { botMoveRequest, requestBotMove, type BotEngineClient } from "./bot-engine.ts";
-import { NODE_LIMIT_TIME_CAP_MS, type BotOpponent } from "./bot-opponent.ts";
+import type { BotOpponent } from "./bot-opponent.ts";
 
 const MINIMAX_10K: BotOpponent = { search: "minimax", limit: { kind: "nodes", nodes: 10_000 } };
 
@@ -53,12 +53,8 @@ function failure(code: "search_incomplete" | "invalid_request"): AnalysisRespons
 }
 
 describe("the bot's move requests", () => {
-  it("searches the standard board to its node limit, with time only as a cap", () => {
-    expect(botMoveRequest(botToMove())).toEqual({
-      moves: ["b2"],
-      searchTimeMs: NODE_LIMIT_TIME_CAP_MS,
-      maxNodes: 10_000,
-    });
+  it("searches the standard board to its node limit, with no time to cut it short", () => {
+    expect(botMoveRequest(botToMove())).toEqual({ moves: ["b2"], maxNodes: 10_000 });
   });
 
   it("searches to a time limit when that is the limit", () => {
@@ -84,7 +80,7 @@ describe("the bot's move requests", () => {
 });
 
 describe("asking the engine for the bot's move", () => {
-  it("uses its own one-thread engine of the chosen search, forgetting each search", () => {
+  it("uses its own one-thread engine of the chosen search, keeping what it searched", () => {
     const { engine } = fakeEngine();
 
     requestBotMove(engine, botToMove(STANDARD_VARIANT, { ...MINIMAX_10K, search: "mcts" }), {
@@ -92,12 +88,7 @@ describe("asking the engine for the bot's move", () => {
       onFailure: vi.fn(),
     });
 
-    expect(engine.configure).toHaveBeenCalledWith({
-      threads: 1,
-      hashMb: 64,
-      search: "mcts",
-      fresh: true,
-    });
+    expect(engine.configure).toHaveBeenCalledWith({ threads: 1, hashMb: 64, search: "mcts" });
   });
 
   it("answers with the engine's best move", () => {
@@ -119,7 +110,7 @@ describe("asking the engine for the bot's move", () => {
 
     expect(searches[1]?.request).toEqual({
       moves: ["b2"],
-      searchTimeMs: NODE_LIMIT_TIME_CAP_MS,
+      maxNodes: Number.MAX_SAFE_INTEGER,
       maxDepth: 1,
     });
     searches[1]?.callbacks.onResult(engineSuccess("d4"));

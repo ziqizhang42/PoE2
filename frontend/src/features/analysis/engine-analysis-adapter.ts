@@ -14,11 +14,7 @@ import {
   type Variant,
 } from "@poe2/rules";
 
-import {
-  MAX_ANALYSIS_TIME_MS,
-  type AnalysisLimit,
-  type PositionAnalysisSettings,
-} from "./analysis-settings.ts";
+import type { AnalysisLimit, PositionAnalysisSettings } from "./analysis-settings.ts";
 import type { EngineAnalysisReport, EngineCandidateLine } from "./engine-analysis.ts";
 import { isEngineBoardSize } from "./engine-support.ts";
 
@@ -46,15 +42,13 @@ export function engineAnalysisRequest(
 }
 
 /**
- * A node limit still needs a time: the longest the settings offer, so that a
- * slow device stops in the end.
+ * A node limit goes alone, with no time: a slow device takes longer, but
+ * searches as many positions as a fast one.
  */
 function engineLimitFields(
   limit: AnalysisLimit,
 ): Pick<AnalysisRequest, "searchTimeMs" | "maxNodes"> {
-  return limit.kind === "time"
-    ? { searchTimeMs: limit.timeMs }
-    : { searchTimeMs: MAX_ANALYSIS_TIME_MS, maxNodes: limit.nodes };
+  return limit.kind === "time" ? { searchTimeMs: limit.timeMs } : { maxNodes: limit.nodes };
 }
 
 /** The board and handicap of a request, named as `engineAnalysisRequest` names them. */

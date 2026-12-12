@@ -124,15 +124,17 @@ describe("playing the bot", () => {
     });
   });
 
-  it("answers your move with the engine's, searched to the node limit on a fresh engine", async () => {
+  it("answers your move with the engine's, searched to the node limit alone", async () => {
     const app = runtime();
     await openSetup(app);
     await startGame();
 
     await userEvent.click(square("d4"));
     const { command } = await botSearch();
-    expect(command.request).toEqual({ moves: ["d4"], searchTimeMs: 60_000, maxNodes: 10_000 });
-    expect(command.engine).toEqual({ threads: 1, hashMb: 64, search: "minimax", fresh: true });
+    expect(command.request).toEqual({ moves: ["d4"], maxNodes: 10_000 });
+    // One thread and the default table; minimax, the engine's default, may go unnamed.
+    expect(command.engine).toMatchObject({ threads: 1, hashMb: 64 });
+    expect(command.engine.search ?? "minimax").toBe("minimax");
     expect(screen.getByRole("status")).toHaveTextContent("The bot is thinking");
     expect(square("a1")).toHaveAttribute("aria-disabled", "true");
 
@@ -141,6 +143,13 @@ describe("playing the bot", () => {
     expect(screen.getByRole("status")).toHaveTextContent("The bot played a1");
     expect(square("a1")).toHaveAccessibleName(/^a1, player 2, theirs/u);
     expect(botGameStore.games()[0]?.moves).toHaveLength(2);
+
+    // The next move is searched by the same engine, which keeps what it searched.
+    await userEvent.click(square("d5"));
+    const next = await botSearch(2);
+    expect(next.command.request.moves).toEqual(["d4", "a1", "d5"]);
+    expect(EngineWorkerProbe.instances).toHaveLength(1);
+    expect(next.worker.terminated).toBe(false);
   });
 
   it("moves first when you take the second seat", async () => {

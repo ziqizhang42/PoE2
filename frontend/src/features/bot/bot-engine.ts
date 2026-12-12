@@ -1,9 +1,9 @@
 /**
  * The bot's moves come from its own engine, apart from the analysis engine, so
  * the analysis settings never change how it plays. It searches on one thread
- * with the default table, and forgets each search before the next: a position
- * then always gets the same reply under a node limit, on any device, however
- * the game reached it.
+ * with the default table, and keeps what it searched from one move to the
+ * next: minimax its table, and MCTS its tree, whose playouts below the new
+ * position count towards the node limit.
  */
 
 import type { AnalysisRequest, AnalysisResponse } from "@poe2/engine-wasm";
@@ -17,7 +17,7 @@ import {
 import { BrowserEngineClient, type EngineSearchHandle } from "../analysis/browser-engine-client.ts";
 import type { EngineOptions } from "../analysis/engine-worker-protocol.ts";
 import type { BotGame } from "./bot-game.ts";
-import { NODE_LIMIT_TIME_CAP_MS, playsPerfectly, type BotSearch } from "./bot-opponent.ts";
+import { playsPerfectly, type BotSearch } from "./bot-opponent.ts";
 
 /** What a search may take when the board is solved: the engine ignores it there. */
 const SOLVED_SEARCH_TIME_MS = 1;
@@ -25,7 +25,7 @@ const SOLVED_SEARCH_TIME_MS = 1;
 export type BotEngineClient = Pick<BrowserEngineClient, "analyze" | "configure" | "dispose">;
 
 export function botEngineOptions(search: BotSearch): EngineOptions {
-  return { threads: 1, hashMb: 64, search, fresh: true };
+  return { threads: 1, hashMb: 64, search };
 }
 
 /** The search for the bot's next move in `game`. */
@@ -36,18 +36,21 @@ export function botMoveRequest(game: BotGame): AnalysisRequest {
     return { moves, searchTimeMs: SOLVED_SEARCH_TIME_MS, ...variant };
   }
   const { limit } = game.opponent;
+  // A node limit goes alone, with no time, so every device plays at the same strength.
   return limit.kind === "nodes"
-    ? { moves, searchTimeMs: NODE_LIMIT_TIME_CAP_MS, maxNodes: limit.nodes, ...variant }
+    ? { moves, maxNodes: limit.nodes, ...variant }
     : { moves, searchTimeMs: limit.timeMs, ...variant };
 }
 
 /**
  * A search that ended before minimax finished its first depth, on a device
- * slower than the time limit allows, is asked again for that depth alone.
+ * slower than the time limit allows, is asked again for that depth alone,
+ * however long it takes: the engine needs a time or a node limit, so it gets
+ * a node limit it never reaches.
  */
 function firstDepthRequest(request: AnalysisRequest): AnalysisRequest {
-  const { maxNodes: _ignored, ...rest } = request;
-  return { ...rest, searchTimeMs: NODE_LIMIT_TIME_CAP_MS, maxDepth: 1 };
+  const { searchTimeMs: _time, maxNodes: _nodes, ...rest } = request;
+  return { ...rest, maxNodes: Number.MAX_SAFE_INTEGER, maxDepth: 1 };
 }
 
 export interface BotMoveCallbacks {

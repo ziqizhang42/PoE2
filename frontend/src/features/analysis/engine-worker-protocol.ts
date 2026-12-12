@@ -11,11 +11,6 @@ export interface EngineOptions {
   readonly hashMb: HashMb;
   /** How the 7×7 board is searched: minimax with the net, the default, or MCTS. */
   readonly search?: Search;
-  /**
-   * Forget earlier searches before each one, so a position searched to a node
-   * limit always gets the same result, whatever was searched before it.
-   */
-  readonly fresh?: boolean;
 }
 
 /** Why an engine has less than its options asked for. */
