@@ -18,6 +18,10 @@ export interface CandidatePlacementGroup {
   readonly squares: readonly Square[];
   /** The line's evaluation, for Player 1, in half points. */
   readonly evaluationHalfPoints?: number;
+  /** MCTS only: Player 1's share of the playouts' results through the move, 0 to 1. */
+  readonly winRate?: number;
+  /** MCTS only: the playouts through the move. */
+  readonly visits?: number;
 }
 
 /** The group placing on `square`, on a board of any size. */

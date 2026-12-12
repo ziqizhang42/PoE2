@@ -11,9 +11,9 @@ import { formatSquare, type Game, type Player, type Square } from "@poe2/rules";
 
 import {
   engineEvaluationToneClass,
-  formatEngineEvaluation,
+  formatEngineLoss,
+  formatEngineValue,
 } from "../../board/engine-evaluation.ts";
-import { formatHalfPoints } from "../../board/half-points.ts";
 import { NOTE } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
 import { EngineAnalysisCard, type EngineAnalysisCardControls } from "./engine-analysis-card.tsx";
@@ -21,7 +21,9 @@ import type { EngineAnalysisReport, EngineAnalysisState } from "./engine-analysi
 import { ENGINE_UNSUPPORTED_MESSAGE } from "./engine-support.ts";
 import {
   candidateLineAt,
-  candidateLossHalfPoints,
+  candidateLoss,
+  lineValue,
+  reportUnit,
   visibleEngineReport,
 } from "./engine-analysis.ts";
 import { formatNodesPerSecond } from "./engine-search-rate.ts";
@@ -110,7 +112,11 @@ export function EngineReport({
   /** Plays a line onto the board through the clicked move; its moves become buttons. */
   readonly onPlayLine?: (moves: readonly Square[], through: number) => void;
 }) {
-  const evaluation = formatEngineEvaluation(report.evaluationHalfPoints);
+  const unit = reportUnit(report);
+  const mcts = unit === "winRate";
+  const valueOf = (line: EngineAnalysisReport["lines"][number]): number =>
+    lineValue(line, unit) ?? 0;
+  const value = valueOf(report.lines[0]);
   const selected = candidateLineAt(report, selectedRank);
   const [hovered, setHovered] = useState<HoveredMove | null>(null);
 
@@ -161,10 +167,15 @@ export function EngineReport({
     <>
       <p
         className={`num text-2xl leading-none font-medium tracking-tight ${engineEvaluationToneClass(
-          report.evaluationHalfPoints,
+          value,
         )}`}
       >
-        {evaluation}
+        {formatEngineValue(value, unit)}
+        {mcts ? (
+          <span className="ml-2 font-sans text-sm font-normal tracking-normal text-ink-3">
+            to win
+          </span>
+        ) : null}
       </p>
       <p className="mt-2 text-sm text-ink-2">
         Best move <b className="num font-semibold text-ink">{formatSquare(report.bestMove)}</b>
@@ -173,6 +184,11 @@ export function EngineReport({
         {report.exact ? (
           // A solved position has no depth or search rate worth reporting.
           <Chip>exact</Chip>
+        ) : mcts ? (
+          // An MCTS line's depth is only how far its most played moves go.
+          <Chip>
+            <span className="num">{formatNodes(report.nodes)}</span>&nbsp;playouts
+          </Chip>
         ) : (
           <>
             <Chip>
@@ -188,7 +204,7 @@ export function EngineReport({
             <span className="num">
               {nodesPerSecond === null ? "—" : formatNodesPerSecond(nodesPerSecond)}
             </span>
-            &nbsp;nodes/s
+            &nbsp;{mcts ? "playouts/s" : "nodes/s"}
           </Chip>
         )}
       </div>
@@ -197,12 +213,15 @@ export function EngineReport({
         <div className="grid gap-2">
           {report.lines.map((line) => {
             const selectedLine = line.rank === selected.rank;
-            const loss = candidateLossHalfPoints(report, line, rootPlayer);
-            const standing = formatEngineEvaluation(line.evaluationHalfPoints);
+            const loss = candidateLoss(report, line, rootPlayer);
+            const lineStanding = valueOf(line);
+            const standing = formatEngineValue(lineStanding, unit);
+            const playouts =
+              line.visits === undefined ? null : `${formatCompact(line.visits)} playouts`;
             const cost =
               line.rank === 1
                 ? "best line"
-                : `${line.exact ? "costs" : "estimated cost"} ${formatHalfPoints(loss)}`;
+                : `${line.exact ? "costs" : "estimated cost"} ${formatEngineLoss(loss, unit)}`;
             const principalVariation = variationOf(line);
             const principalVariationLabel = principalVariation.map(formatSquare).join(" ");
             const selectedTone =
@@ -215,7 +234,7 @@ export function EngineReport({
                 <button
                   type="button"
                   aria-pressed={selectedLine}
-                  aria-label={`${label}, evaluation ${standing}, principal variation ${principalVariationLabel}, ${cost}`}
+                  aria-label={`${label}, ${mcts ? "win rate" : "evaluation"} ${standing}${playouts === null ? "" : `, ${playouts}`}, principal variation ${principalVariationLabel}, ${cost}`}
                   onClick={() => {
                     onSelectLine?.(line.rank);
                   }}
@@ -236,10 +255,15 @@ export function EngineReport({
                   <span
                     aria-hidden="true"
                     className={`num min-w-[4rem] rounded-sm border border-line bg-surface px-2 py-1 text-center text-sm font-semibold shadow-lift ${engineEvaluationToneClass(
-                      line.evaluationHalfPoints,
+                      lineStanding,
                     )}`}
                   >
                     {standing}
+                    {line.visits === undefined ? null : (
+                      <span className="block text-[10px] leading-tight font-normal text-ink-3">
+                        {formatCompact(line.visits)}
+                      </span>
+                    )}
                   </span>
                   <span className="min-w-0">
                     <span
@@ -357,4 +381,11 @@ function variationOf(line: EngineAnalysisReport["lines"][number]): readonly Squa
 
 function formatNodes(nodes: number): string {
   return new Intl.NumberFormat("en", { maximumFractionDigits: 0 }).format(nodes);
+}
+
+const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+
+/** "12K", "1.2M". */
+function formatCompact(count: number): string {
+  return COMPACT.format(count);
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import type { Search } from "@poe2/engine-wasm";
 import type { Square, Variant } from "@poe2/rules";
 
 import {
@@ -37,6 +38,11 @@ interface ActiveGameAnalysis {
 
 export interface GameAnalysisInput {
   readonly variant: Variant;
+  /**
+   * The search the engine is set up with. Another search starts the game's
+   * analysis again, because its values do not compare with the last one's.
+   */
+  readonly search?: Search;
   readonly moves: readonly Square[];
   /** Exact terminal margin for a full board; null for resignation or timeout. */
   readonly terminalEvaluationHalfPoints: number | null;
@@ -53,7 +59,7 @@ export function useGameAnalysis(
     [boardSize, handicapHalfPoints],
   );
   const encodedMoves = useMemo(() => encodeEngineMoves(input.moves), [input.moves]);
-  const positionKey = `${String(boardSize)}/${String(handicapHalfPoints)}|${encodedMoves.join(",")}|${String(input.terminalEvaluationHalfPoints)}`;
+  const positionKey = `${String(boardSize)}/${String(handicapHalfPoints)}|${input.search ?? "minimax"}|${encodedMoves.join(",")}|${String(input.terminalEvaluationHalfPoints)}`;
   const initialPoints = useMemo(
     () => gameAnalysisPoints(encodedMoves.length, input.terminalEvaluationHalfPoints),
     [encodedMoves.length, input.terminalEvaluationHalfPoints],

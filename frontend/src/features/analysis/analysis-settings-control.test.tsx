@@ -122,6 +122,38 @@ describe("AnalysisSettingsDialog", () => {
     });
   });
 
+  it("chooses MCTS, whose node limits count playouts", async () => {
+    const onSave = vi.fn();
+    render(
+      <AnalysisSettingsDialog
+        settings={{ ...DEFAULT_ENGINE_SETTINGS, liveAnalysisBy: "nodes" }}
+        onSave={onSave}
+        onDismiss={vi.fn()}
+        threadSupport={EIGHT_THREADS}
+      />,
+    );
+
+    expect(screen.getByRole("radio", { name: "Minimax" })).toBeChecked();
+    expect(screen.getByText("1M nodes")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
+
+    expect(screen.getByText("1M playouts")).toBeInTheDocument();
+    expect(screen.getAllByRole("radio", { name: "Playouts" })).toHaveLength(2);
+    expect(screen.getByRole("slider", { name: "Live analysis" })).toHaveAttribute(
+      "aria-valuetext",
+      "1 million playouts",
+    );
+    expect(screen.getByText(/MCTS and 3×3 and 5×5 always use one/u)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({
+      ...DEFAULT_ENGINE_SETTINGS,
+      search: "mcts",
+      liveAnalysisBy: "nodes",
+    });
+  });
+
   it("offers threads up to what the page allows and the table in powers of two", async () => {
     const onSave = vi.fn();
     render(

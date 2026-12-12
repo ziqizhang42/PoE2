@@ -21,7 +21,7 @@ export interface BotOpponent {
 
 /**
  * Node limits offered for each search. Minimax counts positions, about four
- * million a second on a desktop; MCTS counts simulations, about half a million
+ * million a second on a desktop; MCTS counts playouts, about half a million
  * a second. Minimax needs about 50 positions to finish its first depth.
  */
 export const NODE_STOPS: Readonly<Record<BotSearch, readonly number[]>> = {
@@ -123,13 +123,13 @@ export function describeSearch(search: BotSearch): string {
     : "Plays out random games and only tries to win, not by how much. Much weaker.";
 }
 
-/** "10,000 positions", "1 simulation", "0.5 seconds". */
+/** "10,000 positions", "1 playout", "0.5 seconds". */
 export function formatLimit(search: BotSearch, limit: BotLimit): string {
   if (limit.kind === "time") {
     const seconds = limit.timeMs / 1_000;
     return `${String(seconds)} ${seconds === 1 ? "second" : "seconds"}`;
   }
-  const unit = search === "minimax" ? "position" : "simulation";
+  const unit = search === "minimax" ? "position" : "playout";
   return `${WHOLE_NUMBER.format(limit.nodes)} ${unit}${limit.nodes === 1 ? "" : "s"}`;
 }
 

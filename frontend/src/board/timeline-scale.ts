@@ -12,6 +12,8 @@ export interface TimelineScale {
   readonly high: number;
   /** The values the scale marks, from the top down, both ends included. */
   readonly ticks: readonly number[];
+  /** How a tick is written; half points, as magnitudes, when left out. */
+  readonly formatTick?: (value: number) => string;
 }
 
 /**

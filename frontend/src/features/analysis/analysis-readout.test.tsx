@@ -47,7 +47,37 @@ const REPORT: EngineAnalysisReport = {
   apiVersion: 1,
 };
 
+const MCTS_REPORT: EngineAnalysisReport = {
+  ...REPORT,
+  winRate: 0.38,
+  nodes: 946_176,
+  lines: [
+    { ...REPORT.lines[0], winRate: 0.38, visits: 850_000 },
+    { ...REPORT.lines[1]!, winRate: 0.44, visits: 27_500 },
+  ],
+};
+
 describe("analysis readout", () => {
+  it("shows an MCTS search's win rates and playouts instead of margins and depth", () => {
+    render(<AnalysisReadout state={{ status: "ready", report: MCTS_REPORT }} rootPlayer={2} />);
+
+    const best = screen.getAllByText("62%");
+    expect(best[0]).toHaveClass("text-pen-2-text");
+    expect(screen.getByText("to win")).toBeInTheDocument();
+    expect(screen.getByText("946,176")).toBeInTheDocument();
+    expect(screen.getByText(/playouts/u)).toBeInTheDocument();
+    expect(screen.queryByText(/depth/u)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Line 1, win rate 62%, 850K playouts,.+best line/u }),
+    ).toBeInTheDocument();
+    // Player 2 to move gives up six points of their 62% chance.
+    expect(
+      screen.getByRole("button", {
+        name: /Line 2, win rate 56%, 27.5K playouts,.+estimated cost 6%/u,
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("says so when the engine cannot play this board", () => {
     render(<AnalysisReadout state={{ status: "unavailable" }} />);
 

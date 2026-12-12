@@ -38,8 +38,8 @@ interface ActiveAnalysis {
 
 export interface EngineAnalysisController {
   readonly state: EngineAnalysisState;
-  /** Known Player 1-normalized evaluations for prefixes of the visible line. */
-  readonly evaluations: readonly (number | null)[];
+  /** The best known report on each prefix of the visible line, by ply. */
+  readonly reports: readonly (EngineAnalysisReport | null)[];
   readonly analyze: (settings: PositionAnalysisSettings) => void;
   readonly cancel: () => void;
 }
@@ -192,11 +192,11 @@ export function useEngineAnalysis(
     publish(active.retained === null ? IDLE_STATE : { status: "ready", report: active.retained });
   }, [publish]);
 
-  const evaluations = encodedMoves.map((_move, ply) => {
+  const reports = encodedMoves.map((_move, ply) => {
     const key = variantKey + encodedMoves.slice(0, ply).join(",");
-    return reportsByPosition.get(key)?.evaluationHalfPoints ?? null;
+    return reportsByPosition.get(key) ?? null;
   });
-  evaluations.push(reportsByPosition.get(positionKey)?.evaluationHalfPoints ?? null);
+  reports.push(reportsByPosition.get(positionKey) ?? null);
 
-  return { state, evaluations, analyze, cancel };
+  return { state, reports, analyze, cancel };
 }

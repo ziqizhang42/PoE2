@@ -26,7 +26,7 @@ describe("useEngineAnalysis", () => {
     );
 
     expect(result.current.state).toEqual({ status: "idle" });
-    expect(result.current.evaluations).toEqual([null, null]);
+    expect(evaluationsOf(result.current.reports)).toEqual([null, null]);
     act(() => {
       result.current.analyze({ candidateCount: 3, limit: { kind: "time", timeMs: 5_000 } });
     });
@@ -55,7 +55,7 @@ describe("useEngineAnalysis", () => {
       },
       nodesPerSecond: 40_000,
     });
-    expect(result.current.evaluations).toEqual([null, 3]);
+    expect(evaluationsOf(result.current.reports)).toEqual([null, 3]);
 
     act(() => {
       client.searches[0]?.callbacks.onProgress(
@@ -80,7 +80,7 @@ describe("useEngineAnalysis", () => {
         engineVersion: TEST_ENGINE_VERSION,
       },
     });
-    expect(result.current.evaluations).toEqual([null, 5]);
+    expect(evaluationsOf(result.current.reports)).toEqual([null, 5]);
   });
 
   it("terminates a search and keeps its latest completed depth", () => {
@@ -196,7 +196,7 @@ describe("useEngineAnalysis", () => {
       status: "ready",
       report: { evaluationHalfPoints: 5, nodes: 12_345 },
     });
-    expect(result.current.evaluations).toEqual([null, 5]);
+    expect(evaluationsOf(result.current.reports)).toEqual([null, 5]);
   });
 
   it("keeps analyzed prefixes on the visible line while navigating", () => {
@@ -217,9 +217,9 @@ describe("useEngineAnalysis", () => {
       client.searches[1]?.callbacks.onResult(engineSuccess("e4", -2));
     });
 
-    expect(result.current.evaluations).toEqual([null, 5, -2]);
+    expect(evaluationsOf(result.current.reports)).toEqual([null, 5, -2]);
     rerender({ moves: [square("d4")] });
-    expect(result.current.evaluations).toEqual([null, 5]);
+    expect(evaluationsOf(result.current.reports)).toEqual([null, 5]);
   });
 
   it("asks for the 5×5 board, then swaps in the full best line when the search ends", () => {
@@ -258,3 +258,9 @@ describe("useEngineAnalysis", () => {
     expect(client.searches).toHaveLength(1);
   });
 });
+
+function evaluationsOf(
+  reports: readonly ({ readonly evaluationHalfPoints: number } | null)[],
+): readonly (number | null)[] {
+  return reports.map((report) => report?.evaluationHalfPoints ?? null);
+}

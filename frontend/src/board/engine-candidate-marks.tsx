@@ -1,7 +1,12 @@
 import type { Player } from "@poe2/rules";
 
 import { filesOf, gridColumns, gridRows, ranksOf } from "./board-model.ts";
-import { engineEvaluationToneClass, formatEngineEvaluation } from "./engine-evaluation.ts";
+import {
+  engineEvaluationToneClass,
+  formatEngineEvaluation,
+  winRateLead,
+  winShare,
+} from "./engine-evaluation.ts";
 import {
   candidateAt,
   DEFAULT_CANDIDATE_MARKS,
@@ -19,11 +24,17 @@ const GHOST =
 /** A rank is one digit; an evaluation, such as −12½, needs room for four. */
 const GHOST_RANK = "text-sm text-ink sm:text-xl";
 const GHOST_EVALUATION = "text-[11px] tracking-tight sm:text-base";
+/** A win rate's two digits, with the playouts small beneath them. */
+const GHOST_WIN_RATE = "flex-col gap-px text-xs sm:text-lg";
+const GHOST_PLAYOUTS = "text-[8px] font-medium text-ink-3 sm:text-[10px]";
+
+const PLAYOUTS = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
 /**
  * Numbered root-move markers; symmetric placements intentionally share a rank.
  * A ghost piece can show its line's evaluation instead of the rank, coloured
- * for the player it favours.
+ * for the player it favours: with MCTS, that player's chance of winning in two
+ * digits, over the move's playouts.
  */
 export function EngineCandidateMarks({
   size,
@@ -112,6 +123,21 @@ function CandidateMark({
     return (
       <span {...shared} className={`${GHOST} ${GHOST_RANK}`}>
         {group.rank}
+      </span>
+    );
+  }
+  if (group.winRate !== undefined) {
+    const lead = winRateLead(group.winRate);
+    return (
+      <span
+        {...shared}
+        data-win-rate={group.winRate}
+        className={`${GHOST} ${GHOST_WIN_RATE} ${engineEvaluationToneClass(lead)}`}
+      >
+        <span>{winShare(lead)}</span>
+        {group.visits === undefined ? null : (
+          <span className={GHOST_PLAYOUTS}>{PLAYOUTS.format(group.visits)}</span>
+        )}
       </span>
     );
   }

@@ -77,6 +77,41 @@ describe("EngineCandidateMarks", () => {
     expect(view.container.querySelector('[data-engine-rank="3"]')).toHaveClass("text-ink");
   });
 
+  it("shows an MCTS ghost's chance to win in two digits over its playouts", () => {
+    const view = render(
+      <EngineCandidateMarks
+        size={7}
+        groups={[
+          {
+            rank: 1,
+            squares: [square("d4")],
+            evaluationHalfPoints: 9,
+            winRate: 0.62,
+            visits: 850_000,
+          },
+          {
+            rank: 2,
+            squares: [square("c3")],
+            evaluationHalfPoints: 2,
+            winRate: 0.4,
+            visits: 27_500,
+          },
+        ]}
+        selectedRank={1}
+        rootPlayer={1}
+        marks="ghost"
+        evaluations
+      />,
+    );
+
+    const best = view.container.querySelector('[data-engine-rank="1"]');
+    expect(best).toHaveTextContent("62850K");
+    expect(best).toHaveClass("text-pen-1-text");
+    const second = view.container.querySelector('[data-engine-rank="2"]');
+    expect(second).toHaveTextContent("6027.5K");
+    expect(second).toHaveClass("text-pen-2-text");
+  });
+
   it("keeps the rank in a corner badge, which has no room for an evaluation", () => {
     const view = render(
       <EngineCandidateMarks

@@ -17,7 +17,7 @@ function storageHolding(settings: EngineSettings): EngineSettingsStorage {
 }
 
 describe("EngineSettingsProvider", () => {
-  it("gives the engine its saved threads and table before any child searches", async () => {
+  it("gives the engine its saved search, threads and table before any child searches", async () => {
     const configure = vi.fn<BrowserEngineClient["configure"]>();
     const seenByChild: unknown[] = [];
 
@@ -38,17 +38,34 @@ describe("EngineSettingsProvider", () => {
       );
     }
 
+    function SearcherWithMcts() {
+      const { settings, saveSettings } = useEngineSettings();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            saveSettings({ ...settings, search: "mcts" });
+          }}
+        >
+          MCTS
+        </button>
+      );
+    }
+
     render(
       <EngineSettingsProvider
         storage={storageHolding({ ...DEFAULT_ENGINE_SETTINGS, threads: 6, hashMb: 256 })}
         engine={{ configure }}
       >
         <Searcher />
+        <SearcherWithMcts />
       </EngineSettingsProvider>,
     );
 
-    expect(seenByChild).toEqual([{ threads: 6, hashMb: 256 }]);
+    expect(seenByChild).toEqual([{ threads: 6, hashMb: 256, search: "minimax" }]);
     await userEvent.click(screen.getByRole("button", { name: "Two threads" }));
-    expect(configure).toHaveBeenLastCalledWith({ threads: 2, hashMb: 256 });
+    expect(configure).toHaveBeenLastCalledWith({ threads: 2, hashMb: 256, search: "minimax" });
+    await userEvent.click(screen.getByRole("button", { name: "MCTS" }));
+    expect(configure).toHaveBeenLastCalledWith({ threads: 2, hashMb: 256, search: "mcts" });
   });
 });

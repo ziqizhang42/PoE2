@@ -31,6 +31,7 @@ import { AnalysisBoard } from "../analysis/analysis-board.tsx";
 import { AnalysisReadout } from "../analysis/analysis-readout.tsx";
 import {
   analysisLimit,
+  engineUnit,
   gameAnalysisLimit,
   positionAnalysisSettings,
 } from "../analysis/analysis-settings.ts";
@@ -39,6 +40,7 @@ import {
   candidateLineAt,
   candidatePlacementGroups,
   type EngineAnalysisState,
+  reportValue,
   visibleEngineReport,
 } from "../analysis/engine-analysis.ts";
 import { engineSupports } from "../analysis/engine-support.ts";
@@ -174,8 +176,11 @@ export function ReplayView({
   );
   const finalMarginHalfPoints = marginHalfPoints(finalScores, variant.handicapHalfPoints);
   const engineReady = engineSupports(variant);
+  const { settings, saveSettings } = useEngineSettings();
+  const unit = engineUnit(settings.search, variant.boardSize);
   const gameAnalysis = useGameAnalysis({
     variant,
+    search: settings.search,
     moves: game.moves,
     terminalEvaluationHalfPoints: boardFull ? finalMarginHalfPoints : null,
   });
@@ -190,7 +195,6 @@ export function ReplayView({
   const branchEngine = useEngineAnalysis(variant, path);
   const analyzeBranch = branchEngine.analyze;
   const cancelBranch = branchEngine.cancel;
-  const { settings, saveSettings } = useEngineSettings();
   const livePositionSettings = useMemo(
     () =>
       positionAnalysisSettings(
@@ -199,10 +203,11 @@ export function ReplayView({
           settings.liveAnalysisTimeMs,
           settings.liveAnalysisNodes,
         ),
-        settings.candidateCount,
+        { candidateCount: settings.candidateCount, search: settings.search },
       ),
     [
       settings.candidateCount,
+      settings.search,
       settings.liveAnalysisBy,
       settings.liveAnalysisTimeMs,
       settings.liveAnalysisNodes,
@@ -229,19 +234,23 @@ export function ReplayView({
       : null
     : visibleEngineReport(branchState);
   const analysisProgress = analysis.state.status === "analyzing" ? analysis.state.progress : null;
-  const gameEvaluations = evaluationsThrough(analysis.state.points, gameFinalPly).map(
+  const gameEvaluations = evaluationsThrough(analysis.state.points, gameFinalPly, unit).map(
     (evaluation, at) =>
-      at === analysisProgress?.ply ? analysisProgress.report.evaluationHalfPoints : evaluation,
+      at === analysisProgress?.ply ? reportValue(analysisProgress.report, unit) : evaluation,
+  );
+  // Only the reports of the search chosen now, whose values are comparable.
+  const branchEvaluations = branchEngine.reports.map((known) =>
+    known === null ? null : reportValue(known, unit),
   );
   // Along a branch, the game's evaluations hold up to where it leaves the game.
   const engineEvaluations = Array.from({ length: finalPly + 1 }, (_unused, at) =>
-    at <= lineGamePly ? (gameEvaluations[at] ?? null) : (branchEngine.evaluations[at] ?? null),
+    at <= lineGamePly ? (gameEvaluations[at] ?? null) : (branchEvaluations[at] ?? null),
   );
   const hasEngineEvaluations =
     engineReady &&
     (analysisProgress !== null ||
       analysis.state.points.some((point) => point?.kind === "search") ||
-      branchEngine.evaluations.some((evaluation) => evaluation !== null));
+      branchEvaluations.some((evaluation) => evaluation !== null));
   const visibleSelectedRank =
     selectedReport === null ? selectedRank : candidateLineAt(selectedReport, selectedRank).rank;
   const candidateGroups = candidatePlacementGroups(selectedReport);
@@ -268,7 +277,9 @@ export function ReplayView({
     onAnalyzeGame() {
       setContinuousPositionAnalysis(false);
       cancelBranch();
-      analysis.analyzeGame(positionAnalysisSettings(gameAnalysisLimit(settings)));
+      analysis.analyzeGame(
+        positionAnalysisSettings(gameAnalysisLimit(settings), { search: settings.search }),
+      );
     },
     onCancel: analysis.cancel,
   });
@@ -386,6 +397,7 @@ export function ReplayView({
               boardFull={finalPly === cellCount(variant.boardSize)}
               completeScoreTimeline
               evaluations={hasEngineEvaluations ? engineEvaluations : null}
+              evaluationUnit={unit}
               onSeek={explore.seek}
               look={look}
             />
@@ -399,6 +411,7 @@ export function ReplayView({
         {onGame ? (
           <GameAnalysisPanel
             state={analysis.state}
+            unit={unit}
             ply={ply}
             rootPlayer={rootPlayer}
             rootGame={position}

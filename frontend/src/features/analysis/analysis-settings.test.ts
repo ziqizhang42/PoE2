@@ -11,6 +11,7 @@ import {
   DEFAULT_ENGINE_SETTINGS,
   ENGINE_SETTINGS_STORAGE_KEY,
   engineMemoryMb,
+  engineUnit,
   formatAnalysisLimit,
   gameAnalysisLimit,
   liveAnalysisLimit,
@@ -36,9 +37,12 @@ describe("engine settings", () => {
     for (let index = 0; index <= analysisTimeIndex(MAX_ANALYSIS_TIME_MS); index += 1) {
       expect(analysisTimeIndex(analysisTimeAt(index))).toBe(index);
     }
-    expect(positionAnalysisSettings({ kind: "time", timeMs: 20_000 }, 5)).toEqual({
+    expect(
+      positionAnalysisSettings({ kind: "time", timeMs: 20_000 }, { candidateCount: 5 }),
+    ).toEqual({
       candidateCount: 5,
       limit: { kind: "time", timeMs: 20_000 },
+      search: "minimax",
     });
   });
 
@@ -49,6 +53,16 @@ describe("engine settings", () => {
     });
     expect(analysisNodesAt(-1)).toBe(1_000);
     expect(analysisNodesAt(99)).toBe(100_000_000_000);
+  });
+
+  it("counts MCTS's limit in playouts, and its values on 7×7 as win rates", () => {
+    expect(formatAnalysisLimit({ kind: "nodes", nodes: 300_000 }, "short", "mcts")).toBe(
+      "300K playouts",
+    );
+    expect(formatAnalysisLimit({ kind: "time", timeMs: 1_000 }, "short", "mcts")).toBe("1 sec");
+    expect(engineUnit("mcts", 7)).toBe("winRate");
+    expect(engineUnit("mcts", 5)).toBe("halfPoints");
+    expect(engineUnit("minimax", 7)).toBe("halfPoints");
   });
 
   it("names a limit briefly or in full", () => {
@@ -80,6 +94,7 @@ describe("engine settings", () => {
     const store = memoryStore();
     const storage = browserEngineSettingsStorage(store);
     const settings = {
+      search: "mcts",
       candidateCount: 5,
       liveAnalysisBy: "nodes",
       liveAnalysisTimeMs: MAX_ANALYSIS_TIME_MS,
@@ -95,15 +110,16 @@ describe("engine settings", () => {
 
     expect(storage.read()).toEqual(settings);
     expect(store.entries.get(ENGINE_SETTINGS_STORAGE_KEY)).toBe(
-      '{"candidateCount":5,"liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
+      '{"search":"mcts","candidateCount":5,"liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
     );
 
-    // Saved before the candidate count, node limits, threads and table were settings.
+    // Saved before the search, candidate count, node limits, threads and table were settings.
     store.entries.set(
       ENGINE_SETTINGS_STORAGE_KEY,
       '{"liveAnalysisTimeMs":5000,"gameAnalysisTimeMs":20000}',
     );
     expect(storage.read()).toEqual({
+      search: "minimax",
       candidateCount: 1,
       liveAnalysisBy: "time",
       liveAnalysisTimeMs: 5_000,
@@ -116,6 +132,7 @@ describe("engine settings", () => {
     });
 
     for (const unsupported of [
+      '"search":"alphabeta"',
       '"candidateCount":6',
       '"liveAnalysisBy":"depth"',
       '"gameAnalysisBy":"nodes","gameAnalysisNodes":5000',

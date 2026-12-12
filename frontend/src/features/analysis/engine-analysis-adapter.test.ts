@@ -48,6 +48,18 @@ describe("engine analysis adapter", () => {
     });
   });
 
+  it("keeps an MCTS line's win rate and playouts, and the first line's win rate for the position", () => {
+    const success: AnalysisSuccess = {
+      ...engineSuccess("d4", 9),
+      lines: [{ ...engineSuccess("d4", 9).lines[0]!, winRate: 0.62, visits: 850_000 }],
+    };
+
+    const report = engineAnalysisReport(success, 7);
+    expect(report.winRate).toBe(0.62);
+    expect(report.lines[0]).toMatchObject({ winRate: 0.62, visits: 850_000 });
+    expect(engineAnalysisReport(engineSuccess("d4", 9), 7)).not.toHaveProperty("winRate");
+  });
+
   it("names the board and handicap only where they differ from the standard game", () => {
     const settings = { candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } } as const;
 

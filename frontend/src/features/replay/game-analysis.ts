@@ -1,7 +1,8 @@
 import { PLAYER_ONE, PLAYER_TWO, type Player, type Square } from "@poe2/rules";
 
+import { terminalValue, type EngineUnit } from "../../board/engine-evaluation.ts";
 import type { PositionAnalysisSettings } from "../analysis/analysis-settings.ts";
-import type { EngineAnalysisReport } from "../analysis/engine-analysis.ts";
+import { reportValue, type EngineAnalysisReport } from "../analysis/engine-analysis.ts";
 
 /** One completed evaluation, indexed by the replay position it describes. */
 export type GameAnalysisPoint =
@@ -69,27 +70,35 @@ export interface MoveAssessment {
   readonly mover: Player;
   readonly bestMove: Square | null;
   readonly engineChoice: boolean;
-  /** Evaluation surrendered by the mover. Null until both adjacent positions exist. */
-  readonly lossHalfPoints: number | null;
+  /** What the mover gave up, in the analysis's unit. Null until both adjacent positions exist. */
+  readonly loss: number | null;
 }
 
 export function analysisPointAt(points: GameAnalysisPoints, ply: number): GameAnalysisPoint | null {
   return points[ply] ?? null;
 }
 
-export function evaluationAt(points: GameAnalysisPoints, ply: number): number | null {
+/** A position's value in `unit`, signed for Player 1; null for a search made the other way. */
+export function evaluationAt(
+  points: GameAnalysisPoints,
+  ply: number,
+  unit: EngineUnit = "halfPoints",
+): number | null {
   const point = analysisPointAt(points, ply);
   if (point === null) {
     return null;
   }
-  return point.kind === "search" ? point.report.evaluationHalfPoints : point.evaluationHalfPoints;
+  return point.kind === "search"
+    ? reportValue(point.report, unit)
+    : terminalValue(point.evaluationHalfPoints, unit);
 }
 
 export function evaluationsThrough(
   points: GameAnalysisPoints,
   finalPly: number,
+  unit: EngineUnit = "halfPoints",
 ): readonly (number | null)[] {
-  return Array.from({ length: finalPly + 1 }, (_unused, ply) => evaluationAt(points, ply));
+  return Array.from({ length: finalPly + 1 }, (_unused, ply) => evaluationAt(points, ply, unit));
 }
 
 export function completedPositionCount(points: GameAnalysisPoints): number {
@@ -120,6 +129,7 @@ export function assessMove(
   points: GameAnalysisPoints,
   moves: readonly Square[],
   ply: number,
+  unit: EngineUnit = "halfPoints",
 ): MoveAssessment | null {
   if (ply < 1) {
     return null;
@@ -135,8 +145,8 @@ export function assessMove(
   const bestMove = before?.kind === "search" ? before.report.bestMove : null;
   const equivalentBestMoves =
     before?.kind === "search" ? before.report.lines[0].equivalentMoves : [];
-  const beforeEvaluation = evaluationAt(points, ply - 1);
-  const afterEvaluation = evaluationAt(points, ply);
+  const beforeEvaluation = evaluationAt(points, ply - 1, unit);
+  const afterEvaluation = evaluationAt(points, ply, unit);
   const rawLoss =
     beforeEvaluation === null || afterEvaluation === null
       ? null
@@ -150,7 +160,7 @@ export function assessMove(
     mover,
     bestMove,
     engineChoice: equivalentBestMoves.some((candidate) => sameSquare(candidate, move)),
-    lossHalfPoints: rawLoss === null ? null : Math.max(0, rawLoss),
+    loss: rawLoss === null ? null : Math.max(0, rawLoss),
   };
 }
 

@@ -116,7 +116,7 @@ describe("playing the bot", () => {
     await startGame();
 
     expect(screen.getByText("You are Player 1")).toBeVisible();
-    expect(screen.getByText("MCTS, 10,000 simulations per move")).toBeVisible();
+    expect(screen.getByText("MCTS, 10,000 playouts per move")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent("Your turn");
     expect(JSON.parse(window.localStorage.getItem(BOT_SETUP_STORAGE_KEY) ?? "{}")).toMatchObject({
       seat: 1,

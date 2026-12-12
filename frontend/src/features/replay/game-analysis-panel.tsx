@@ -2,7 +2,9 @@ import type { Game, Player, Square } from "@poe2/rules";
 
 import {
   engineEvaluationToneClass,
-  formatEngineEvaluation,
+  formatEngineValue,
+  terminalValue,
+  type EngineUnit,
 } from "../../board/engine-evaluation.ts";
 import { NOTE } from "../../ui/classes.ts";
 import { EngineReport } from "../analysis/analysis-readout.tsx";
@@ -22,9 +24,12 @@ export function GameAnalysisPanel({
   onSelectLine,
   onPlayLine,
   controls,
+  unit = "halfPoints",
 }: {
   readonly state: GameAnalysisState;
   readonly ply: number;
+  /** What a finished game's value is shown in: its margin, or a certain win. */
+  readonly unit?: EngineUnit;
   readonly rootPlayer: Player;
   /** The position at `ply`; with it, hovering a line's move previews its board. */
   readonly rootGame?: Game;
@@ -57,7 +62,10 @@ export function GameAnalysisPanel({
                 <p className={NOTE}>{emptyMessage}</p>
               )
             ) : point.kind === "terminal" ? (
-              <TerminalEvaluation evaluationHalfPoints={point.evaluationHalfPoints} />
+              <TerminalEvaluation
+                value={terminalValue(point.evaluationHalfPoints, unit)}
+                unit={unit}
+              />
             ) : (
               <EngineReport
                 report={point.report}
@@ -76,14 +84,20 @@ export function GameAnalysisPanel({
   );
 }
 
-function TerminalEvaluation({ evaluationHalfPoints }: { readonly evaluationHalfPoints: number }) {
+function TerminalEvaluation({
+  value,
+  unit,
+}: {
+  readonly value: number;
+  readonly unit: EngineUnit;
+}) {
   return (
     <p
       className={`num text-2xl leading-none font-medium tracking-tight ${engineEvaluationToneClass(
-        evaluationHalfPoints,
+        value,
       )}`}
     >
-      {formatEngineEvaluation(evaluationHalfPoints)}
+      {formatEngineValue(value, unit)}
     </p>
   );
 }

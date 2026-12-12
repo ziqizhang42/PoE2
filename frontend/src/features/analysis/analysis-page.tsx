@@ -11,6 +11,7 @@ import {
 } from "@poe2/rules";
 
 import { ANALYSIS_TITLE, useDocumentTitle } from "../../app/document-title.ts";
+import { terminalValue } from "../../board/engine-evaluation.ts";
 import { ExponentLadder } from "../../board/exponent-ladder.tsx";
 import { progression } from "../../board/progression.ts";
 import { ScorePanel } from "../../board/score-panel.tsx";
@@ -39,12 +40,13 @@ import { AnalysisBoard } from "./analysis-board.tsx";
 import { AnalysisControls } from "./analysis-controls.tsx";
 import { AnalysisReadout } from "./analysis-readout.tsx";
 import { BoardSettingsDialog } from "./board-settings-dialog.tsx";
-import { analysisLimit, positionAnalysisSettings } from "./analysis-settings.ts";
+import { analysisLimit, engineUnit, positionAnalysisSettings } from "./analysis-settings.ts";
 import { useEngineSettings } from "./engine-settings-context.ts";
 import {
   candidateLineAt,
   candidatePlacementGroups,
   type EngineAnalysisState,
+  reportValue,
   visibleEngineReport,
 } from "./engine-analysis.ts";
 import { analysisPath, readAnalysisUrl } from "./analysis-url.ts";
@@ -111,10 +113,11 @@ function AnalysisRoom(props: {
           settings.liveAnalysisTimeMs,
           settings.liveAnalysisNodes,
         ),
-        settings.candidateCount,
+        { candidateCount: settings.candidateCount, search: settings.search },
       ),
     [
       settings.candidateCount,
+      settings.search,
       settings.liveAnalysisBy,
       settings.liveAnalysisTimeMs,
       settings.liveAnalysisNodes,
@@ -139,16 +142,24 @@ function AnalysisRoom(props: {
   const visibleSelectedRank =
     report === null ? selectedRank : candidateLineAt(report, selectedRank).rank;
   const candidateGroups = candidatePlacementGroups(report);
+  const unit = engineUnit(settings.search, variant.boardSize);
+  // Only the reports of the search chosen now, whose values are comparable.
+  const searchedEvaluations = engine.reports.map((known) =>
+    known === null ? null : reportValue(known, unit),
+  );
   const hasEngineEvaluations =
-    engineReady && engine.evaluations.some((evaluation) => evaluation !== null);
+    engineReady && searchedEvaluations.some((evaluation) => evaluation !== null);
   const engineEvaluations =
     finished && hasEngineEvaluations
-      ? engine.evaluations.map((evaluation, ply) =>
+      ? searchedEvaluations.map((evaluation, ply) =>
           ply === game.moves.length
-            ? marginHalfPoints(scoreBoard(game.board), variant.handicapHalfPoints)
+            ? terminalValue(
+                marginHalfPoints(scoreBoard(game.board), variant.handicapHalfPoints),
+                unit,
+              )
             : evaluation,
         )
-      : engine.evaluations;
+      : searchedEvaluations;
 
   const chooseVariant = (next: Variant): void => {
     setBoardSettingsOpen(false);
@@ -258,6 +269,7 @@ function AnalysisRoom(props: {
               boardFull={finished}
               completeScoreTimeline
               evaluations={hasEngineEvaluations ? engineEvaluations : null}
+              evaluationUnit={unit}
               onSeek={control.seek}
               look={look}
             />

@@ -1,6 +1,7 @@
 import type { Player, Square } from "@poe2/rules";
 
 import type { CandidatePlacementGroup } from "../../board/engine-candidate.ts";
+import { winRateLead, type EngineUnit } from "../../board/engine-evaluation.ts";
 
 export interface EngineCandidateLine {
   readonly rank: number;
@@ -11,6 +12,10 @@ export interface EngineCandidateLine {
   readonly principalVariation: readonly Square[];
   /** The evaluation is the result of perfect play, not an estimate. */
   readonly exact: boolean;
+  /** MCTS only: Player 1's share of the playouts' results through this move, 0 to 1. */
+  readonly winRate?: number;
+  /** MCTS only: the playouts through this move. */
+  readonly visits?: number;
 }
 
 export interface EngineAnalysisReport {
@@ -22,6 +27,8 @@ export interface EngineAnalysisReport {
   readonly principalVariation: readonly Square[];
   /** The first line's `exact`. */
   readonly exact: boolean;
+  /** MCTS only: the first line's `winRate`. */
+  readonly winRate?: number;
   /** Engine-ranked root alternatives. The top-level fields alias the first line. */
   readonly lines: readonly [EngineCandidateLine, ...EngineCandidateLine[]];
   readonly engineVersion: string;
@@ -66,15 +73,44 @@ export function visibleEngineReport(state: EngineAnalysisState): EngineAnalysisR
 }
 
 /**
+ * What a report's values count: MCTS reports a win rate for each move, and
+ * minimax, or a solved board, a margin.
+ */
+export function reportUnit(report: EngineAnalysisReport): EngineUnit {
+  return report.winRate === undefined ? "halfPoints" : "winRate";
+}
+
+/**
+ * A move's value in `unit`, signed for Player 1, or null when the line was
+ * searched the other way: an MCTS line has no margin worth showing, and a
+ * minimax line no win rate.
+ */
+export function lineValue(
+  line: Pick<EngineCandidateLine, "evaluationHalfPoints" | "winRate">,
+  unit: EngineUnit,
+): number | null {
+  if (unit === "winRate") {
+    return line.winRate === undefined ? null : winRateLead(line.winRate);
+  }
+  return line.winRate === undefined ? line.evaluationHalfPoints : null;
+}
+
+/** The position's value in `unit`: its first line's. */
+export function reportValue(report: EngineAnalysisReport, unit: EngineUnit): number | null {
+  return lineValue(report, unit);
+}
+
+/**
  * Which of two reports on one position to keep: an exact one over an
  * estimate, else the one that searched more, else the newer, which on the 5×5
- * board carries the longer best line.
+ * board carries the longer best line. Of a minimax and an MCTS report, whose
+ * counts are not comparable, the newer.
  */
 export function betterEngineReport(
   current: EngineAnalysisReport | undefined,
   candidate: EngineAnalysisReport,
 ): EngineAnalysisReport {
-  if (current === undefined) {
+  if (current === undefined || reportUnit(current) !== reportUnit(candidate)) {
     return candidate;
   }
   if (current.exact !== candidate.exact) {
@@ -91,14 +127,16 @@ export function candidateLineAt(report: EngineAnalysisReport, rank: number): Eng
   return report.lines.find((line) => line.rank === rank) ?? report.lines[0];
 }
 
-export function candidateLossHalfPoints(
+/** What a line gives up against the best, in the report's unit. */
+export function candidateLoss(
   report: EngineAnalysisReport,
   line: EngineCandidateLine,
   rootPlayer: Player,
 ): number {
-  const best = report.lines[0].evaluationHalfPoints;
-  const raw =
-    rootPlayer === 1 ? best - line.evaluationHalfPoints : line.evaluationHalfPoints - best;
+  const unit = reportUnit(report);
+  const best = lineValue(report.lines[0], unit) ?? 0;
+  const value = lineValue(line, unit) ?? best;
+  const raw = rootPlayer === 1 ? best - value : value - best;
   return Math.max(0, raw);
 }
 
@@ -110,6 +148,8 @@ export function candidatePlacementGroups(
       rank: line.rank,
       squares: line.equivalentMoves,
       evaluationHalfPoints: line.evaluationHalfPoints,
+      ...(line.winRate === undefined ? {} : { winRate: line.winRate }),
+      ...(line.visits === undefined ? {} : { visits: line.visits }),
     })) ?? []
   );
 }

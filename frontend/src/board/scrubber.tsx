@@ -7,7 +7,8 @@ import { EngineEvaluationStrip } from "./engine-evaluation-strip.tsx";
 import {
   engineEvaluationToneClass,
   engineEvaluationValueText,
-  formatEngineEvaluation,
+  formatEngineValue,
+  type EngineUnit,
 } from "./engine-evaluation.ts";
 import { formatHalfPoints } from "./half-points.ts";
 import { HoveredPlyContext } from "./hovered-ply.ts";
@@ -31,6 +32,8 @@ type ScrubberProps = {
   axisFinalPly?: number;
   /** Engine evaluations by ply, normalized to Player 1, drawn in place of the score lead. */
   evaluations?: readonly (number | null)[] | null;
+  /** What `evaluations` count: half points, or win rates as a lead over 50%. */
+  evaluationUnit?: EngineUnit;
   onSeek: (ply: number) => void;
   look?: TimelineLook;
 };
@@ -49,6 +52,7 @@ export function Scrubber({
   completeScoreTimeline = false,
   axisFinalPly,
   evaluations = null,
+  evaluationUnit = "halfPoints",
   onSeek,
   look = DEFAULT_TIMELINE_LOOK,
 }: ScrubberProps) {
@@ -83,6 +87,7 @@ export function Scrubber({
           ) : (
             <EngineEvaluationStrip
               evaluations={evaluations}
+              unit={evaluationUnit}
               currentPly={ply}
               finalPly={finalPly}
               axisFinalPly={axisEnd}
@@ -105,7 +110,7 @@ export function Scrubber({
           aria-valuetext={
             evaluations === null
               ? leadValueText(progression, ply, finalPly)
-              : engineEvaluationValueText(evaluations, ply, finalPly)
+              : engineEvaluationValueText(evaluations, ply, finalPly, evaluationUnit)
           }
           className={`pointer-events-none absolute -top-1.5 -bottom-1.5 ${plotSpan(look)} opacity-0`}
         />
@@ -128,6 +133,7 @@ export function Scrubber({
                     : (evaluations[hovered] ?? null)
                 }
                 kind={evaluations === null ? "lead" : "evaluation"}
+                unit={evaluationUnit}
                 left={((hovered + 0.5) / (axisEnd + 1)) * 100}
                 marked={hovered !== ply}
               />
@@ -164,6 +170,7 @@ function PlyNote({
   move,
   value,
   kind,
+  unit,
   left,
   marked,
 }: {
@@ -171,6 +178,7 @@ function PlyNote({
   readonly move: Square | null;
   readonly value: number | null;
   readonly kind: "lead" | "evaluation";
+  readonly unit: EngineUnit;
   /** Where the ply sits across the strip, as a percentage. */
   readonly left: number;
   /** Whether to draw the ply's own line, which the current position does not need. */
@@ -207,7 +215,7 @@ function PlyNote({
           </>
         )}
         <span className="text-ink-3"> · </span>
-        <PlyValue value={value} kind={kind} />
+        <PlyValue value={value} kind={kind} unit={unit} />
       </p>
     </>
   );
@@ -216,9 +224,11 @@ function PlyNote({
 function PlyValue({
   value,
   kind,
+  unit,
 }: {
   readonly value: number | null;
   readonly kind: "lead" | "evaluation";
+  readonly unit: EngineUnit;
 }) {
   if (value === null) {
     return <span className="text-ink-3">not analyzed yet</span>;
@@ -228,7 +238,7 @@ function PlyValue({
   }
   return (
     <span className={`num font-semibold ${engineEvaluationToneClass(value)}`}>
-      {formatEngineEvaluation(value)}
+      {formatEngineValue(value, kind === "lead" ? "halfPoints" : unit)}
     </span>
   );
 }

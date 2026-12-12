@@ -1,4 +1,23 @@
+import type { Search } from "@poe2/engine-wasm";
+
+import type { EngineUnit } from "../../board/engine-evaluation.ts";
 import { localKeyValueStore, type KeyValueStore } from "../../theme/theme.ts";
+
+/**
+ * How the 7×7 board is searched: minimax with the trained net, which values a
+ * position by its margin, or MCTS, which plays out random games and values it
+ * by Player 1's chance of winning. 3×3 and 5×5 are solved either way.
+ */
+export const ANALYSIS_SEARCHES: readonly Search[] = ["minimax", "mcts"];
+
+export function isAnalysisSearch(value: unknown): value is Search {
+  return ANALYSIS_SEARCHES.some((search) => search === value);
+}
+
+/** What the values of a search on this board count. */
+export function engineUnit(search: Search, boardSize: number): EngineUnit {
+  return search === "mcts" && boardSize === 7 ? "winRate" : "halfPoints";
+}
 
 /** Multi-PV choices supported by the installed engine contract. */
 export const CANDIDATE_COUNTS = [1, 2, 3, 4, 5] as const;
@@ -69,6 +88,7 @@ export const MAX_ENGINE_THREADS = 256;
  * values are kept, so switching between them brings the other one back.
  */
 export interface EngineSettings {
+  readonly search: Search;
   readonly candidateCount: CandidateCount;
   readonly liveAnalysisBy: AnalysisLimitKind;
   readonly liveAnalysisTimeMs: AnalysisTimeMs;
@@ -89,9 +109,15 @@ export interface EngineSettings {
 export interface PositionAnalysisSettings {
   readonly candidateCount: CandidateCount;
   readonly limit: AnalysisLimit;
+  /**
+   * The search the engine was set up with; minimax when left out. A request
+   * cannot choose it, but a result is only worth as much as its search.
+   */
+  readonly search?: Search;
 }
 
 export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
+  search: "minimax",
   candidateCount: 1,
   liveAnalysisBy: "time",
   liveAnalysisTimeMs: 1_000,
@@ -117,9 +143,12 @@ export interface EngineSettingsStorage {
 
 export function positionAnalysisSettings(
   limit: AnalysisLimit,
-  candidateCount: CandidateCount = 1,
+  {
+    candidateCount = 1,
+    search = "minimax",
+  }: { readonly candidateCount?: CandidateCount; readonly search?: Search } = {},
 ): PositionAnalysisSettings {
-  return { candidateCount, limit };
+  return { candidateCount, limit, search };
 }
 
 /** The limit of one kind, from the time and node count kept for it. */
@@ -147,14 +176,23 @@ export function gameAnalysisLimit(settings: EngineSettings): AnalysisLimit {
   );
 }
 
-/** "1 sec" or "1M nodes"; "1 second" or "1 million nodes" in full. */
+/**
+ * "1 sec" or "1M nodes"; "1 second" or "1 million nodes" in full. MCTS counts
+ * playouts where minimax counts nodes.
+ */
 export function formatAnalysisLimit(
   limit: AnalysisLimit,
   style: "long" | "short" = "long",
+  search: Search = "minimax",
 ): string {
   return limit.kind === "time"
     ? formatAnalysisTime(limit.timeMs, style)
-    : formatAnalysisNodes(limit.nodes, style);
+    : formatAnalysisNodes(limit.nodes, style, search);
+}
+
+/** What a search's node limit counts. */
+export function nodeName(search: Search): "nodes" | "playouts" {
+  return search === "mcts" ? "playouts" : "nodes";
 }
 
 export function analysisTimeIndex(timeMs: AnalysisTimeMs): number {
@@ -188,12 +226,13 @@ export function analysisNodesAt(index: number): AnalysisNodes {
 const COMPACT_SHORT = new Intl.NumberFormat("en", { notation: "compact" });
 const COMPACT_LONG = new Intl.NumberFormat("en", { notation: "compact", compactDisplay: "long" });
 
-/** "300K nodes", or "300 thousand nodes" in full. */
+/** "300K nodes", or "300 thousand nodes" in full; playouts for MCTS. */
 export function formatAnalysisNodes(
   nodes: AnalysisNodes,
   style: "long" | "short" = "long",
+  search: Search = "minimax",
 ): string {
-  return `${(style === "short" ? COMPACT_SHORT : COMPACT_LONG).format(nodes)} nodes`;
+  return `${(style === "short" ? COMPACT_SHORT : COMPACT_LONG).format(nodes)} ${nodeName(search)}`;
 }
 
 export function isAnalysisNodes(value: unknown): value is AnalysisNodes {
@@ -237,6 +276,7 @@ function readEngineSettings(value: unknown): EngineSettings | null {
   }
   const candidate = value as Partial<EngineSettings>;
   // Settings saved before a field existed take its default.
+  const search = candidate.search ?? DEFAULT_ENGINE_SETTINGS.search;
   const candidateCount = candidate.candidateCount ?? DEFAULT_ENGINE_SETTINGS.candidateCount;
   const threads = candidate.threads ?? DEFAULT_ENGINE_SETTINGS.threads;
   const hashMb = candidate.hashMb ?? DEFAULT_ENGINE_SETTINGS.hashMb;
@@ -247,6 +287,7 @@ function readEngineSettings(value: unknown): EngineSettings | null {
   const gameAnalysisNodes =
     candidate.gameAnalysisNodes ?? DEFAULT_ENGINE_SETTINGS.gameAnalysisNodes;
   if (
+    !isAnalysisSearch(search) ||
     !isCandidateCount(candidateCount) ||
     !isAnalysisLimitKind(liveAnalysisBy) ||
     !isAnalysisTimeMs(candidate.liveAnalysisTimeMs) ||
@@ -260,6 +301,7 @@ function readEngineSettings(value: unknown): EngineSettings | null {
     return null;
   }
   return {
+    search,
     candidateCount,
     liveAnalysisBy,
     liveAnalysisTimeMs: candidate.liveAnalysisTimeMs,

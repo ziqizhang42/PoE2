@@ -36,7 +36,8 @@ const cache = new Map<string, CacheEntry>();
  * A small tab-local LRU cache. The board and handicap belong in the key because
  * the same moves are another position on another board, and the engine's
  * evaluations include the handicap. Candidate count does too, because
- * single-PV and Multi-PV searches are different engine requests.
+ * single-PV and Multi-PV searches are different engine requests, and so does
+ * the search, because minimax and MCTS value a position differently.
  */
 export function readCachedEngineAnalysis(
   variant: Variant,
@@ -138,7 +139,7 @@ function cacheKey(
   moves: readonly Move[],
   settings: PositionAnalysisSettings,
 ): string {
-  return `${String(variant.boardSize)}/${String(variant.handicapHalfPoints)}|${String(settings.candidateCount)}|${moves.join(",")}`;
+  return `${String(variant.boardSize)}/${String(variant.handicapHalfPoints)}|${settings.search ?? "minimax"}|${String(settings.candidateCount)}|${moves.join(",")}`;
 }
 
 function pruneExpired(now: number): void {

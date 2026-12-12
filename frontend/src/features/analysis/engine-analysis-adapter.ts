@@ -86,6 +86,8 @@ export function engineAnalysisReport(
     evaluationHalfPoints: line.evaluationHalfPoints,
     principalVariation: line.principalVariation.map(engineSquare),
     exact: line.exact,
+    ...(line.winRate === undefined ? {} : { winRate: line.winRate }),
+    ...(line.visits === undefined ? {} : { visits: line.visits }),
   }));
   const first = lines[0];
   if (first === undefined) {
@@ -99,6 +101,7 @@ export function engineAnalysisReport(
     nodes: success.nodes,
     principalVariation: success.principalVariation.map(engineSquare),
     exact: success.exact,
+    ...(first.winRate === undefined ? {} : { winRate: first.winRate }),
     lines: [first, ...lines.slice(1)],
     engineVersion: success.engineVersion,
     apiVersion: success.apiVersion,

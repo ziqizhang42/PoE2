@@ -49,7 +49,36 @@ function point(
   return { kind: "search", ply, report };
 }
 
+/** An MCTS search's point: its win rate, over a rough margin from random games. */
+function mctsPoint(ply: number, winRate: number, bestMove: string): GameAnalysisPoint {
+  const searched = point(ply, 9, bestMove);
+  if (searched.kind !== "search") {
+    throw new TypeError("A search point was expected.");
+  }
+  const [first] = searched.report.lines;
+  return {
+    kind: "search",
+    ply,
+    report: {
+      ...searched.report,
+      winRate,
+      lines: [{ ...first, winRate, visits: 50_000 }],
+    },
+  };
+}
+
 describe("game analysis model", () => {
+  it("reads MCTS points as win rates, and leaves out each search's values from the other", () => {
+    const points = [
+      mctsPoint(0, 0.62, "d4"),
+      point(1, -3, "e4"),
+      { kind: "terminal", ply: 2, evaluationHalfPoints: -1 } as const,
+    ];
+
+    expect(evaluationsThrough(points, 2, "winRate")).toEqual([12, null, -50]);
+    expect(evaluationsThrough(points, 2)).toEqual([null, -3, -1]);
+  });
+
   it("keeps sparse results indexed by replay ply", () => {
     const points = [point(0, -3, "d4"), null, point(2, 5, "e4")];
 
@@ -92,8 +121,8 @@ describe("game analysis model", () => {
     const playerOne = assessMove([point(0, 5, "c3"), point(1, 1, "a1")], moves, 1);
     const playerTwo = assessMove([null, point(1, 1, "a1"), point(2, 5, "e4")], moves, 2);
 
-    expect(playerOne).toMatchObject({ mover: 1, engineChoice: false, lossHalfPoints: 4 });
-    expect(playerTwo).toMatchObject({ mover: 2, engineChoice: true, lossHalfPoints: 4 });
+    expect(playerOne).toMatchObject({ mover: 1, engineChoice: false, loss: 4 });
+    expect(playerTwo).toMatchObject({ mover: 2, engineChoice: true, loss: 4 });
   });
 
   it("recognizes every symmetric placement in the first ranked group as an engine choice", () => {
@@ -109,6 +138,6 @@ describe("game analysis model", () => {
   it("clamps apparent search-depth gains instead of reporting a negative move cost", () => {
     const assessment = assessMove([point(0, 1, "d4"), point(1, 3, "a1")], [square("d4")], 1);
 
-    expect(assessment).toMatchObject({ engineChoice: true, lossHalfPoints: 0 });
+    expect(assessment).toMatchObject({ engineChoice: true, loss: 0 });
   });
 });

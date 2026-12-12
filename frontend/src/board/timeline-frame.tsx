@@ -36,7 +36,7 @@ export function TimelineFrame({
               }`}
               style={{ top: heightOf(value, scale) }}
             >
-              {formatHalfPoints(value)}
+              {(scale.formatTick ?? formatHalfPoints)(value)}
             </span>
           ))}
         </div>

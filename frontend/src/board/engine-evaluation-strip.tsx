@@ -1,12 +1,13 @@
-import { describeEngineEvaluations } from "./engine-evaluation.ts";
+import { describeEngineEvaluations, winShare, type EngineUnit } from "./engine-evaluation.ts";
 import { LineTimeline } from "./line-timeline.tsx";
 import { DEFAULT_TIMELINE_LOOK, type TimelineLook } from "./timeline-chart.ts";
 import { TimelineBar, TimelineFrame } from "./timeline-frame.tsx";
-import { depthOf, timelineScale } from "./timeline-scale.ts";
+import { depthOf, timelineScale, type TimelineScale } from "./timeline-scale.ts";
 
 type EngineEvaluationStripProps = {
-  /** Signed half-points normalized to Player 1, indexed by line ply. */
+  /** Signed for Player 1, in `unit`, indexed by line ply. */
   evaluations: readonly (number | null)[];
+  unit?: EngineUnit;
   currentPly: number;
   finalPly: number;
   /** Last ply on the horizontal axis. */
@@ -20,6 +21,7 @@ type EngineEvaluationStripProps = {
  */
 export function EngineEvaluationStrip({
   evaluations,
+  unit = "halfPoints",
   currentPly,
   finalPly,
   axisFinalPly,
@@ -29,8 +31,11 @@ export function EngineEvaluationStrip({
   const drawn = Array.from({ length: renderedFinalPly + 1 }, (_unused, ply) =>
     ply <= finalPly ? (evaluations[ply] ?? null) : null,
   );
-  const scale = timelineScale(drawn.filter(isEvaluation), { withZero: look.chart === "bars" });
-  const label = describeEngineEvaluations(evaluations, currentPly, finalPly);
+  const scale =
+    unit === "winRate"
+      ? WIN_RATE_SCALE
+      : timelineScale(drawn.filter(isEvaluation), { withZero: look.chart === "bars" });
+  const label = describeEngineEvaluations(evaluations, currentPly, finalPly, unit);
 
   if (look.chart === "line") {
     return (
@@ -67,6 +72,18 @@ export function EngineEvaluationStrip({
     </TimelineFrame>
   );
 }
+
+/**
+ * Win rates always span the whole range, so a sure win sits at the edge: the
+ * leader's chance from 100% for Player 1 at the top, through an even 50%, to
+ * 100% for Player 2 at the bottom.
+ */
+const WIN_RATE_SCALE: TimelineScale = {
+  low: -50,
+  high: 50,
+  ticks: [50, 25, 0, -25, -50],
+  formatTick: (lead) => String(winShare(lead)),
+};
 
 function isEvaluation(value: number | null): value is number {
   return value !== null;

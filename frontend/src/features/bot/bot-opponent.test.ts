@@ -40,7 +40,7 @@ describe("the bot's strength", () => {
   it("is described by its search and limit, or as perfect on a solved board", () => {
     const opponent = { search: "mcts", limit: { kind: "nodes", nodes: 100_000 } } as const;
 
-    expect(describeOpponent(opponent, 7)).toBe("MCTS, 100,000 simulations per move");
+    expect(describeOpponent(opponent, 7)).toBe("MCTS, 100,000 playouts per move");
     expect(describeOpponent({ search: "minimax", limit: { kind: "time", timeMs: 500 } }, 7)).toBe(
       "Minimax, 0.5 seconds per move",
     );

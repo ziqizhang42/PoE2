@@ -22,14 +22,14 @@ export function EngineSettingsProvider({
   const [settings, setSettings] = useState<EngineSettings>(
     () => settingsStorage.read() ?? DEFAULT_ENGINE_SETTINGS,
   );
-  const { threads, hashMb } = settings;
+  const { threads, hashMb, search } = settings;
 
   // A layout effect: searches start in children's effects or event handlers,
   // and a child's effect runs before its parent's, so a plain effect here would
   // let the first search create an engine with the defaults, only to end it.
   useLayoutEffect(() => {
-    engine.configure({ threads, hashMb });
-  }, [engine, hashMb, threads]);
+    engine.configure({ threads, hashMb, search });
+  }, [engine, hashMb, search, threads]);
 
   const saveSettings = useCallback(
     (next: EngineSettings) => {

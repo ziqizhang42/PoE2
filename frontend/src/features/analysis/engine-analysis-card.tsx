@@ -83,7 +83,9 @@ export function EngineAnalysisCard({
 }
 
 function settingsSummary(settings: EngineSettings): string {
-  const live = formatAnalysisLimit(liveAnalysisLimit(settings), "short");
-  const game = formatAnalysisLimit(gameAnalysisLimit(settings), "short");
-  return `${String(settings.candidateCount)} ${settings.candidateCount === 1 ? "line" : "lines"} · Live ${live} · Game ${game}/move`;
+  const live = formatAnalysisLimit(liveAnalysisLimit(settings), "short", settings.search);
+  const game = formatAnalysisLimit(gameAnalysisLimit(settings), "short", settings.search);
+  // Minimax is the usual search, so only MCTS is named.
+  const search = settings.search === "mcts" ? "MCTS · " : "";
+  return `${search}${String(settings.candidateCount)} ${settings.candidateCount === 1 ? "line" : "lines"} · Live ${live} · Game ${game}/move`;
 }

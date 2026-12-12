@@ -80,6 +80,13 @@ describe("engine analysis cache", () => {
     });
   });
 
+  it("keeps minimax and MCTS results apart, though the position is the same", () => {
+    cacheEngineAnalysisResult(V, [], FAST, report(10_000, 3), 100);
+
+    expect(readCachedEngineAnalysis(V, [], { ...FAST, search: "mcts" }, 101)).toBeNull();
+    expect(readCachedEngineAnalysis(V, [], { ...FAST, search: "minimax" }, 101)).not.toBeNull();
+  });
+
   it("keeps each board and handicap apart, though the moves read the same", () => {
     cacheEngineAnalysisResult(V, [], FAST, report(10_000, 3), 100);
 

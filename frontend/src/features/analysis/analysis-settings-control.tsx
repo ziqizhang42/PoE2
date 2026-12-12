@@ -1,6 +1,7 @@
 import {
   threadSupport as browserThreadSupport,
   type NoThreadsCode,
+  type Search,
   type ThreadSupport,
 } from "@poe2/engine-wasm";
 import { useId, useState, useSyncExternalStore } from "react";
@@ -15,6 +16,7 @@ import { browserEngineClient, type BrowserEngineClient } from "./browser-engine-
 import {
   ANALYSIS_LIMIT_KINDS,
   ANALYSIS_NODE_CHOICES,
+  ANALYSIS_SEARCHES,
   ANALYSIS_TIME_CHOICES,
   analysisLimit,
   analysisNodesAt,
@@ -60,6 +62,8 @@ export function AnalysisSettingsDialog({
   readonly engine?: LoadedEngineSource;
 }) {
   const titleId = useId();
+  const searchName = useId();
+  const searchNoteId = useId();
   const candidateId = useId();
   const candidateDescriptionId = useId();
   const [draft, setDraft] = useState(settings);
@@ -93,6 +97,34 @@ export function AnalysisSettingsDialog({
         <div className="mt-6 grid gap-3">
           <section className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
             <div>
+              <h3 className="font-display text-sm font-semibold text-ink">Search</h3>
+              <p id={searchNoteId} className="mt-1 text-xs leading-relaxed text-ink-3">
+                {SEARCH_NOTES[draft.search]}
+              </p>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label="Search"
+              aria-describedby={searchNoteId}
+              className="inline-flex shrink-0 gap-1 rounded-full border border-line bg-surface p-1"
+            >
+              {ANALYSIS_SEARCHES.map((search) => (
+                <ToggleChip
+                  key={search}
+                  type="radio"
+                  size="sm"
+                  name={searchName}
+                  label={SEARCH_LABELS[search]}
+                  checked={draft.search === search}
+                  onChange={() => {
+                    setDraft({ ...draft, search });
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+          <section className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
+            <div>
               <label htmlFor={candidateId} className="font-display text-sm font-semibold text-ink">
                 Candidate lines
               </label>
@@ -121,6 +153,7 @@ export function AnalysisSettingsDialog({
           </section>
           <AnalysisLimitSlider
             label="Live analysis"
+            search={draft.search}
             kind={draft.liveAnalysisBy}
             timeMs={draft.liveAnalysisTimeMs}
             nodes={draft.liveAnalysisNodes}
@@ -136,6 +169,7 @@ export function AnalysisSettingsDialog({
           />
           <AnalysisLimitSlider
             label="Game analysis per move"
+            search={draft.search}
             kind={draft.gameAnalysisBy}
             timeMs={draft.gameAnalysisTimeMs}
             nodes={draft.gameAnalysisNodes}
@@ -152,6 +186,7 @@ export function AnalysisSettingsDialog({
           />
           <ThreadsSlider
             value={threads}
+            search={draft.search}
             support={support}
             onChange={(next) => {
               setDraft({ ...draft, threads: next });
@@ -224,7 +259,12 @@ function RestartEngineButton({ onRestart }: { readonly onRestart: () => void }) 
   );
 }
 
-const LIMIT_KIND_LABELS: Record<AnalysisLimitKind, string> = { time: "Time", nodes: "Nodes" };
+const SEARCH_LABELS: Record<Search, string> = { minimax: "Minimax", mcts: "MCTS" };
+
+const SEARCH_NOTES: Record<Search, string> = {
+  minimax: "Values a move by the points it wins.",
+  mcts: "Values a move by its chance to win, from random games.",
+};
 
 const FIRST_NODES: AnalysisNodes = ANALYSIS_NODE_CHOICES[0];
 const LAST_NODES: AnalysisNodes = ANALYSIS_NODE_CHOICES[ANALYSIS_NODE_CHOICES.length - 1]!;
@@ -232,6 +272,7 @@ const LAST_NODES: AnalysisNodes = ANALYSIS_NODE_CHOICES[ANALYSIS_NODE_CHOICES.le
 /** A search's limit: a time or a node count, each with its own stops. */
 function AnalysisLimitSlider({
   label,
+  search,
   kind,
   timeMs,
   nodes,
@@ -241,6 +282,7 @@ function AnalysisLimitSlider({
   onNodesChange,
 }: {
   readonly label: string;
+  readonly search: Search;
   readonly kind: AnalysisLimitKind;
   readonly timeMs: AnalysisTimeMs;
   readonly nodes: AnalysisNodes;
@@ -254,7 +296,7 @@ function AnalysisLimitSlider({
   const short =
     limit.kind === "time" && limit.timeMs === MAX_ANALYSIS_TIME_MS
       ? formatAnalysisLimit(limit)
-      : formatAnalysisLimit(limit, "short");
+      : formatAnalysisLimit(limit, "short", search);
   const visible = (text: string) => `${text}${perMove ? " / move" : ""}`;
   const byTime = kind === "time";
 
@@ -273,7 +315,7 @@ function AnalysisLimitSlider({
               type="radio"
               size="sm"
               name={kindName}
-              label={LIMIT_KIND_LABELS[choice]}
+              label={choice === "time" ? "Time" : search === "mcts" ? "Playouts" : "Nodes"}
               checked={kind === choice}
               onChange={() => {
                 onKindChange(choice);
@@ -282,17 +324,17 @@ function AnalysisLimitSlider({
           ))}
         </div>
       }
-      {...(byTime ? {} : { note: "Searches on one thread." })}
+      {...(byTime || search === "mcts" ? {} : { note: "Searches on one thread." })}
       index={byTime ? analysisTimeIndex(timeMs) : analysisNodesIndex(nodes)}
       maximum={(byTime ? ANALYSIS_TIME_CHOICES : ANALYSIS_NODE_CHOICES).length - 1}
       visibleValue={visible(short)}
-      accessibleValue={`${formatAnalysisLimit(limit)}${perMove ? " per move" : ""}`}
+      accessibleValue={`${formatAnalysisLimit(limit, "long", search)}${perMove ? " per move" : ""}`}
       ends={
         byTime
           ? ["1 sec", visible("12 hours")]
           : [
-              formatAnalysisNodes(FIRST_NODES, "short"),
-              visible(formatAnalysisNodes(LAST_NODES, "short")),
+              formatAnalysisNodes(FIRST_NODES, "short", search),
+              visible(formatAnalysisNodes(LAST_NODES, "short", search)),
             ]
       }
       onChange={(index) => {
@@ -316,10 +358,12 @@ const NO_THREADS_NOTES: Record<NoThreadsCode, string> = {
 
 function ThreadsSlider({
   value,
+  search,
   support,
   onChange,
 }: {
   readonly value: number;
+  readonly search: Search;
   readonly support: ThreadSupport;
   readonly onChange: (threads: number) => void;
 }) {
@@ -344,7 +388,11 @@ function ThreadsSlider({
   return (
     <StepSlider
       label={label}
-      note="More threads search 7×7 faster. 3×3 and 5×5 always use one."
+      note={
+        search === "mcts"
+          ? "For minimax. MCTS and 3×3 and 5×5 always use one."
+          : "More threads search 7×7 faster. 3×3 and 5×5 always use one."
+      }
       index={value - 1}
       maximum={max - 1}
       visibleValue={formatThreads(value)}

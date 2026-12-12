@@ -221,7 +221,7 @@ function OpponentFields({
       ? "Time per move"
       : opponent.search === "minimax"
         ? "Positions per move"
-        : "Simulations per move";
+        : "Playouts per move";
 
   return (
     <div className="grid gap-4">

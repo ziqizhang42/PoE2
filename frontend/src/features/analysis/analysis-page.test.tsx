@@ -12,7 +12,7 @@ import {
 } from "../../test/fakes.ts";
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
-import { ANALYSIS_TIME_CHOICES } from "./analysis-settings.ts";
+import { ANALYSIS_TIME_CHOICES, DEFAULT_ENGINE_SETTINGS } from "./analysis-settings.ts";
 
 function runtime() {
   return createTestRuntime({
@@ -217,6 +217,50 @@ describe("analysis page", () => {
       expect(document.querySelector(".engine-candidate-rank[data-engine-rank]")).toHaveTextContent(
         "1",
       );
+    } finally {
+      restoreWorker();
+    }
+  });
+
+  it("searches by MCTS once chosen, and shows its win rate as the position's value", async () => {
+    window.localStorage.setItem(
+      "poe2-engine-settings",
+      JSON.stringify({ ...DEFAULT_ENGINE_SETTINGS, search: "mcts" }),
+    );
+    const restoreWorker = installEngineWorkerProbe();
+
+    try {
+      await openAnalysis("/analysis?moves=d4,a1");
+      await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(1);
+      });
+      const worker = EngineWorkerProbe.instances[0];
+      const command = worker?.posted[0];
+      if (worker === undefined || command === undefined) {
+        throw new Error("The engine Worker did not receive an analysis request.");
+      }
+      expect(command.engine.search).toBe("mcts");
+
+      const success = engineSuccess("e4", 9);
+      act(() => {
+        worker.emit({ type: "started", requestId: command.requestId });
+        worker.emit({
+          type: "result",
+          requestId: command.requestId,
+          response: {
+            ...success,
+            lines: [{ ...success.lines[0]!, winRate: 0.62, visits: 50_000 }],
+          },
+        });
+      });
+
+      expect(await screen.findByText("to win")).toBeInTheDocument();
+      expect(screen.getAllByText("62%").length).toBeGreaterThan(0);
+      expect(
+        screen.getByRole("img", { name: /Engine evaluation after each move/u }),
+      ).toHaveAccessibleName(/engine win rate 62% for blue/u);
+      expect(screen.getByText(/^MCTS · 1 line/u)).toBeInTheDocument();
     } finally {
       restoreWorker();
     }
