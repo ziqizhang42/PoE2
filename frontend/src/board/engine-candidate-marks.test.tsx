@@ -108,8 +108,38 @@ describe("EngineCandidateMarks", () => {
     expect(best).toHaveTextContent("62850K");
     expect(best).toHaveClass("text-pen-1-text");
     const second = view.container.querySelector('[data-engine-rank="2"]');
-    expect(second).toHaveTextContent("6027.5K");
+    expect(second).toHaveTextContent("4027.5K");
     expect(second).toHaveClass("text-pen-2-text");
+  });
+
+  it("writes the evaluations for the viewer, keeping each player's colour", () => {
+    const view = render(
+      <EngineCandidateMarks
+        size={7}
+        groups={[
+          { rank: 1, squares: [square("d4")], evaluationHalfPoints: -3 },
+          {
+            rank: 2,
+            squares: [square("c3")],
+            evaluationHalfPoints: 2,
+            winRate: 0.62,
+            visits: 850_000,
+          },
+        ]}
+        selectedRank={1}
+        rootPlayer={2}
+        marks="ghost"
+        evaluations
+        viewer={2}
+      />,
+    );
+
+    const margin = view.container.querySelector('[data-engine-rank="1"]');
+    expect(margin).toHaveTextContent("+1½");
+    expect(margin).toHaveClass("text-pen-2-text");
+    const winRate = view.container.querySelector('[data-engine-rank="2"]');
+    expect(winRate).toHaveTextContent("38850K");
+    expect(winRate).toHaveClass("text-pen-1-text");
   });
 
   it("keeps the rank in a corner badge, which has no room for an evaluation", () => {

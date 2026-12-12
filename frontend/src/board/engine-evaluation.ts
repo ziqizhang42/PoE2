@@ -1,3 +1,5 @@
+import type { Player } from "@poe2/rules";
+
 import { formatHalfPoints } from "./half-points.ts";
 
 /**
@@ -13,16 +15,24 @@ export function winRateLead(winRate: number): number {
   return (winRate - 0.5) * 100;
 }
 
+/** A value signed for Player 1, as `viewer` sees it: plus is good for them. */
+export function valueFor(value: number, viewer: Player): number {
+  return viewer === 1 ? value : -value;
+}
+
 /**
- * The leading side's chance of winning, in whole percent, at most two digits:
- * 50 to 99, or 100 only when the win is certain.
+ * `viewer`'s chance of winning, in whole percent, at most two digits: 1 to 99,
+ * or 0 and 100 only when the game is decided.
  */
-export function winShare(lead: number): number {
-  const share = 50 + Math.abs(lead);
-  if (share >= 100) {
+export function winChance(lead: number, viewer: Player = 1): number {
+  const chance = 50 + valueFor(lead, viewer);
+  if (chance >= 100) {
     return 100;
   }
-  return Math.min(99, Math.round(share));
+  if (chance <= 0) {
+    return 0;
+  }
+  return Math.min(99, Math.max(1, Math.round(chance)));
 }
 
 /** A finished game's value: its margin, or a certain win, loss or draw. */
@@ -30,9 +40,14 @@ export function terminalValue(marginHalfPoints: number, unit: EngineUnit): numbe
   return unit === "winRate" ? Math.sign(marginHalfPoints) * 50 : marginHalfPoints;
 }
 
-/** "+2" in half points; "62%" as the leading side's chance of winning. */
-export function formatEngineValue(value: number, unit: EngineUnit): string {
-  return unit === "winRate" ? `${String(winShare(value))}%` : formatEngineEvaluation(value);
+/**
+ * A value signed for Player 1, written for `viewer`: "+2" in half points when
+ * they lead by a point, "62%" as their chance of winning.
+ */
+export function formatEngineValue(value: number, unit: EngineUnit, viewer: Player = 1): string {
+  return unit === "winRate"
+    ? `${String(winChance(value, viewer))}%`
+    : formatEngineEvaluation(valueFor(value, viewer));
 }
 
 /** What a move gives up: "½" in half points, "4%" of a chance to win. */
@@ -40,7 +55,7 @@ export function formatEngineLoss(loss: number, unit: EngineUnit): string {
   return unit === "winRate" ? `${String(Math.round(loss))}%` : formatHalfPoints(loss);
 }
 
-/** Engine scores are always normalized to the blue side (Player 1). */
+/** "+2" or "−½": a signed value in half points, as given. */
 export function formatEngineEvaluation(evaluationHalfPoints: number): string {
   if (evaluationHalfPoints === 0) {
     return "0";
@@ -63,10 +78,13 @@ export function engineEvaluationValueText(
   currentPly: number,
   finalPly: number,
   unit: EngineUnit = "halfPoints",
+  viewer: Player = 1,
 ): string {
   const evaluation = evaluations[currentPly] ?? null;
   const standing =
-    evaluation === null ? "engine evaluation not available" : describeEvaluation(evaluation, unit);
+    evaluation === null
+      ? "engine evaluation not available"
+      : describeEvaluation(evaluation, unit, viewer);
   return `Ply ${String(currentPly)} of ${String(finalPly)}, ${standing}`;
 }
 
@@ -75,24 +93,35 @@ export function describeEngineEvaluations(
   currentPly: number,
   finalPly: number,
   unit: EngineUnit = "halfPoints",
+  viewer: Player = 1,
 ): string {
   const count = evaluations.slice(0, finalPly + 1).filter(isEvaluation).length;
-  const position = engineEvaluationValueText(evaluations, currentPly, finalPly, unit);
+  const position = engineEvaluationValueText(evaluations, currentPly, finalPly, unit, viewer);
   return `Engine evaluation after each move. ${position}. ${String(count)} of ${String(
     finalPly + 1,
   )} positions analyzed.`;
 }
 
-function describeEvaluation(evaluation: number, unit: EngineUnit): string {
+/** "engine win rate 38% for blue"; "engine evaluation +2 for orange, advantage orange". */
+function describeEvaluation(evaluation: number, unit: EngineUnit, viewer: Player): string {
   if (evaluation === 0) {
     return unit === "winRate"
       ? "engine win rate 50%, an even position"
       : "engine evaluation 0, an even position";
   }
-  const side = evaluation > 0 ? "blue" : "orange";
-  return unit === "winRate"
-    ? `engine win rate ${formatEngineValue(evaluation, unit)} for ${side}`
-    : `engine evaluation ${formatEngineEvaluation(evaluation)}, advantage ${side}`;
+  const viewerSide = sideName(viewer);
+  if (unit === "winRate") {
+    return `engine win rate ${formatEngineValue(evaluation, unit, viewer)} for ${viewerSide}`;
+  }
+  // Values for Player 1 have always read this way; another viewer is named.
+  const forViewer = viewer === 1 ? "" : ` for ${viewerSide}`;
+  return `engine evaluation ${formatEngineValue(evaluation, unit, viewer)}${forViewer}, advantage ${sideName(
+    evaluation > 0 ? 1 : 2,
+  )}`;
+}
+
+function sideName(player: Player): string {
+  return player === 1 ? "blue" : "orange";
 }
 
 function isEvaluation(value: number | null): value is number {

@@ -1,4 +1,5 @@
 import type { Search } from "@poe2/engine-wasm";
+import type { Player } from "@poe2/rules";
 
 import type { EngineUnit } from "../../board/engine-evaluation.ts";
 import { localKeyValueStore, type KeyValueStore } from "../../theme/theme.ts";
@@ -12,6 +13,25 @@ export const ANALYSIS_SEARCHES: readonly Search[] = ["minimax", "mcts"];
 
 export function isAnalysisSearch(value: unknown): value is Search {
   return ANALYSIS_SEARCHES.some((search) => search === value);
+}
+
+/**
+ * Whose side the engine's numbers take: always Player 1's, so plus means
+ * Player 1 leads, or the side to move's, so plus means the player about to
+ * move leads. Values are kept for Player 1 either way; only their display
+ * turns.
+ */
+export type ValuePerspective = "playerOne" | "sideToMove";
+
+export const VALUE_PERSPECTIVES: readonly ValuePerspective[] = ["playerOne", "sideToMove"];
+
+export function isValuePerspective(value: unknown): value is ValuePerspective {
+  return VALUE_PERSPECTIVES.some((perspective) => perspective === value);
+}
+
+/** The player whose side the numbers take, in a position where `toMove` moves next. */
+export function viewerOf(perspective: ValuePerspective, toMove: Player): Player {
+  return perspective === "sideToMove" ? toMove : 1;
 }
 
 /** What the values of a search on this board count. */
@@ -89,6 +109,7 @@ export const MAX_ENGINE_THREADS = 256;
  */
 export interface EngineSettings {
   readonly search: Search;
+  readonly perspective: ValuePerspective;
   readonly candidateCount: CandidateCount;
   readonly liveAnalysisBy: AnalysisLimitKind;
   readonly liveAnalysisTimeMs: AnalysisTimeMs;
@@ -118,6 +139,7 @@ export interface PositionAnalysisSettings {
 
 export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   search: "minimax",
+  perspective: "playerOne",
   candidateCount: 1,
   liveAnalysisBy: "time",
   liveAnalysisTimeMs: 1_000,
@@ -277,6 +299,7 @@ function readEngineSettings(value: unknown): EngineSettings | null {
   const candidate = value as Partial<EngineSettings>;
   // Settings saved before a field existed take its default.
   const search = candidate.search ?? DEFAULT_ENGINE_SETTINGS.search;
+  const perspective = candidate.perspective ?? DEFAULT_ENGINE_SETTINGS.perspective;
   const candidateCount = candidate.candidateCount ?? DEFAULT_ENGINE_SETTINGS.candidateCount;
   const threads = candidate.threads ?? DEFAULT_ENGINE_SETTINGS.threads;
   const hashMb = candidate.hashMb ?? DEFAULT_ENGINE_SETTINGS.hashMb;
@@ -288,6 +311,7 @@ function readEngineSettings(value: unknown): EngineSettings | null {
     candidate.gameAnalysisNodes ?? DEFAULT_ENGINE_SETTINGS.gameAnalysisNodes;
   if (
     !isAnalysisSearch(search) ||
+    !isValuePerspective(perspective) ||
     !isCandidateCount(candidateCount) ||
     !isAnalysisLimitKind(liveAnalysisBy) ||
     !isAnalysisTimeMs(candidate.liveAnalysisTimeMs) ||
@@ -302,6 +326,7 @@ function readEngineSettings(value: unknown): EngineSettings | null {
   }
   return {
     search,
+    perspective,
     candidateCount,
     liveAnalysisBy,
     liveAnalysisTimeMs: candidate.liveAnalysisTimeMs,

@@ -40,7 +40,12 @@ import { AnalysisBoard } from "./analysis-board.tsx";
 import { AnalysisControls } from "./analysis-controls.tsx";
 import { AnalysisReadout } from "./analysis-readout.tsx";
 import { BoardSettingsDialog } from "./board-settings-dialog.tsx";
-import { analysisLimit, engineUnit, positionAnalysisSettings } from "./analysis-settings.ts";
+import {
+  analysisLimit,
+  engineUnit,
+  positionAnalysisSettings,
+  viewerOf,
+} from "./analysis-settings.ts";
 import { useEngineSettings } from "./engine-settings-context.ts";
 import {
   candidateLineAt,
@@ -143,6 +148,7 @@ function AnalysisRoom(props: {
     report === null ? selectedRank : candidateLineAt(report, selectedRank).rank;
   const candidateGroups = candidatePlacementGroups(report);
   const unit = engineUnit(settings.search, variant.boardSize);
+  const viewer = viewerOf(settings.perspective, player);
   // Only the reports of the search chosen now, whose values are comparable.
   const searchedEvaluations = engine.reports.map((known) =>
     known === null ? null : reportValue(known, unit),
@@ -255,6 +261,7 @@ function AnalysisRoom(props: {
             candidateGroups={candidateGroups}
             selectedRank={visibleSelectedRank}
             onPlay={control.play}
+            viewer={viewer}
           />
 
           <div
@@ -270,6 +277,7 @@ function AnalysisRoom(props: {
               completeScoreTimeline
               evaluations={hasEngineEvaluations ? engineEvaluations : null}
               evaluationUnit={unit}
+              evaluationViewer={viewer}
               onSeek={control.seek}
               look={look}
             />
@@ -295,6 +303,7 @@ function AnalysisRoom(props: {
         <AnalysisReadout
           state={shownEngineState}
           rootPlayer={player}
+          viewer={viewer}
           rootGame={game}
           selectedRank={visibleSelectedRank}
           onSelectLine={setSelectedRank}

@@ -7,6 +7,7 @@ import {
   sideToMove,
   squareIndex,
   type Game,
+  type Player,
   type Square,
 } from "@poe2/rules";
 
@@ -39,11 +40,14 @@ export function AnalysisBoard({
   candidateGroups,
   selectedRank,
   onPlay,
+  viewer = 1,
 }: {
   readonly game: Game;
   readonly candidateGroups: readonly CandidatePlacementGroup[];
   readonly selectedRank: number;
   readonly onPlay: (square: Square) => void;
+  /** Whose side the candidates' evaluations are written for. */
+  readonly viewer?: Player;
 }) {
   const player = sideToMove(game);
   const finished = isGameOver(game);
@@ -78,6 +82,7 @@ export function AnalysisBoard({
             rootPlayer={player}
             marks={candidateMarks}
             evaluations={candidateEvaluations}
+            viewer={viewer}
           />
         </>
       }

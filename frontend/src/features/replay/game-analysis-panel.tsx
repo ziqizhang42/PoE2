@@ -7,7 +7,7 @@ import {
   type EngineUnit,
 } from "../../board/engine-evaluation.ts";
 import { NOTE } from "../../ui/classes.ts";
-import { EngineReport } from "../analysis/analysis-readout.tsx";
+import { EngineReport, ValueFor } from "../analysis/analysis-readout.tsx";
 import { ENGINE_UNSUPPORTED_MESSAGE } from "../analysis/engine-support.ts";
 import {
   EngineAnalysisCard,
@@ -25,11 +25,14 @@ export function GameAnalysisPanel({
   onPlayLine,
   controls,
   unit = "halfPoints",
+  viewer = 1,
 }: {
   readonly state: GameAnalysisState;
   readonly ply: number;
   /** What a finished game's value is shown in: its margin, or a certain win. */
   readonly unit?: EngineUnit;
+  /** Whose side the values are written for. */
+  readonly viewer?: Player;
   readonly rootPlayer: Player;
   /** The position at `ply`; with it, hovering a line's move previews its board. */
   readonly rootGame?: Game;
@@ -65,11 +68,13 @@ export function GameAnalysisPanel({
               <TerminalEvaluation
                 value={terminalValue(point.evaluationHalfPoints, unit)}
                 unit={unit}
+                viewer={viewer}
               />
             ) : (
               <EngineReport
                 report={point.report}
                 rootPlayer={rootPlayer}
+                viewer={viewer}
                 {...(rootGame === undefined ? {} : { rootGame })}
                 selectedRank={selectedRank}
                 onSelectLine={onSelectLine}
@@ -87,9 +92,11 @@ export function GameAnalysisPanel({
 function TerminalEvaluation({
   value,
   unit,
+  viewer,
 }: {
   readonly value: number;
   readonly unit: EngineUnit;
+  readonly viewer: Player;
 }) {
   return (
     <p
@@ -97,7 +104,8 @@ function TerminalEvaluation({
         value,
       )}`}
     >
-      {formatEngineValue(value, unit)}
+      {formatEngineValue(value, unit, viewer)}
+      <ValueFor viewer={viewer} mcts={unit === "winRate"} />
     </p>
   );
 }

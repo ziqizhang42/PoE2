@@ -17,6 +17,7 @@ import {
   liveAnalysisLimit,
   MAX_ANALYSIS_TIME_MS,
   positionAnalysisSettings,
+  viewerOf,
 } from "./analysis-settings.ts";
 
 function memoryStore(initial: Record<string, string> = {}): KeyValueStore & {
@@ -95,6 +96,7 @@ describe("engine settings", () => {
     const storage = browserEngineSettingsStorage(store);
     const settings = {
       search: "mcts",
+      perspective: "sideToMove",
       candidateCount: 5,
       liveAnalysisBy: "nodes",
       liveAnalysisTimeMs: MAX_ANALYSIS_TIME_MS,
@@ -110,16 +112,17 @@ describe("engine settings", () => {
 
     expect(storage.read()).toEqual(settings);
     expect(store.entries.get(ENGINE_SETTINGS_STORAGE_KEY)).toBe(
-      '{"search":"mcts","candidateCount":5,"liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
+      '{"search":"mcts","perspective":"sideToMove","candidateCount":5,"liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
     );
 
-    // Saved before the search, candidate count, node limits, threads and table were settings.
+    // Saved before the search, perspective, candidate count, node limits, threads and table were settings.
     store.entries.set(
       ENGINE_SETTINGS_STORAGE_KEY,
       '{"liveAnalysisTimeMs":5000,"gameAnalysisTimeMs":20000}',
     );
     expect(storage.read()).toEqual({
       search: "minimax",
+      perspective: "playerOne",
       candidateCount: 1,
       liveAnalysisBy: "time",
       liveAnalysisTimeMs: 5_000,
@@ -133,6 +136,7 @@ describe("engine settings", () => {
 
     for (const unsupported of [
       '"search":"alphabeta"',
+      '"perspective":"playerTwo"',
       '"candidateCount":6',
       '"liveAnalysisBy":"depth"',
       '"gameAnalysisBy":"nodes","gameAnalysisNodes":5000',
@@ -149,6 +153,13 @@ describe("engine settings", () => {
       );
       expect(storage.read()).toBeNull();
     }
+  });
+
+  it("shows values for Player 1, or for whichever player is to move", () => {
+    expect(DEFAULT_ENGINE_SETTINGS.perspective).toBe("playerOne");
+    expect(viewerOf("playerOne", 2)).toBe(1);
+    expect(viewerOf("sideToMove", 1)).toBe(1);
+    expect(viewerOf("sideToMove", 2)).toBe(2);
   });
 
   it("counts the memory a 7×7 engine takes as the package documents it", () => {

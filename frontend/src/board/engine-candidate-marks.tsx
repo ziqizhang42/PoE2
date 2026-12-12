@@ -3,9 +3,9 @@ import type { Player } from "@poe2/rules";
 import { filesOf, gridColumns, gridRows, ranksOf } from "./board-model.ts";
 import {
   engineEvaluationToneClass,
-  formatEngineEvaluation,
+  formatEngineValue,
+  winChance,
   winRateLead,
-  winShare,
 } from "./engine-evaluation.ts";
 import {
   candidateAt,
@@ -32,9 +32,9 @@ const PLAYOUTS = new Intl.NumberFormat("en", { notation: "compact", maximumFract
 
 /**
  * Numbered root-move markers; symmetric placements intentionally share a rank.
- * A ghost piece can show its line's evaluation instead of the rank, coloured
- * for the player it favours: with MCTS, that player's chance of winning in two
- * digits, over the move's playouts.
+ * A ghost piece can show its line's evaluation instead of the rank, for
+ * `viewer` and coloured for the player it favours: with MCTS, the viewer's
+ * chance of winning in two digits, over the move's playouts.
  */
 export function EngineCandidateMarks({
   size,
@@ -43,6 +43,7 @@ export function EngineCandidateMarks({
   rootPlayer,
   marks = DEFAULT_CANDIDATE_MARKS,
   evaluations = false,
+  viewer = 1,
 }: {
   readonly size: number;
   readonly groups: readonly CandidatePlacementGroup[];
@@ -51,6 +52,8 @@ export function EngineCandidateMarks({
   readonly marks?: CandidateMarks;
   /** Whether a ghost piece shows its evaluation instead of its rank. */
   readonly evaluations?: boolean;
+  /** Whose side the evaluations are written for. */
+  readonly viewer?: Player;
 }) {
   if (groups.length === 0) {
     return null;
@@ -80,6 +83,7 @@ export function EngineCandidateMarks({
                     rootPlayer={rootPlayer}
                     marks={marks}
                     evaluations={evaluations}
+                    viewer={viewer}
                   />
                 )}
               </span>
@@ -97,12 +101,14 @@ function CandidateMark({
   rootPlayer,
   marks,
   evaluations,
+  viewer,
 }: {
   readonly group: CandidatePlacementGroup;
   readonly selected: boolean;
   readonly rootPlayer: Player;
   readonly marks: CandidateMarks;
   readonly evaluations: boolean;
+  readonly viewer: Player;
 }) {
   const evaluation = marks === "ghost" && evaluations ? (group.evaluationHalfPoints ?? null) : null;
   const shared = {
@@ -134,7 +140,7 @@ function CandidateMark({
         data-win-rate={group.winRate}
         className={`${GHOST} ${GHOST_WIN_RATE} ${engineEvaluationToneClass(lead)}`}
       >
-        <span>{winShare(lead)}</span>
+        <span>{winChance(lead, viewer)}</span>
         {group.visits === undefined ? null : (
           <span className={GHOST_PLAYOUTS}>{PLAYOUTS.format(group.visits)}</span>
         )}
@@ -147,7 +153,7 @@ function CandidateMark({
       data-evaluation={evaluation}
       className={`${GHOST} ${GHOST_EVALUATION} ${engineEvaluationToneClass(evaluation)}`}
     >
-      {formatEngineEvaluation(evaluation)}
+      {formatEngineValue(evaluation, "halfPoints", viewer)}
     </span>
   );
 }

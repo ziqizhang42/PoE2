@@ -59,21 +59,62 @@ const MCTS_REPORT: EngineAnalysisReport = {
 
 describe("analysis readout", () => {
   it("shows an MCTS search's win rates and playouts instead of margins and depth", () => {
-    render(<AnalysisReadout state={{ status: "ready", report: MCTS_REPORT }} rootPlayer={2} />);
+    render(
+      <AnalysisReadout
+        state={{ status: "ready", report: MCTS_REPORT }}
+        rootPlayer={2}
+        viewer={2}
+      />,
+    );
 
     const best = screen.getAllByText("62%");
     expect(best[0]).toHaveClass("text-pen-2-text");
-    expect(screen.getByText("to win")).toBeInTheDocument();
+    expect(screen.getByText("for Player 2 to win")).toBeInTheDocument();
     expect(screen.getByText("946,176")).toBeInTheDocument();
     expect(screen.getByText(/playouts/u)).toBeInTheDocument();
     expect(screen.queryByText(/depth/u)).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Line 1, win rate 62%, 850K playouts,.+best line/u }),
+      screen.getByRole("button", {
+        name: /Line 1, win rate 62% for Player 2, 850K playouts,.+best line/u,
+      }),
     ).toBeInTheDocument();
     // Player 2 to move gives up six points of their 62% chance.
     expect(
       screen.getByRole("button", {
-        name: /Line 2, win rate 56%, 27.5K playouts,.+estimated cost 6%/u,
+        name: /Line 2, win rate 56% for Player 2, 27.5K playouts,.+estimated cost 6%/u,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives Player 1's chance by default, whoever is to move", () => {
+    render(<AnalysisReadout state={{ status: "ready", report: MCTS_REPORT }} rootPlayer={2} />);
+
+    const best = screen.getAllByText("38%");
+    // Player 2 still leads, so the number keeps their colour.
+    expect(best[0]).toHaveClass("text-pen-2-text");
+    expect(screen.getByText("for Player 1 to win")).toBeInTheDocument();
+    // What a move costs is the same from either side.
+    expect(
+      screen.getByRole("button", {
+        name: /Line 2, win rate 44% for Player 1, 27.5K playouts,.+estimated cost 6%/u,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("turns a margin round for the side to move", () => {
+    render(
+      <AnalysisReadout state={{ status: "ready", report: REPORT }} rootPlayer={2} viewer={2} />,
+    );
+
+    const evaluations = screen.getAllByText("+3½");
+    expect(evaluations).toHaveLength(2);
+    for (const evaluation of evaluations) {
+      expect(evaluation).toHaveClass("text-pen-2-text");
+    }
+    expect(screen.getByText("for Player 2")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: /Line 2, evaluation \+1½ for Player 2, principal variation c4 b2, estimated cost 2/u,
       }),
     ).toBeInTheDocument();
   });
@@ -249,7 +290,7 @@ describe("analysis readout", () => {
 
     expect(
       screen.getByRole("button", {
-        name: /Line 2, evaluation −1½, principal variation c4 b2, estimated cost 2/u,
+        name: /Line 2, evaluation −1½ for Player 1, principal variation c4 b2, estimated cost 2/u,
       }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /Line 2/u })).toHaveClass(
@@ -266,7 +307,7 @@ describe("analysis readout", () => {
     );
     await userEvent.click(
       screen.getByRole("button", {
-        name: /Line 1, evaluation −3½, principal variation d4 c3, best line/u,
+        name: /Line 1, evaluation −3½ for Player 1, principal variation d4 c3, best line/u,
       }),
     );
     expect(onSelectLine).toHaveBeenCalledWith(1);
@@ -285,7 +326,7 @@ describe("analysis readout", () => {
 
     expect(
       screen.getByRole("button", {
-        name: /Line 2, evaluation −1½, principal variation c4, estimated cost 2/u,
+        name: /Line 2, evaluation −1½ for Player 1, principal variation c4, estimated cost 2/u,
       }).parentElement,
     ).toHaveTextContent("c4");
   });

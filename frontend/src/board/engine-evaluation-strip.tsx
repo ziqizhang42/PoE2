@@ -1,13 +1,17 @@
-import { describeEngineEvaluations, winShare, type EngineUnit } from "./engine-evaluation.ts";
+import type { Player } from "@poe2/rules";
+
+import { describeEngineEvaluations, winChance, type EngineUnit } from "./engine-evaluation.ts";
 import { LineTimeline } from "./line-timeline.tsx";
 import { DEFAULT_TIMELINE_LOOK, type TimelineLook } from "./timeline-chart.ts";
 import { TimelineBar, TimelineFrame } from "./timeline-frame.tsx";
-import { depthOf, timelineScale, type TimelineScale } from "./timeline-scale.ts";
+import { depthOf, flippedScale, timelineScale, type TimelineScale } from "./timeline-scale.ts";
 
 type EngineEvaluationStripProps = {
   /** Signed for Player 1, in `unit`, indexed by line ply. */
   evaluations: readonly (number | null)[];
   unit?: EngineUnit;
+  /** Whose side is on top, with win rates read as their chance. */
+  viewer?: Player;
   currentPly: number;
   finalPly: number;
   /** Last ply on the horizontal axis. */
@@ -17,11 +21,13 @@ type EngineEvaluationStripProps = {
 
 /**
  * Evaluation sparkline sharing the score strip's exact ply axis, on a round
- * scale fitted to the evaluations so far.
+ * scale fitted to the evaluations so far. The viewer's side is on top; the
+ * colours stay with the players.
  */
 export function EngineEvaluationStrip({
   evaluations,
   unit = "halfPoints",
+  viewer = 1,
   currentPly,
   finalPly,
   axisFinalPly,
@@ -31,11 +37,12 @@ export function EngineEvaluationStrip({
   const drawn = Array.from({ length: renderedFinalPly + 1 }, (_unused, ply) =>
     ply <= finalPly ? (evaluations[ply] ?? null) : null,
   );
-  const scale =
+  const playerOneScale =
     unit === "winRate"
-      ? WIN_RATE_SCALE
+      ? winRateScale(viewer)
       : timelineScale(drawn.filter(isEvaluation), { withZero: look.chart === "bars" });
-  const label = describeEngineEvaluations(evaluations, currentPly, finalPly, unit);
+  const scale = viewer === 1 ? playerOneScale : flippedScale(playerOneScale);
+  const label = describeEngineEvaluations(evaluations, currentPly, finalPly, unit, viewer);
 
   if (look.chart === "line") {
     return (
@@ -74,16 +81,18 @@ export function EngineEvaluationStrip({
 }
 
 /**
- * Win rates always span the whole range, so a sure win sits at the edge: the
- * leader's chance from 100% for Player 1 at the top, through an even 50%, to
- * 100% for Player 2 at the bottom.
+ * Win rates always span the whole range, so a sure win sits at the edge,
+ * marked as the viewer's chance: 100% for Player 1 at the top, through an even
+ * 50%, to 0% at the bottom, or the other way for Player 2.
  */
-const WIN_RATE_SCALE: TimelineScale = {
-  low: -50,
-  high: 50,
-  ticks: [50, 25, 0, -25, -50],
-  formatTick: (lead) => String(winShare(lead)),
-};
+function winRateScale(viewer: Player): TimelineScale {
+  return {
+    low: -50,
+    high: 50,
+    ticks: [50, 25, 0, -25, -50],
+    formatTick: (lead) => String(winChance(lead, viewer)),
+  };
+}
 
 function isEvaluation(value: number | null): value is number {
   return value !== null;

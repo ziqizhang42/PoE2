@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -152,6 +152,30 @@ describe("AnalysisSettingsDialog", () => {
       search: "mcts",
       liveAnalysisBy: "nodes",
     });
+  });
+
+  it("shows values for Player 1 by default, or for the side to move", async () => {
+    const onSave = vi.fn();
+    render(
+      <AnalysisSettingsDialog
+        settings={DEFAULT_ENGINE_SETTINGS}
+        onSave={onSave}
+        onDismiss={vi.fn()}
+        threadSupport={EIGHT_THREADS}
+      />,
+    );
+
+    const values = screen.getByRole("radiogroup", { name: "Values for" });
+    expect(within(values).getByRole("radio", { name: "Player 1" })).toBeChecked();
+    expect(values).toHaveAccessibleDescription("Numbers are Player 1's lead or chance to win.");
+
+    await userEvent.click(within(values).getByRole("radio", { name: "Side to move" }));
+
+    expect(values).toHaveAccessibleDescription(
+      "Numbers are the lead or chance to win of the player about to move.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({ ...DEFAULT_ENGINE_SETTINGS, perspective: "sideToMove" });
   });
 
   it("offers threads up to what the page allows and the table in powers of two", async () => {

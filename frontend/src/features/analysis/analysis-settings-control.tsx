@@ -35,6 +35,8 @@ import {
   type AnalysisTimeMs,
   type EngineSettings,
   type HashMb,
+  type ValuePerspective,
+  VALUE_PERSPECTIVES,
 } from "./analysis-settings.ts";
 import type { LoadedEngine } from "./engine-worker-protocol.ts";
 
@@ -64,6 +66,8 @@ export function AnalysisSettingsDialog({
   const titleId = useId();
   const searchName = useId();
   const searchNoteId = useId();
+  const perspectiveName = useId();
+  const perspectiveNoteId = useId();
   const candidateId = useId();
   const candidateDescriptionId = useId();
   const [draft, setDraft] = useState(settings);
@@ -118,6 +122,34 @@ export function AnalysisSettingsDialog({
                   checked={draft.search === search}
                   onChange={() => {
                     setDraft({ ...draft, search });
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+          <section className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
+            <div>
+              <h3 className="font-display text-sm font-semibold text-ink">Values for</h3>
+              <p id={perspectiveNoteId} className="mt-1 text-xs leading-relaxed text-ink-3">
+                {PERSPECTIVE_NOTES[draft.perspective]}
+              </p>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label="Values for"
+              aria-describedby={perspectiveNoteId}
+              className="inline-flex shrink-0 gap-1 rounded-full border border-line bg-surface p-1"
+            >
+              {VALUE_PERSPECTIVES.map((perspective) => (
+                <ToggleChip
+                  key={perspective}
+                  type="radio"
+                  size="sm"
+                  name={perspectiveName}
+                  label={PERSPECTIVE_LABELS[perspective]}
+                  checked={draft.perspective === perspective}
+                  onChange={() => {
+                    setDraft({ ...draft, perspective });
                   }}
                 />
               ))}
@@ -264,6 +296,16 @@ const SEARCH_LABELS: Record<Search, string> = { minimax: "Minimax", mcts: "MCTS"
 const SEARCH_NOTES: Record<Search, string> = {
   minimax: "Values a move by the points it wins.",
   mcts: "Values a move by its chance to win, from random games.",
+};
+
+const PERSPECTIVE_LABELS: Record<ValuePerspective, string> = {
+  playerOne: "Player 1",
+  sideToMove: "Side to move",
+};
+
+const PERSPECTIVE_NOTES: Record<ValuePerspective, string> = {
+  playerOne: "Numbers are Player 1's lead or chance to win.",
+  sideToMove: "Numbers are the lead or chance to win of the player about to move.",
 };
 
 const FIRST_NODES: AnalysisNodes = ANALYSIS_NODE_CHOICES[0];

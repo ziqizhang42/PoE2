@@ -38,9 +38,12 @@ export function AnalysisReadout({
   onSelectLine,
   onPlayLine,
   controls,
+  viewer = 1,
 }: {
   readonly state: EngineAnalysisState;
   readonly rootPlayer?: Player;
+  /** Whose side the values are written for. */
+  readonly viewer?: Player;
   /** The analyzed position; with it, hovering a line's move previews its board. */
   readonly rootGame?: Game;
   readonly selectedRank?: number;
@@ -80,6 +83,7 @@ export function AnalysisReadout({
             <EngineReport
               report={report}
               rootPlayer={rootPlayer}
+              viewer={viewer}
               {...(rootGame === undefined ? {} : { rootGame })}
               selectedRank={selectedRank}
               {...(state.status === "analyzing" ? { nodesPerSecond: state.nodesPerSecond } : {})}
@@ -96,6 +100,7 @@ export function AnalysisReadout({
 export function EngineReport({
   report,
   rootPlayer,
+  viewer = 1,
   rootGame,
   selectedRank,
   nodesPerSecond,
@@ -104,6 +109,8 @@ export function EngineReport({
 }: {
   readonly report: EngineAnalysisReport;
   readonly rootPlayer: Player;
+  /** Whose side the values are written for: their lead, or their chance to win. */
+  readonly viewer?: Player;
   /** The analyzed position; with it, hovering a line's move previews its board. */
   readonly rootGame?: Game;
   readonly selectedRank: number;
@@ -170,12 +177,8 @@ export function EngineReport({
           value,
         )}`}
       >
-        {formatEngineValue(value, unit)}
-        {mcts ? (
-          <span className="ml-2 font-sans text-sm font-normal tracking-normal text-ink-3">
-            to win
-          </span>
-        ) : null}
+        {formatEngineValue(value, unit, viewer)}
+        <ValueFor viewer={viewer} mcts={mcts} />
       </p>
       <p className="mt-2 text-sm text-ink-2">
         Best move <b className="num font-semibold text-ink">{formatSquare(report.bestMove)}</b>
@@ -215,7 +218,7 @@ export function EngineReport({
             const selectedLine = line.rank === selected.rank;
             const loss = candidateLoss(report, line, rootPlayer);
             const lineStanding = valueOf(line);
-            const standing = formatEngineValue(lineStanding, unit);
+            const standing = formatEngineValue(lineStanding, unit, viewer);
             const playouts =
               line.visits === undefined ? null : `${formatCompact(line.visits)} playouts`;
             const cost =
@@ -234,7 +237,7 @@ export function EngineReport({
                 <button
                   type="button"
                   aria-pressed={selectedLine}
-                  aria-label={`${label}, ${mcts ? "win rate" : "evaluation"} ${standing}${playouts === null ? "" : `, ${playouts}`}, principal variation ${principalVariationLabel}, ${cost}`}
+                  aria-label={`${label}, ${mcts ? "win rate" : "evaluation"} ${standing} for Player ${String(viewer)}${playouts === null ? "" : `, ${playouts}`}, principal variation ${principalVariationLabel}, ${cost}`}
                   onClick={() => {
                     onSelectLine?.(line.rank);
                   }}
@@ -338,6 +341,16 @@ export function EngineReport({
         <LinePreview anchor={hovered.anchor} position={preview} />
       )}
     </>
+  );
+}
+
+/** Whose number it is, after it: "for Player 2", or "for Player 2 to win". */
+export function ValueFor({ viewer, mcts }: { readonly viewer: Player; readonly mcts: boolean }) {
+  return (
+    <span className="ml-2 font-sans text-sm font-normal tracking-normal text-ink-3">
+      for Player {viewer}
+      {mcts ? " to win" : ""}
+    </span>
   );
 }
 

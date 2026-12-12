@@ -6,22 +6,31 @@ import {
   formatEngineLoss,
   formatEngineValue,
   terminalValue,
+  winChance,
   winRateLead,
-  winShare,
 } from "./engine-evaluation.ts";
 import { EngineEvaluationStrip } from "./engine-evaluation-strip.tsx";
 import { DEFAULT_TIMELINE_LOOK } from "./timeline-chart.ts";
 
 describe("win rates", () => {
-  it("shows the leading side's chance in at most two digits, unless the win is certain", () => {
+  it("shows the viewer's chance in at most two digits, unless the game is decided", () => {
     expect(winRateLead(0.62)).toBeCloseTo(12);
     expect(formatEngineValue(winRateLead(0.62), "winRate")).toBe("62%");
-    expect(formatEngineValue(winRateLead(0.38), "winRate")).toBe("62%");
-    expect(winShare(winRateLead(0.998))).toBe(99);
-    expect(winShare(winRateLead(1))).toBe(100);
-    expect(winShare(0)).toBe(50);
+    expect(formatEngineValue(winRateLead(0.38), "winRate")).toBe("38%");
+    expect(formatEngineValue(winRateLead(0.38), "winRate", 2)).toBe("62%");
+    expect(winChance(winRateLead(0.998))).toBe(99);
+    expect(winChance(winRateLead(0.003))).toBe(1);
+    expect(winChance(winRateLead(1))).toBe(100);
+    expect(winChance(winRateLead(1), 2)).toBe(0);
+    expect(winChance(0, 2)).toBe(50);
     expect(formatEngineLoss(3.6, "winRate")).toBe("4%");
     expect(formatEngineLoss(3, "halfPoints")).toBe("1½");
+  });
+
+  it("turns a margin round for Player 2", () => {
+    expect(formatEngineValue(3, "halfPoints")).toBe("+1½");
+    expect(formatEngineValue(3, "halfPoints", 2)).toBe("−1½");
+    expect(formatEngineValue(0, "halfPoints", 2)).toBe("0");
   });
 
   it("calls a finished game a certain win, loss or draw", () => {
@@ -45,9 +54,60 @@ describe("EngineEvaluationStrip", () => {
     );
 
     const strip = screen.getByRole("img");
+    expect(strip).toHaveAccessibleName(/engine win rate 20% for blue/u);
+    // The axis: Player 1's chance, from a sure win down to a sure loss.
+    expect(strip).toHaveTextContent("1007550250");
+  });
+
+  it("puts the viewer's side on top, with the colours still the players'", () => {
+    const { container } = render(
+      <EngineEvaluationStrip
+        evaluations={[12, -30]}
+        unit="winRate"
+        viewer={2}
+        currentPly={1}
+        finalPly={1}
+        axisFinalPly={1}
+      />,
+    );
+
+    const strip = screen.getByRole("img");
     expect(strip).toHaveAccessibleName(/engine win rate 80% for orange/u);
-    // The axis: the leader's chance, from Player 1's sure win down to Player 2's.
-    expect(strip).toHaveTextContent("100755075100");
+    // Player 2's chance, from their sure win at the top, in their colour.
+    expect(strip).toHaveTextContent("1007550250");
+    expect(screen.getByText("100")).toHaveClass("text-pen-2-text");
+    const stops = [...container.querySelectorAll("stop")].map(
+      (stop) => (stop as SVGStopElement).style.stopColor,
+    );
+    expect(stops).toEqual(["var(--pen-2)", "var(--pen-1)"]);
+    // Player 2's lead rises; Player 1's falls.
+    expect(container.querySelector('[data-ply="1"]')).toHaveClass("bg-pen-2");
+    const top = (ply: number): number =>
+      Number.parseFloat(
+        (container.querySelector(`[data-ply="${String(ply)}"]`) as HTMLElement).style.top,
+      );
+    expect(top(1)).toBeLessThan(50);
+    expect(top(0)).toBeGreaterThan(50);
+  });
+
+  it("turns a margin's bars and words round for Player 2", () => {
+    const { container } = render(
+      <EngineEvaluationStrip
+        evaluations={[1, -3]}
+        viewer={2}
+        currentPly={1}
+        finalPly={1}
+        axisFinalPly={1}
+        look={{ ...DEFAULT_TIMELINE_LOOK, chart: "bars" }}
+      />,
+    );
+
+    expect(screen.getByRole("img")).toHaveAccessibleName(
+      /engine evaluation \+1½ for orange, advantage orange/u,
+    );
+    const [blue, orange] = [...container.querySelectorAll(".lead-bar")];
+    expect(blue).toHaveClass("bg-pen-1", "rounded-b-[1px]");
+    expect(orange).toHaveClass("bg-pen-2", "rounded-t-[1px]");
   });
 
   it("describes the selected evaluation and partial whole-game progress", () => {

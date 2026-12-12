@@ -12,6 +12,7 @@ import {
 } from "../../test/fakes.ts";
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
+import { DEFAULT_DISPLAY_SETTINGS } from "../display-settings/display-settings.ts";
 import { ANALYSIS_TIME_CHOICES, DEFAULT_ENGINE_SETTINGS } from "./analysis-settings.ts";
 
 function runtime() {
@@ -255,12 +256,60 @@ describe("analysis page", () => {
         });
       });
 
-      expect(await screen.findByText("to win")).toBeInTheDocument();
+      expect(await screen.findByText("for Player 1 to win")).toBeInTheDocument();
       expect(screen.getAllByText("62%").length).toBeGreaterThan(0);
       expect(
         screen.getByRole("img", { name: /Engine evaluation after each move/u }),
       ).toHaveAccessibleName(/engine win rate 62% for blue/u);
       expect(screen.getByText(/^MCTS · 1 line/u)).toBeInTheDocument();
+    } finally {
+      restoreWorker();
+    }
+  });
+
+  it("writes every value for the side to move once the settings ask", async () => {
+    window.localStorage.setItem(
+      "poe2-engine-settings",
+      JSON.stringify({ ...DEFAULT_ENGINE_SETTINGS, perspective: "sideToMove" }),
+    );
+    window.localStorage.setItem(
+      "poe2-display-settings",
+      JSON.stringify({ ...DEFAULT_DISPLAY_SETTINGS, candidateEvaluations: true }),
+    );
+    const restoreWorker = installEngineWorkerProbe();
+
+    try {
+      // Player 2 is to move.
+      await openAnalysis("/analysis?moves=d4");
+      await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(1);
+      });
+      const worker = EngineWorkerProbe.instances[0];
+      const command = worker?.posted[0];
+      if (worker === undefined || command === undefined) {
+        throw new Error("The engine Worker did not receive an analysis request.");
+      }
+
+      act(() => {
+        worker.emit({ type: "started", requestId: command.requestId });
+        worker.emit({
+          type: "result",
+          requestId: command.requestId,
+          response: engineSuccess("e4", 9),
+        });
+      });
+
+      // Player 1 leads by 4½, so Player 2 is 4½ behind, still in Player 1's colour.
+      expect(await screen.findByText("for Player 2")).toBeInTheDocument();
+      const values = screen.getAllByText("−4½");
+      expect(values.length).toBeGreaterThanOrEqual(3);
+      for (const value of values) {
+        expect(value).toHaveClass("text-pen-1-text");
+      }
+      expect(
+        screen.getByRole("img", { name: /Engine evaluation after each move/u }),
+      ).toHaveAccessibleName(/engine evaluation −4½ for orange, advantage blue/u);
     } finally {
       restoreWorker();
     }

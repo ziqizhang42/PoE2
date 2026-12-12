@@ -34,6 +34,7 @@ import {
   engineUnit,
   gameAnalysisLimit,
   positionAnalysisSettings,
+  viewerOf,
 } from "../analysis/analysis-settings.ts";
 import { useEngineSettings } from "../analysis/engine-settings-context.ts";
 import {
@@ -255,6 +256,7 @@ export function ReplayView({
     selectedReport === null ? selectedRank : candidateLineAt(selectedReport, selectedRank).rank;
   const candidateGroups = candidatePlacementGroups(selectedReport);
   const rootPlayer = sideToMove(position);
+  const viewer = viewerOf(settings.perspective, rootPlayer);
   const currentPositionIsTerminal = onGame && boardFull && ply === gameFinalPly;
   const engineControls = replayAnalysisCardControls({
     state: analysis.state,
@@ -361,6 +363,7 @@ export function ReplayView({
             candidateGroups={candidateGroups}
             selectedRank={visibleSelectedRank}
             onPlay={explore.play}
+            viewer={viewer}
           />
           {/* One line under the board, in place of the hint, so entering a
               branch never moves the squares under the pointer. */}
@@ -398,6 +401,7 @@ export function ReplayView({
               completeScoreTimeline
               evaluations={hasEngineEvaluations ? engineEvaluations : null}
               evaluationUnit={unit}
+              evaluationViewer={viewer}
               onSeek={explore.seek}
               look={look}
             />
@@ -412,6 +416,7 @@ export function ReplayView({
           <GameAnalysisPanel
             state={analysis.state}
             unit={unit}
+            viewer={viewer}
             ply={ply}
             rootPlayer={rootPlayer}
             rootGame={position}
@@ -424,6 +429,7 @@ export function ReplayView({
           <AnalysisReadout
             state={branchState}
             rootPlayer={rootPlayer}
+            viewer={viewer}
             rootGame={position}
             selectedRank={visibleSelectedRank}
             onSelectLine={setSelectedRank}
