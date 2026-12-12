@@ -1,6 +1,14 @@
 /** Groups each player's scored runs by value. */
 
-import { boardSize, lineScore, playerBreakdown, type Board, type Player } from "@poe2/rules";
+import {
+  boardSize,
+  lineScore,
+  playerBreakdown,
+  STANDARD_BASE,
+  type BaseId,
+  type Board,
+  type Player,
+} from "@poe2/rules";
 
 /** Longest first: the longest line is as long as the board is wide. */
 export function rungLengths(size: number): readonly number[] {
@@ -28,15 +36,15 @@ export interface ExponentLadder {
   readonly totalRuns: number;
 }
 
-export function exponentLadder(board: Board): ExponentLadder {
-  const one = playerBreakdown(board, 1);
-  const two = playerBreakdown(board, 2);
+export function exponentLadder(board: Board, base: BaseId = STANDARD_BASE): ExponentLadder {
+  const one = playerBreakdown(board, 1, base);
+  const two = playerBreakdown(board, 2, base);
 
   const rungs = rungLengths(boardSize(board)).map((length) => ({
-    value: lineScore(length),
+    value: lineScore(length, base),
     length,
-    playerOne: side(length, one),
-    playerTwo: side(length, two),
+    playerOne: side(length, one, base),
+    playerTwo: side(length, two, base),
   }));
 
   return {
@@ -51,14 +59,14 @@ export function exponentLadder(board: Board): ExponentLadder {
 
 type Breakdown = ReturnType<typeof playerBreakdown>;
 
-function side(length: number, breakdown: Breakdown): RungSide {
+function side(length: number, breakdown: Breakdown, base: BaseId): RungSide {
   // Singletons occupy the one-point rung even though they are not runs.
   const count =
     length === SINGLETON_LENGTH
       ? breakdown.singletons.length
       : breakdown.runs.filter((run) => run.length === length).length;
 
-  return { count, points: count * lineScore(length) };
+  return { count, points: count * lineScore(length, base) };
 }
 
 export function rungBarPercent(points: number, peakPoints: number): number {

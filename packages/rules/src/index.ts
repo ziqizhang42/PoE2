@@ -27,8 +27,27 @@ export { formatSquare, MOVE_ERRORS, parseSquare, validateMove } from "./move.js"
 export type { MoveError } from "./move.js";
 
 export {
+  BASE_CONSTANTS,
+  BASE_DECIMALS,
+  baseInfo,
+  baseValue,
+  formatBase,
+  isStandardBase,
+  isValidBase,
+  lineValue,
+  MAX_BASE,
+  MIN_BASE,
+  parseBase,
+  signAtBase,
+  STANDARD_BASE,
+} from "./base.js";
+export type { BaseConstant, BaseId, BaseInfo } from "./base.js";
+
+export {
+  exactLeader,
   isValidHandicap,
   leaderAfterHandicap,
+  leadOf,
   lineScore,
   marginHalfPoints,
   MAX_HANDICAP_HALF_POINTS,
@@ -42,6 +61,7 @@ export {
 } from "./score.js";
 export type {
   GameResult,
+  Lead,
   PlayerScore,
   Run,
   RunDirection,
@@ -66,6 +86,9 @@ export {
   defaultHandicapHalfPoints,
   isStandardVariant,
   isValidVariant,
+  normalizeVariant,
+  sameVariant,
   STANDARD_VARIANT,
+  variantBase,
 } from "./variant.js";
 export type { Variant } from "./variant.js";

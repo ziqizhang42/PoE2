@@ -5,6 +5,7 @@ import {
   cellCount,
   formatSquare,
   squareIndex,
+  variantBase,
   type Game,
   type Player,
   type Square,
@@ -24,6 +25,7 @@ import {
   topRunMarks,
 } from "../../board/board-model.ts";
 import { Counter } from "../../board/counter.tsx";
+import { formatGain, formatPoints } from "../../board/half-points.ts";
 import { RunBands, RunMarks } from "../../board/run-bands.tsx";
 import { useBoardFocus } from "../../board/use-board-focus.ts";
 import { useBoardMarks } from "../board-marks/board-marks-context.ts";
@@ -70,7 +72,8 @@ export function Board({ game, earlier = null, seat, gate, pendingSquare, onPlay 
   const lastMove = moves.at(-1) ?? null;
   const focus = useBoardFocus(lastMove ?? centreSquare(size), size);
 
-  const { runs, singletons } = useMemo(() => boardRuns(board), [board]);
+  const base = variantBase(game.variant);
+  const { runs, singletons } = useMemo(() => boardRuns(board, base), [board, base]);
 
   // Rated games suppress optional board aids for every player.
   const drawn = marksFor(useBoardMarks().chosen, game.rated);
@@ -82,8 +85,8 @@ export function Board({ game, earlier = null, seat, gate, pendingSquare, onPlay 
   // Keep gains visible during a transient disconnect on the viewer's turn.
   const yourTurn = live && game.status === "active" && game.sideToMove === seat;
   const gains = useMemo(
-    () => (yourTurn && drawn.squareGains ? gainsForSideToMove(board, moves) : NO_GAINS),
-    [yourTurn, drawn.squareGains, board, moves],
+    () => (yourTurn && drawn.squareGains ? gainsForSideToMove(board, moves, base) : NO_GAINS),
+    [yourTurn, drawn.squareGains, board, moves, base],
   );
   const canPlay = live && gate.allowed;
 
@@ -183,7 +186,7 @@ export function Board({ game, earlier = null, seat, gate, pendingSquare, onPlay 
                         gain === 1 ? "font-normal text-ink-3" : "font-semibold text-ink-2"
                       }`}
                     >
-                      {gain}
+                      {formatGain(gain)}
                     </span>
                   ) : null}
                 </button>
@@ -229,5 +232,5 @@ function squareLabel({ notation, piece, seat, isLastMove, isPending, gain }: Lab
     return `${notation}, empty`;
   }
 
-  return `${notation}, empty, worth ${gain} ${gain === 1 ? "point" : "points"}`;
+  return `${notation}, empty, worth ${gain < 0 ? "minus " : ""}${formatPoints(gain)} ${gain === 1 ? "point" : "points"}`;
 }

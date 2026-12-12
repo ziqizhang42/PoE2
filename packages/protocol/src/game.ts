@@ -1,6 +1,7 @@
 import {
   cellCount,
   EMPTY,
+  isValidBase,
   isValidBoardSize,
   isValidSquare,
   MAX_BOARD_SIZE,
@@ -137,12 +138,12 @@ interface GameSnapshotFields {
   readonly revision: number;
   readonly rated: boolean;
   readonly timeControl: TimeControl;
-  /** Board size and handicap, fixed when the lobby is opened. */
+  /** Board size, handicap and base, fixed when the lobby is opened. */
   readonly variant: Variant;
   /** `variant.boardSize` squared cells. */
   readonly board: Board;
   readonly moves: readonly Square[];
-  /** Raw scores before Player 2's handicap. */
+  /** Raw scores before Player 2's handicap, under the variant's base. */
   readonly scores: ScoreByPlayer;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -213,6 +214,14 @@ const variantSchema = z.strictObject({
     message: `Board size must be odd, from ${String(MIN_BOARD_SIZE)} through ${String(MAX_BOARD_SIZE)}`,
   }),
   handicapHalfPoints: z.int().min(MIN_HANDICAP_HALF_POINTS).max(MAX_HANDICAP_HALF_POINTS),
+  // Left out for the standard base 2.
+  base: z
+    .string()
+    .max(16)
+    .refine(isValidBase, {
+      message: "A base is a decimal from 1 through 4 with at most two places, or a named constant",
+    })
+    .exactOptional(),
 });
 
 /** The most moves, and so the most clock entries, any game can have. */
@@ -230,16 +239,17 @@ const boardSchema = z
     { message: "A board must have the cells of one valid board size" },
   );
 
+// Whole under the standard base; any other base can make them fractions.
 const scoreByPlayerSchema = z.strictObject({
-  playerOne: z.int().min(0),
-  playerTwo: z.int().min(0),
+  playerOne: z.number().min(0),
+  playerTwo: z.number().min(0),
 });
 
 const gameResultSchema = z.strictObject({
   scores: scoreByPlayerSchema,
   // Null only when a whole-point handicap leaves the full board level.
   winner: z.union([playerSchema, z.null()]),
-  marginHalfPoints: z.int(),
+  marginHalfPoints: z.number(),
 });
 
 const outcomeReasonSchema = z.enum(["board_full", "resignation", "timeout"]);

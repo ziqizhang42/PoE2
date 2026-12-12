@@ -9,6 +9,7 @@ import {
   allSquares,
   CELL_COUNT,
   gameResult,
+  parseSquare,
   PLAYER_ONE,
   PLAYER_TWO,
   replay,
@@ -888,6 +889,36 @@ describe("playMove", () => {
     );
     expect(result.value.moves).toHaveLength(CELL_COUNT);
   });
+
+  it("scores a casual game under its own base and calls an exact tie a draw", async () => {
+    // Under √2, Player 1's 4 + 2√2 against Player 2's 2√2 is exactly the
+    // 4-point handicap, though doubles would give Player 1 a hair.
+    const variant = { boardSize: 3, handicapHalfPoints: 8, base: "sqrt2" };
+    const order = ["a1", "b1", "a2", "c1", "b2", "b3", "c2", "c3"].map((name) =>
+      parseSquare(name, 3),
+    );
+    if (order.some((square) => square === null)) {
+      throw new Error("expected every square to parse");
+    }
+    repository.seed({ ...activeGame(order as Square[]), variant });
+
+    const result = await service.playMove({
+      actorId: PLAYER_ONE_USER.id,
+      gameId: GAME_ID,
+      expectedRevision: order.length + 1,
+      square: { row: 2, col: 0 },
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.value.status).toBe("finished");
+    expect(result.value.variant).toEqual(variant);
+    expect(result.value.outcome?.winner).toBeNull();
+    expect(result.value.scores.playerOne).toBeCloseTo(4 + 2 * Math.SQRT2, 12);
+    expect(result.value.scores.playerTwo).toBeCloseTo(2 * Math.SQRT2, 12);
+  });
 });
 
 describe("resignGame", () => {
@@ -1031,6 +1062,30 @@ describe("timed games", () => {
     ).resolves.toEqual({ ok: false, code: "rated_requires_clock" });
 
     expect(await service.listWaitingLobbies()).toEqual([]);
+  });
+
+  it("refuses a rated game under any base but 2", async () => {
+    await expect(
+      service.createGame({
+        actorId: PLAYER_ONE_USER.id,
+        rated: true,
+        timeControl: { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
+        variant: { ...STANDARD_VARIANT, base: "e" },
+      }),
+    ).resolves.toEqual({ ok: false, code: "rated_requires_standard_variant" });
+  });
+
+  it("opens a casual game under another base on the largest board", async () => {
+    const variant = { boardSize: 11, handicapHalfPoints: 11, base: "phi" };
+    const result = await service.createGame({
+      actorId: PLAYER_ONE_USER.id,
+      rated: false,
+      timeControl: UNTIMED,
+      variant,
+    });
+
+    expect(result.ok && result.value.variant).toEqual(variant);
+    expect(result.ok && result.value.board).toHaveLength(121);
   });
 
   it("opens a rated game that has a clock", async () => {

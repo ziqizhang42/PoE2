@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { cellCount, type Player, type Square } from "@poe2/rules";
+import { cellCount, variantBase, type Player, type Square } from "@poe2/rules";
 
 import { ExponentLadder } from "../../board/exponent-ladder.tsx";
 import { progression } from "../../board/progression.ts";
@@ -131,7 +131,9 @@ export function GameBoardCard({
         ) : null}
       </section>
 
-      {showLadder ? <ExponentLadder board={earlier?.board ?? game.board} /> : null}
+      {showLadder ? (
+        <ExponentLadder board={earlier?.board ?? game.board} base={variantBase(game.variant)} />
+      ) : null}
     </>
   );
 }

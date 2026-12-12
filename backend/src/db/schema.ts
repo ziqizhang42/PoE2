@@ -99,6 +99,10 @@ export const games = pgTable(
     // handicap_half_points / 2 points ahead. Defaults are the standard game.
     boardSize: smallint("board_size").notNull().default(7),
     handicapHalfPoints: smallint("handicap_half_points").notNull().default(11),
+    // What each further piece in a line multiplies it by, written as the rules
+    // write it: a decimal such as '1.7' or a constant such as 'phi'. The
+    // standard game's is '2'.
+    base: text("base").notNull().default("2"),
     // Waiting games keep their sole occupant in player_one_id; creatorSeat records
     // the physical seat to use after a join and creatorId survives seat rewrites.
     creatorId: uuid("creator_id")
@@ -169,10 +173,15 @@ export const games = pgTable(
       sql`${table.boardSize} between 3 and 11 and mod(${table.boardSize}, 2) = 1`,
     ),
     check("games_handicap_range", sql`${table.handicapHalfPoints} between 0 and 40`),
+    // A decimal from 1 through 4 with at most two places and no trailing zero, or a constant.
+    check(
+      "games_base_written_form",
+      sql`${table.base} ~ '^([1-3]([.][0-9]?[1-9])?|4|sqrt2|plastic|phi|silver|e|pi)$'`,
+    ),
     // Ratings compare like with like: only the standard game, which cannot draw.
     check(
       "games_rated_is_standard",
-      sql`not ${table.rated} or (${table.boardSize} = 7 and ${table.handicapHalfPoints} = 11)`,
+      sql`not ${table.rated} or (${table.boardSize} = 7 and ${table.handicapHalfPoints} = 11 and ${table.base} = '2')`,
     ),
     // Frozen migrations repeat these protocol bounds; integration tests compare them.
     check(

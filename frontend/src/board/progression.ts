@@ -4,9 +4,10 @@ import {
   applyMove,
   cellCount,
   createGame,
-  leaderAfterHandicap,
-  marginHalfPoints,
-  scoreBoard,
+  leadOf,
+  STANDARD_BASE,
+  variantBase,
+  type BaseId,
   type Board,
   type Player,
   type Square,
@@ -23,13 +24,14 @@ export interface LeadPoint {
   readonly marginHalfPoints: number;
 }
 
-export function leadAt(board: Board, ply: number, handicapHalfPoints: number): LeadPoint {
-  const scores = scoreBoard(board);
-  return {
-    ply,
-    leader: leaderAfterHandicap(scores, handicapHalfPoints),
-    marginHalfPoints: marginHalfPoints(scores, handicapHalfPoints),
-  };
+/** Who leads after `ply` moves; under any base the leader is decided exactly. */
+export function leadAt(
+  board: Board,
+  ply: number,
+  handicapHalfPoints: number,
+  base: BaseId = STANDARD_BASE,
+): LeadPoint {
+  return { ply, ...leadOf(board, handicapHalfPoints, base) };
 }
 
 export interface Progression {
@@ -44,7 +46,8 @@ export interface Progression {
 export function progression(moves: readonly Square[], variant: Variant): Progression {
   let game = createGame(variant);
   const handicap = variant.handicapHalfPoints;
-  const points: [LeadPoint, ...LeadPoint[]] = [leadAt(game.board, 0, handicap)];
+  const base = variantBase(variant);
+  const points: [LeadPoint, ...LeadPoint[]] = [leadAt(game.board, 0, handicap, base)];
 
   for (const [index, square] of moves.entries()) {
     const applied = applyMove(game, square);
@@ -52,7 +55,7 @@ export function progression(moves: readonly Square[], variant: Variant): Progres
       throw new RangeError(`move ${index} is not legal`);
     }
     game = applied.game;
-    points.push(leadAt(game.board, index + 1, handicap));
+    points.push(leadAt(game.board, index + 1, handicap, base));
   }
 
   return {

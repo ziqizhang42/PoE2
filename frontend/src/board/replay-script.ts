@@ -7,6 +7,8 @@ import {
   applyMove,
   createGame,
   scoreBoard,
+  variantBase,
+  type BaseId,
   type Board,
   type ScoreByPlayer,
   type Square,
@@ -33,7 +35,8 @@ export interface ReplayScript {
 export function replayScript(moves: readonly Square[], variant: Variant): ReplayScript {
   let game = createGame(variant);
   const handicap = variant.handicapHalfPoints;
-  const frames: [ReplayFrame, ...ReplayFrame[]] = [frameOf(game.board, [], 0, handicap)];
+  const base = variantBase(variant);
+  const frames: [ReplayFrame, ...ReplayFrame[]] = [frameOf(game.board, [], 0, handicap, base)];
 
   for (const [index, square] of moves.entries()) {
     const applied = applyMove(game, square);
@@ -41,7 +44,7 @@ export function replayScript(moves: readonly Square[], variant: Variant): Replay
       throw new RangeError(`move ${index} is not legal`);
     }
     game = applied.game;
-    frames.push(frameOf(game.board, game.moves, index + 1, handicap));
+    frames.push(frameOf(game.board, game.moves, index + 1, handicap, base));
   }
 
   return { frames, progression: progression(moves, variant) };
@@ -64,13 +67,14 @@ function frameOf(
   moves: readonly Square[],
   ply: number,
   handicapHalfPoints: number,
+  base: BaseId,
 ): ReplayFrame {
   return {
     ply,
     board,
     moves,
-    runs: boardRuns(board),
-    lead: leadAt(board, ply, handicapHalfPoints),
-    scores: scoreBoard(board),
+    runs: boardRuns(board, base),
+    lead: leadAt(board, ply, handicapHalfPoints, base),
+    scores: scoreBoard(board, base),
   };
 }

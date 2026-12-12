@@ -556,6 +556,13 @@ describe("LobbyPage", () => {
         "3×3",
         "5×5",
         "7×7",
+        "9×9",
+        "11×11",
+        "2",
+        "√2",
+        "φ",
+        "e",
+        "π",
         "Casual",
         "Rated",
       ]);
@@ -755,7 +762,7 @@ describe("LobbyPage", () => {
 
       expect(screen.getByRole("radio", { name: "Casual" })).toBeChecked();
       expect(screen.getByRole("status")).toHaveTextContent(
-        /Only the standard 7×7 board can be rated/u,
+        /Only the standard 7×7 board, with its handicap and base 2, can be rated/u,
       );
     });
 
@@ -771,7 +778,7 @@ describe("LobbyPage", () => {
       expect(screen.getByRole("radio", { name: "7×7" })).toBeChecked();
       expect(screen.getByRole("slider", { name: "Player 2's handicap" })).toHaveValue("11");
       expect(screen.getByRole("status")).toHaveTextContent(
-        /Rated games use the standard 7×7 board/u,
+        /Rated games use the standard 7×7 board, handicap and base/u,
       );
 
       fireEvent.change(screen.getByRole("slider", { name: "Player 2's handicap" }), {
@@ -780,7 +787,7 @@ describe("LobbyPage", () => {
 
       expect(screen.getByRole("radio", { name: "Casual" })).toBeChecked();
       expect(screen.getByRole("status")).toHaveTextContent(
-        /Only the standard 7×7 board can be rated/u,
+        /Only the standard 7×7 board, with its handicap and base 2, can be rated/u,
       );
       await userEvent.click(screen.getByRole("button", { name: "Create game" }));
       expect(runtime.live.createLobby).toHaveBeenCalledWith(
@@ -788,6 +795,92 @@ describe("LobbyPage", () => {
         { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
         PLAYER_ONE,
         { boardSize: 7, handicapHalfPoints: 12 },
+      );
+    });
+
+    it("opens a casual game under a base typed by name, on the largest board", async () => {
+      ready(runtime);
+      runtime.live.createLobby.mockResolvedValue(ACCEPTED);
+      await openLobby(runtime);
+      await showNewGame();
+
+      await userEvent.click(screen.getByRole("radio", { name: "11×11" }));
+      await userEvent.type(screen.getByRole("textbox", { name: "Another base" }), "golden ratio");
+
+      expect(screen.getByRole("radio", { name: "the golden ratio" })).toBeChecked();
+      expect(screen.getByText(/φ² = φ \+ 1/u)).toBeVisible();
+      await userEvent.click(screen.getByRole("button", { name: "Create game" }));
+      expect(runtime.live.createLobby).toHaveBeenCalledWith(
+        false,
+        { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
+        PLAYER_ONE,
+        { boardSize: 11, handicapHalfPoints: 11, base: "phi" },
+      );
+    });
+
+    it("plays a typed decimal, and keeps the last base while the text is not one", async () => {
+      ready(runtime);
+      runtime.live.createLobby.mockResolvedValue(ACCEPTED);
+      await openLobby(runtime);
+      await showNewGame();
+
+      const other = screen.getByRole("textbox", { name: "Another base" });
+      await userEvent.type(other, "1.5");
+      expect(screen.getByText(/five in a row pay 5\.06, not 16/u)).toBeVisible();
+
+      // "1.50" is still 1.5; "1.501" has a place too many.
+      await userEvent.type(other, "01");
+      expect(other).toBeInvalid();
+      expect(screen.getByText(/2 decimal places at most.*Still playing 1\.5\./u)).toBeVisible();
+
+      await userEvent.click(screen.getByRole("button", { name: "Create game" }));
+      expect(runtime.live.createLobby).toHaveBeenCalledWith(
+        false,
+        { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
+        PLAYER_ONE,
+        { boardSize: 7, handicapHalfPoints: 11, base: "1.5" },
+      );
+    });
+
+    it("finds the constants left off the chips, and offers the one a decimal nearly is", async () => {
+      ready(runtime);
+      await openLobby(runtime);
+      await showNewGame();
+
+      const other = screen.getByRole("textbox", { name: "Another base" });
+      await userEvent.type(other, "silver ratio");
+      expect(screen.getByText(/You found the silver ratio/u)).toBeVisible();
+      for (const chip of within(screen.getByRole("radiogroup", { name: "Base" })).getAllByRole(
+        "radio",
+      )) {
+        expect(chip).not.toBeChecked();
+      }
+
+      await userEvent.clear(other);
+      await userEvent.type(other, "2.72");
+      await userEvent.click(screen.getByRole("button", { name: "Play e" }));
+      expect(screen.getByRole("radio", { name: "Euler's number" })).toBeChecked();
+      expect(other).toHaveValue("");
+    });
+
+    it("puts a rated game back on base 2, and makes another base casual", async () => {
+      ready(runtime);
+      await openLobby(runtime);
+      await showNewGame();
+
+      await userEvent.click(screen.getByRole("radio", { name: "pi" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Rated" }));
+
+      expect(screen.getByRole("radio", { name: "2" })).toBeChecked();
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /Rated games use the standard 7×7 board, handicap and base/u,
+      );
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Another base" }), "e");
+
+      expect(screen.getByRole("radio", { name: "Casual" })).toBeChecked();
+      expect(screen.getByRole("status")).toHaveTextContent(
+        /Only the standard 7×7 board, with its handicap and base 2, can be rated/u,
       );
     });
 

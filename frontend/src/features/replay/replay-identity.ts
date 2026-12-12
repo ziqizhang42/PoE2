@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import type { GameReplay } from "@poe2/protocol";
-import { marginHalfPoints, scoreBoard } from "@poe2/rules";
+import { marginHalfPoints, scoreBoard, variantBase } from "@poe2/rules";
 
 import { formatHalfPoints } from "../../board/half-points.ts";
 import { gameAt } from "../move-tree/move-tree.ts";
@@ -28,6 +28,6 @@ export function replayMargin(game: ReplayRecord): string {
   if (!isDecidedOnPoints(game.outcome)) {
     return game.outcome.reason === "timeout" ? "on time" : "by resignation";
   }
-  const scores = scoreBoard(gameAt(game.moves, game.variant).board);
+  const scores = scoreBoard(gameAt(game.moves, game.variant).board, variantBase(game.variant));
   return `by ${formatHalfPoints(marginHalfPoints(scores, game.variant.handicapHalfPoints))}`;
 }

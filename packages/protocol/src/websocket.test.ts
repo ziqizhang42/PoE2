@@ -128,8 +128,8 @@ function finishedGame(): unknown {
 }
 
 describe("protocol version", () => {
-  it("is version 3, since games carry their board size and handicap and can draw", () => {
-    expect(WS_PROTOCOL_VERSION).toBe(3);
+  it("is version 4, since a game can have its own base and score fractions of a point", () => {
+    expect(WS_PROTOCOL_VERSION).toBe(4);
   });
 });
 

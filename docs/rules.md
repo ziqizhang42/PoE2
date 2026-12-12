@@ -9,7 +9,7 @@ The rules of Powers of Exponent 2 are as follows:
 - **Player 1** starts with a score of 0
 - **Player 2** starts with a handicap of 5.5 (effectively player 2 starts with +5 and wins ties).
 
-This is the standard game, and the only one that can be rated. A casual game may instead be played on any odd square board from 3×3 to 11×11, with Player 2's handicap anywhere from 0 to 20 points in half-point steps; the site offers 3×3, 5×5 and 7×7. A board's default handicap is the standard 5.5 on 7×7, 8 on 5×5 and 7 on 3×3: perfect play leaves Player 1 exactly that far ahead on the two smaller boards, so perfect play on them is a draw. Squares are named by file letter and rank from `a1`, so the far corner of 11×11 is `k11`.
+This is the standard game, and the only one that can be rated. A casual game may instead be played on any odd square board from 3×3 to 11×11, with Player 2's handicap anywhere from 0 to 20 points in half-point steps, and under another base (below). A game against another player may take any of those sizes; the analysis board and the bot offer 3×3, 5×5 and 7×7, the boards the engine plays. A board's default handicap is the standard 5.5 on 7×7, 8 on 5×5 and 7 on 3×3: perfect play leaves Player 1 exactly that far ahead on the two smaller boards, so perfect play on them is a draw. 9×9 and 11×11 have no default of their own yet and start at the standard 5.5. Squares are named by file letter and rank from `a1`, so the far corner of 11×11 is `k11`.
 
 ### Gameplay
 
@@ -30,6 +30,21 @@ Examples:
 - Line of 3 pieces: 2^2 = 4 points
 - Line of 4 pieces: 2^3 = 8 points
 - Line of 5 pieces: 2^4 = 16 points
+
+### Other bases
+
+A casual game may replace the 2 in the formula with another base _b_, so a line of X pieces is worth **b^(X-1)**. The base is a decimal from 1 to 4 with at most two places, such as 1.7 or 3, or one of these constants:
+
+| Constant         | Symbol | Value   | Offered as |
+| ---------------- | ------ | ------- | ---------- |
+| plastic number   | ρ      | 1.3247… | typed only |
+| square root of 2 | √2     | 1.4142… | a chip     |
+| golden ratio     | φ      | 1.6180… | a chip     |
+| silver ratio     | 1+√2   | 2.4142… | typed only |
+| Euler's number   | e      | 2.7182… | a chip     |
+| pi               | π      | 3.1415… | a chip     |
+
+Under base 1 every line is worth 1 however long, so pieces are worth more apart; under a base below 2, joining two lines can lose points; under 4 the longest line usually decides the game. Scores under any base but a whole number are fractions of a point. The winner is still settled exactly: each total is a whole-number combination of powers of the base, compared in exact arithmetic for a decimal, through the constant's own equation for √2, φ, ρ and 1+√2, and to 80 digits for e and π, which satisfy no such equation, so their totals tie only when they come from the same lines. So a game can be drawn under any handicap, but never by rounding. Only base 2 can be rated.
 
 ### Scoring Rules
 

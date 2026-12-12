@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { allSquares, formatSquare, parseSquare, replay, type Square } from "@poe2/rules";
 
-import { boardRuns, MARK_LIMIT, MARK_MIN_VALUE, topRunMarks } from "./board-model.ts";
+import { boardRuns, MARK_LIMIT, MARK_MIN_LENGTH, topRunMarks } from "./board-model.ts";
 
 function boardAfter(notation: readonly string[]) {
   const moves: Square[] = notation.map((text) => {
@@ -34,7 +34,15 @@ describe("topRunMarks", () => {
 
     expect(marks).toHaveLength(1);
     expect(marks.at(0)?.value).toBe(8);
-    expect(MARK_MIN_VALUE).toBe(8);
+    expect(MARK_MIN_LENGTH).toBe(4);
+  });
+
+  it("labels the same run under another base, at what it pays there", () => {
+    const board = boardAfter(["a1", "g7", "b1", "g6", "c1", "g5", "d1"]);
+    const marks = topRunMarks(boardRuns(board, "1.5").runs, 7);
+
+    expect(marks).toHaveLength(1);
+    expect(marks.at(0)?.value).toBe(3.375);
   });
 
   it("keeps only the biggest few, so a full board is not covered in numbers", () => {

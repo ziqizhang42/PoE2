@@ -6,12 +6,14 @@ import {
   isGameOver,
   sideToMove,
   squareIndex,
+  variantBase,
   type Game,
   type Player,
   type Square,
 } from "@poe2/rules";
 
 import { BoardFrame } from "../../board/board-frame.tsx";
+import { formatGain, formatPoints } from "../../board/half-points.ts";
 import { candidateRankAt, type CandidatePlacementGroup } from "../../board/engine-candidate.ts";
 import { EngineCandidateMarks } from "../../board/engine-candidate-marks.tsx";
 import {
@@ -56,14 +58,16 @@ export function AnalysisBoard({
   const focus = useBoardFocus(lastMove ?? centreSquare(size), size);
   const marks = useBoardMarks().chosen;
   const { candidateMarks, candidateEvaluations } = useDisplaySettings().settings;
-  const { runs, singletons } = useMemo(() => boardRuns(game.board), [game.board]);
+  const base = variantBase(game.variant);
+  const { runs, singletons } = useMemo(() => boardRuns(game.board, base), [game.board, base]);
   const runMarks = useMemo(
     () => (marks.runValues ? topRunMarks(runs, size) : NO_MARKS),
     [marks.runValues, runs, size],
   );
   const gains = useMemo(
-    () => (marks.squareGains && !finished ? gainsForSideToMove(game.board, game.moves) : NO_GAINS),
-    [finished, game.board, game.moves, marks.squareGains],
+    () =>
+      marks.squareGains && !finished ? gainsForSideToMove(game.board, game.moves, base) : NO_GAINS,
+    [base, finished, game.board, game.moves, marks.squareGains],
   );
 
   return (
@@ -169,7 +173,7 @@ export function AnalysisBoard({
                         gain === 1 ? "font-normal text-ink-3" : "font-semibold text-ink-2"
                       }`}
                     >
-                      {gain}
+                      {formatGain(gain)}
                     </span>
                   ) : null}
                 </button>
@@ -205,7 +209,9 @@ function squareLabel({
 
   const parts = [`${notation}, empty`, `play for Player ${String(player)}`];
   if (gain !== undefined) {
-    parts.push(`worth ${String(gain)} ${gain === 1 ? "point" : "points"}`);
+    parts.push(
+      `worth ${gain < 0 ? "minus " : ""}${formatPoints(gain)} ${gain === 1 ? "point" : "points"}`,
+    );
   }
   if (candidateRank !== null) {
     parts.push(`engine candidate rank ${String(candidateRank)}`);

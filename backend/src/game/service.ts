@@ -67,7 +67,7 @@ export interface CreateGameInput {
   readonly rated: boolean;
   readonly timeControl?: TimeControl;
   readonly creatorSeat?: Player;
-  /** Board size and handicap; the standard game when omitted. */
+  /** Board size, handicap and base; the standard game when omitted. */
   readonly variant?: Variant;
 }
 

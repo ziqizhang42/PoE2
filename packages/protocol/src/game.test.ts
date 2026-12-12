@@ -214,9 +214,13 @@ describe("ScoreByPlayerSchema", () => {
     expect(ScoreByPlayerSchema.safeParse({ playerOne: 12, playerTwo: 9 }).success).toBe(true);
   });
 
+  it("takes a fraction, which a base other than 2 makes", () => {
+    expect(ScoreByPlayerSchema.safeParse({ playerOne: 7.389, playerTwo: 2.25 }).success).toBe(true);
+  });
+
   it.each([
     { playerOne: -1, playerTwo: 0 },
-    { playerOne: 1.5, playerTwo: 0 },
+    { playerOne: Number.POSITIVE_INFINITY, playerTwo: 0 },
     { playerOne: 1, playerTwo: 0, total: 1 },
     { playerOne: 1 },
   ])("rejects %o", (scores) => {
@@ -240,7 +244,11 @@ describe("GameResultSchema", () => {
     };
 
     expect(GameResultSchema.safeParse(result).success).toBe(true);
+    // Another base can leave a fraction of a half point.
     expect(GameResultSchema.safeParse(withField(result, "marginHalfPoints", 4.5)).success).toBe(
+      true,
+    );
+    expect(GameResultSchema.safeParse(withField(result, "marginHalfPoints", "9")).success).toBe(
       false,
     );
     expect(GameResultSchema.safeParse({ scores: result.scores, winner: 1 }).success).toBe(false);
@@ -638,6 +646,27 @@ describe("games on other boards", () => {
     expect(GameSnapshotSchema.safeParse({ ...waiting, board: createEmptyBoard(7) }).success).toBe(
       false,
     );
+  });
+
+  it("takes a lobby under another base in its written form, and no other", () => {
+    const waiting = (variant: object) => ({
+      ...(waitingSnapshot() as object),
+      variant,
+      board: createEmptyBoard(9),
+    });
+
+    for (const base of ["phi", "1.7", "e", "4"]) {
+      expect(
+        GameSnapshotSchema.safeParse(waiting({ boardSize: 9, handicapHalfPoints: 11, base }))
+          .success,
+      ).toBe(true);
+    }
+    for (const base of ["1.70", "tau", "0.5", 2]) {
+      expect(
+        GameSnapshotSchema.safeParse(waiting({ boardSize: 9, handicapHalfPoints: 11, base }))
+          .success,
+      ).toBe(false);
+    }
   });
 
   it("rejects a move off the game's own board", () => {

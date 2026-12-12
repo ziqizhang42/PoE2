@@ -2,6 +2,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { normalizeUsername } from "@poe2/protocol";
 import {
+  BASE_CONSTANTS,
+  isValidBase,
   MAX_BOARD_SIZE,
   MAX_HANDICAP_HALF_POINTS,
   MIN_BOARD_SIZE,
@@ -66,12 +68,30 @@ function finishedValues(overrides: Partial<typeof games.$inferInsert> = {}) {
 
 describe("variant migration constraints", () => {
   it("reads a bare insert, as every game before variants, as the standard game", async () => {
-    const [row] = await database.db
-      .insert(games)
-      .values(waitingValues())
-      .returning({ boardSize: games.boardSize, handicap: games.handicapHalfPoints });
+    const [row] = await database.db.insert(games).values(waitingValues()).returning({
+      boardSize: games.boardSize,
+      handicap: games.handicapHalfPoints,
+      base: games.base,
+    });
 
-    expect(row).toEqual({ boardSize: 7, handicap: 11 });
+    expect(row).toEqual({ boardSize: 7, handicap: 11, base: "2" });
+  });
+
+  it("takes a base just when the rules do", async () => {
+    const written = ["1", "1.05", "1.5", "1.7", "2", "2.25", "3.99", "4", ...BASE_CONSTANTS];
+    const unwritten = ["0.9", "1.50", "2.0", "4.01", "5", "1.005", "01.5", "tau", "", "PHI"];
+    for (const base of written) {
+      expect(isValidBase(base)).toBe(true);
+      await database.db.delete(games);
+      await expect(
+        database.db.insert(games).values(waitingValues({ base })),
+      ).resolves.toBeDefined();
+    }
+    for (const base of unwritten) {
+      expect(isValidBase(base)).toBe(false);
+      await database.db.delete(games);
+      await expect(database.db.insert(games).values(waitingValues({ base }))).rejects.toThrow();
+    }
   });
 
   // Share edge values with the rules package while testing frozen SQL constraints.
@@ -108,7 +128,7 @@ describe("variant migration constraints", () => {
     }
   });
 
-  it("refuses a rated game on anything but the standard board and handicap", async () => {
+  it("refuses a rated game on anything but the standard board, handicap and base", async () => {
     const rated = { rated: true, initialTimeMs: 300_000, incrementMs: 3_000 };
 
     await expect(
@@ -116,6 +136,9 @@ describe("variant migration constraints", () => {
     ).rejects.toThrow();
     await expect(
       database.db.insert(games).values(waitingValues({ ...rated, handicapHalfPoints: 12 })),
+    ).rejects.toThrow();
+    await expect(
+      database.db.insert(games).values(waitingValues({ ...rated, base: "e" })),
     ).rejects.toThrow();
     await expect(database.db.insert(games).values(waitingValues(rated))).resolves.toBeDefined();
   });

@@ -10,7 +10,9 @@ import {
   playerBreakdown,
   sideToMove,
   squareIndex,
+  STANDARD_BASE,
   STANDARD_VARIANT,
+  type BaseId,
   type Board,
   type Game,
   type Player,
@@ -97,13 +99,14 @@ export interface RunMark {
   readonly value: number;
 }
 
-/** Label only a few high-value runs to avoid clutter on dense boards. */
+/** Label only a few long runs to avoid clutter on dense boards. */
 export const MARK_LIMIT = 3;
-export const MARK_MIN_VALUE = 8;
+/** Four pieces: worth 8 under the standard base, whatever they are worth under another. */
+export const MARK_MIN_LENGTH = 4;
 
 export function topRunMarks(runs: readonly Run[], size: number): readonly RunMark[] {
   return [...runs]
-    .filter((run) => run.value >= MARK_MIN_VALUE)
+    .filter((run) => run.length >= MARK_MIN_LENGTH)
     .sort((a, b) => b.value - a.value)
     .slice(0, MARK_LIMIT)
     .map((run) => runMark(run, runKey(run), size));
@@ -130,9 +133,9 @@ export interface BoardRuns {
   readonly singletons: ReadonlySet<number>;
 }
 
-export function boardRuns(board: Board): BoardRuns {
-  const one = playerBreakdown(board, 1);
-  const two = playerBreakdown(board, 2);
+export function boardRuns(board: Board, base: BaseId = STANDARD_BASE): BoardRuns {
+  const one = playerBreakdown(board, 1, base);
+  const two = playerBreakdown(board, 2, base);
   const singletons = new Set<number>();
   const size = boardSize(board);
 
@@ -147,6 +150,7 @@ export function boardRuns(board: Board): BoardRuns {
 export function gainsForSideToMove(
   board: Board,
   moves: readonly Square[],
+  base: BaseId = STANDARD_BASE,
 ): ReadonlyMap<number, number> {
   // Gains are raw points, so the handicap plays no part in them.
   const game: Game = {
@@ -155,7 +159,7 @@ export function gainsForSideToMove(
     moves,
   };
   const player = sideToMove(game);
-  const before = playerBreakdown(board, player).total;
+  const before = playerBreakdown(board, player, base).total;
   const gains = new Map<number, number>();
 
   for (const square of legalMoves(game)) {
@@ -163,7 +167,7 @@ export function gainsForSideToMove(
     if (result.accepted) {
       gains.set(
         squareIndex(square, game.variant.boardSize),
-        playerBreakdown(result.game.board, player).total - before,
+        playerBreakdown(result.game.board, player, base).total - before,
       );
     }
   }

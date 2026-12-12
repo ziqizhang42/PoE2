@@ -1,8 +1,9 @@
 import { useMemo, type CSSProperties } from "react";
 
-import type { Board } from "@poe2/rules";
+import { STANDARD_BASE, type BaseId, type Board } from "@poe2/rules";
 
 import { CARD, CARD_TITLE, TABLE, TABLE_SCROLL, TD, TH } from "../ui/classes.ts";
+import { formatPoints } from "./half-points.ts";
 import {
   exponentLadder,
   rungBarPercent,
@@ -10,8 +11,15 @@ import {
   type RungSide,
 } from "./exponent-ladder-model.ts";
 
-export function ExponentLadder({ board }: { board: Board }) {
-  const ladder = useMemo(() => exponentLadder(board), [board]);
+export function ExponentLadder({
+  board,
+  base = STANDARD_BASE,
+}: {
+  board: Board;
+  /** What each further piece multiplies a line by; 2 in the standard game. */
+  base?: BaseId;
+}) {
+  const ladder = useMemo(() => exponentLadder(board, base), [board, base]);
 
   return (
     <section className={CARD} aria-labelledby="ladder-title">
@@ -42,7 +50,7 @@ export function ExponentLadder({ board }: { board: Board }) {
           </thead>
           <tbody>
             {ladder.rungs.map((rung) => (
-              <Rung key={rung.value} rung={rung} peakPoints={ladder.peakPoints} />
+              <Rung key={rung.length} rung={rung} peakPoints={ladder.peakPoints} />
             ))}
           </tbody>
         </table>
@@ -65,7 +73,7 @@ function Rung({ rung, peakPoints }: RungProps) {
         scope="row"
         className={`${TD} num pl-2.5 text-left font-semibold ${live ? "" : "text-ink-3"}`}
       >
-        {rung.value}
+        {formatPoints(rung.value)}
       </th>
       <td className={`${TD} text-xs whitespace-nowrap text-ink-3`}>
         {rung.length === 1 ? "alone" : `${String(rung.length)} long`}

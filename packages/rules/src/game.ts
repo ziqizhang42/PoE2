@@ -12,12 +12,12 @@ import { validateMove } from "./move.js";
 import type { MoveError } from "./move.js";
 import { resultIfFull } from "./score.js";
 import type { GameResult } from "./score.js";
-import { isValidVariant, STANDARD_VARIANT } from "./variant.js";
+import { isValidVariant, normalizeVariant, STANDARD_VARIANT, variantBase } from "./variant.js";
 import type { Variant } from "./variant.js";
 
 /** Canonical board and move history; ply, turn, and completion are derived. */
 export interface Game {
-  /** The board size and handicap, fixed for the whole game. */
+  /** The board size, handicap and base, fixed for the whole game. */
   readonly variant: Variant;
   readonly board: Board;
   readonly moves: readonly Square[];
@@ -50,13 +50,13 @@ export type ReplayResult =
       readonly game: Game;
     };
 
-/** A new game under `variant`; throws for a size or handicap no game allows. */
+/** A new game under `variant`; throws for a size, handicap or base no game allows. */
 export function createGame(variant: Variant = STANDARD_VARIANT): Game {
   if (!isValidVariant(variant)) {
-    throw new RangeError("board size or handicap is out of range");
+    throw new RangeError("board size, handicap or base is out of range");
   }
   return {
-    variant: { boardSize: variant.boardSize, handicapHalfPoints: variant.handicapHalfPoints },
+    variant: normalizeVariant(variant),
     board: createEmptyBoard(variant.boardSize),
     moves: [],
   };
@@ -83,7 +83,7 @@ export function legalMoves(game: Game): readonly Square[] {
 
 /** The terminal result, or `null` while the board still has empty squares. */
 export function gameResult(game: Game): GameResult | null {
-  return resultIfFull(game.board, game.variant.handicapHalfPoints);
+  return resultIfFull(game.board, game.variant.handicapHalfPoints, variantBase(game.variant));
 }
 
 /**

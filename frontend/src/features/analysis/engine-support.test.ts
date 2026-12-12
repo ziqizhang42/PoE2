@@ -16,6 +16,12 @@ describe("engine support", () => {
     expect(isEngineBoardSize(9)).toBe(false);
   });
 
+  it("plays only the standard base, the one it scores", () => {
+    expect(engineSupports({ boardSize: 7, handicapHalfPoints: 11, base: "2" })).toBe(true);
+    expect(engineSupports({ boardSize: 7, handicapHalfPoints: 11, base: "phi" })).toBe(false);
+    expect(engineSupports({ boardSize: 9, handicapHalfPoints: 11 })).toBe(false);
+  });
+
   it("starts each board on the handicap the engine counts as fair there", () => {
     for (const size of supportedBoardSizes) {
       expect(startingHandicap(size)).toBe(defaultHandicapHalfPoints[size]);
@@ -23,6 +29,6 @@ describe("engine support", () => {
   });
 
   it("names every board the engine plays", () => {
-    expect(ENGINE_UNSUPPORTED_MESSAGE).toBe("The engine cannot analyze this board.");
+    expect(ENGINE_UNSUPPORTED_MESSAGE).toBe("The engine cannot analyze this board or base.");
   });
 });

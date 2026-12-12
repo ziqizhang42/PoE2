@@ -35,6 +35,7 @@ import { StatusNote } from "../../ui/status-note.tsx";
 import { describeConnection } from "../connection.ts";
 import { useCommandRunner } from "../use-command-runner.ts";
 import { VariantPicker } from "../variant-fields.tsx";
+import { CASUAL_BOARD_SIZES } from "../variant.ts";
 import { describeCommandFailure } from "./command-failure.ts";
 import { CREATE_KEY, joinKey } from "./command-keys.ts";
 import { OpenLobbiesPanel } from "./open-lobbies-panel.tsx";
@@ -63,8 +64,9 @@ const SEAT_CHOICES: readonly { readonly label: string; readonly seat: Player }[]
 
 const RATED_NEEDS_CLOCK = "Rated games need a clock.";
 const UNTIMED_IS_CASUAL = "Games with no clock can't be rated.";
-const RATED_IS_STANDARD = "Rated games use the standard 7×7 board.";
-const VARIANT_IS_CASUAL = "Only the standard 7×7 board can be rated.";
+const RATED_IS_STANDARD = "Rated games use the standard 7×7 board, handicap and base.";
+const VARIANT_IS_CASUAL =
+  "Only the standard 7×7 board, with its handicap and base 2, can be rated.";
 
 export function LobbyPage() {
   useDocumentTitle(LOBBY_TITLE);
@@ -283,6 +285,8 @@ export function LobbyPage() {
               <VariantPicker
                 idPrefix="lobby"
                 variant={variant}
+                sizes={CASUAL_BOARD_SIZES}
+                withBase
                 disabled={busy}
                 onChange={chooseVariant}
               />

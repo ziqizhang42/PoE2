@@ -1,12 +1,22 @@
+import { baseValue, isValidBase, STANDARD_BASE } from "./base.js";
+import type { BaseId } from "./base.js";
 import { BOARD_SIZE, isValidBoardSize } from "./board.js";
 import { isValidHandicap, PLAYER_TWO_HANDICAP_HALF_POINTS } from "./score.js";
 
-/** The settings a game is played under: how big the board is and Player 2's head start. */
+/**
+ * The settings a game is played under: how big the board is, Player 2's head
+ * start, and the base its lines grow by.
+ */
 export interface Variant {
   /** The board is `boardSize` squares on each side. */
   readonly boardSize: number;
   /** Player 2's head start in half-points. Even values are whole points, so ties can draw. */
   readonly handicapHalfPoints: number;
+  /**
+   * A line of X pieces is worth base^(X-1). Left out for the standard base 2,
+   * which is how every game but a casual one with another base is written.
+   */
+  readonly base?: BaseId;
 }
 
 /** The rated game: 7×7 with Player 2 starting 5½ points ahead. */
@@ -27,14 +37,38 @@ const DEFAULT_HANDICAPS: ReadonlyMap<number, number> = new Map([
 ]);
 
 export function isValidVariant(variant: Variant): boolean {
-  return isValidBoardSize(variant.boardSize) && isValidHandicap(variant.handicapHalfPoints);
+  return (
+    isValidBoardSize(variant.boardSize) &&
+    isValidHandicap(variant.handicapHalfPoints) &&
+    isValidBase(variantBase(variant))
+  );
+}
+
+/** The variant's base: 2 unless it names another. */
+export function variantBase(variant: Variant): BaseId {
+  return variant.base ?? STANDARD_BASE;
+}
+
+/** The variant in its one written form: its base left out when it is 2. */
+export function normalizeVariant(variant: Variant): Variant {
+  const base = variantBase(variant);
+  return {
+    boardSize: variant.boardSize,
+    handicapHalfPoints: variant.handicapHalfPoints,
+    ...(base === STANDARD_BASE ? {} : { base }),
+  };
+}
+
+export function sameVariant(left: Variant, right: Variant): boolean {
+  return (
+    left.boardSize === right.boardSize &&
+    left.handicapHalfPoints === right.handicapHalfPoints &&
+    variantBase(left) === variantBase(right)
+  );
 }
 
 export function isStandardVariant(variant: Variant): boolean {
-  return (
-    variant.boardSize === STANDARD_VARIANT.boardSize &&
-    variant.handicapHalfPoints === STANDARD_VARIANT.handicapHalfPoints
-  );
+  return sameVariant(variant, STANDARD_VARIANT);
 }
 
 /** The handicap a new game of this size starts with, or `null` where none is known yet. */
@@ -42,7 +76,11 @@ export function defaultHandicapHalfPoints(boardSize: number): number | null {
   return DEFAULT_HANDICAPS.get(boardSize) ?? null;
 }
 
-/** True when the handicap is a whole number of points, so the game can end level. */
+/**
+ * True when a full board can end level. Under a whole-number base scores are
+ * whole, so only a whole-point handicap allows it; under another base scores
+ * are fractions, which might make up any handicap.
+ */
 export function canDraw(variant: Variant): boolean {
-  return variant.handicapHalfPoints % 2 === 0;
+  return !Number.isInteger(baseValue(variantBase(variant))) || variant.handicapHalfPoints % 2 === 0;
 }

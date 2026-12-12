@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import type { Run } from "@poe2/rules";
 
 import { boardViewBox, runBand, runKey, type RunMark } from "./board-model.ts";
+import { formatPoints } from "./half-points.ts";
 
 /** Decorative blended strokes for maximal runs; the run list carries the text. */
 export function RunBands({ runs, size }: { runs: readonly Run[]; size: number }) {
@@ -54,7 +55,7 @@ export function RunMarks({ marks, size }: { marks: readonly RunMark[]; size: num
           textAnchor="middle"
           dominantBaseline="middle"
         >
-          ×{mark.value}
+          ×{formatPoints(mark.value)}
         </text>
       ))}
     </svg>

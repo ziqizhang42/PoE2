@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { marginHalfPoints, type Player, type ScoreByPlayer } from "@poe2/rules";
 
-import { formatHalfPoints } from "./half-points.ts";
+import { formatHalfPoints, formatPoints } from "./half-points.ts";
 
 type ScoreBlobsProps = {
   readonly scores: ScoreByPlayer;
@@ -40,7 +40,7 @@ export function ScoreBlobs({
         name={nameOne ?? "Player 1"}
         leads={leader === 1}
         isViewer={viewerSeat === 1}
-        total={String(scores.playerOne)}
+        total={formatPoints(scores.playerOne)}
         derivation="no handicap"
         running={running === 1}
         thinking={thinking === 1}
@@ -55,7 +55,7 @@ export function ScoreBlobs({
         derivation={
           handicapHalfPoints === 0
             ? "no handicap"
-            : `${String(scores.playerTwo)} + ${formatHalfPoints(handicapHalfPoints)}`
+            : `${formatPoints(scores.playerTwo)} + ${formatHalfPoints(handicapHalfPoints)}`
         }
         running={running === 2}
         thinking={thinking === 2}

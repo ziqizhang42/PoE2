@@ -9,6 +9,7 @@ import {
   marginHalfPoints,
   scoreBoard,
   sideToMove,
+  variantBase,
 } from "@poe2/rules";
 
 import { REPLAY_TITLE, useDocumentTitle } from "../../app/document-title.ts";
@@ -172,7 +173,7 @@ export function ReplayView({
   const clockTrace = useMemo(() => replayClockTrace(game), [game]);
   const boardFull = isDecidedOnPoints(game.outcome);
   const finalScores = useMemo(
-    () => scoreBoard(gameAt(game.moves, variant).board),
+    () => scoreBoard(gameAt(game.moves, variant).board, variantBase(variant)),
     [game.moves, variant],
   );
   const finalMarginHalfPoints = marginHalfPoints(finalScores, variant.handicapHalfPoints);
@@ -408,7 +409,7 @@ export function ReplayView({
           </div>
         </section>
 
-        {showLadder ? <ExponentLadder board={frame.board} /> : null}
+        {showLadder ? <ExponentLadder board={frame.board} base={variantBase(variant)} /> : null}
       </div>
 
       <div className={STACK}>

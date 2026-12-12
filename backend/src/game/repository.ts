@@ -9,11 +9,13 @@ import {
 } from "@poe2/protocol";
 import {
   isValidVariant,
+  normalizeVariant,
   PLAYER_ONE,
   PLAYER_TWO,
   type Player,
   type Square,
   type Variant,
+  variantBase,
 } from "@poe2/rules";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -185,6 +187,7 @@ interface GameRow {
   readonly rated: boolean;
   readonly boardSize: number;
   readonly handicapHalfPoints: number;
+  readonly base: string;
   readonly playerOneReady: boolean;
   readonly playerTwoReady: boolean;
   readonly readyDeadlineAt: Date | null;
@@ -229,6 +232,7 @@ function selectGames(executor: DatabaseExecutor) {
       rated: games.rated,
       boardSize: games.boardSize,
       handicapHalfPoints: games.handicapHalfPoints,
+      base: games.base,
       playerOneReady: games.playerOneReady,
       playerTwoReady: games.playerTwoReady,
       readyDeadlineAt: games.readyDeadlineAt,
@@ -414,13 +418,15 @@ function toStoredGame(
           finishedAt: row.finishedAt,
         };
 
-  const variant: Variant = {
+  // The standard base is left out, as the rules write it.
+  const variant: Variant = normalizeVariant({
     boardSize: row.boardSize,
     handicapHalfPoints: row.handicapHalfPoints,
-  };
+    base: row.base,
+  });
   if (!isValidVariant(variant)) {
     throw new Error(
-      `stored game ${row.id} has an invalid board size or handicap: ${JSON.stringify(variant)}`,
+      `stored game ${row.id} has an invalid board size, handicap or base: ${JSON.stringify(variant)}`,
     );
   }
 
@@ -713,6 +719,7 @@ export function createGameRepository(
             rated,
             boardSize: variant.boardSize,
             handicapHalfPoints: variant.handicapHalfPoints,
+            base: variantBase(variant),
             initialTimeMs: timeControl.initialMs,
             incrementMs: timeControl.incrementMs,
           })

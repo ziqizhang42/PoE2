@@ -16,9 +16,9 @@ import {
 import { playedGame } from "../test/fakes.ts";
 import { describeProgression, lastPly, leadAt, pointAt, progression } from "./progression.ts";
 
-function squares(notation: readonly string[]): readonly Square[] {
+function squares(notation: readonly string[], size?: number): readonly Square[] {
   return notation.map((text) => {
-    const square = parseSquare(text);
+    const square = parseSquare(text, size);
     if (square === null) {
       throw new RangeError(text);
     }
@@ -102,6 +102,23 @@ describe("progression", () => {
 
     expect(result.peakHalfPoints).toBe(largest);
     expect(result.peakHalfPoints).toBeGreaterThanOrEqual(PLAYER_TWO_HANDICAP_HALF_POINTS);
+  });
+
+  it("prices each position under the game's base, and calls an exact tie level", () => {
+    // Under √2, Player 1's 4 + 2√2 against Player 2's 2√2 is exactly the
+    // 4-point handicap, though doubles would give Player 1 a hair.
+    const variant = { boardSize: 3, handicapHalfPoints: 8, base: "sqrt2" };
+    const moves = squares(["a1", "b1", "a2", "c1", "b2", "b3", "c2", "c3", "a3"], 3);
+    const result = progression(moves, variant);
+
+    expect(pointAt(result, 1)).toStrictEqual({ ply: 1, leader: 2, marginHalfPoints: -6 });
+    // a1–a2 is worth √2 against b1's 1, short of the handicap: 2(√2 − 1) − 8 half points.
+    expect(pointAt(result, 3).marginHalfPoints).toBeCloseTo(2 * Math.SQRT2 - 10, 12);
+    expect(pointAt(result, lastPly(result))).toStrictEqual({
+      ply: 9,
+      leader: null,
+      marginHalfPoints: 0,
+    });
   });
 
   it("rejects a move list that is not a legal game", () => {

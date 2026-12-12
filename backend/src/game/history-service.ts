@@ -1,7 +1,7 @@
 /** Public read model for finished games; live state never crosses this boundary. */
 
 import type { GameHistoryEntry, GameHistoryPage, GameReplay } from "@poe2/protocol";
-import { PLAYER_ONE, replay, scoreBoard, type Player } from "@poe2/rules";
+import { PLAYER_ONE, replay, scoreBoard, variantBase, type Player } from "@poe2/rules";
 
 import type { RatingReader } from "../rating/reader.js";
 import { encodeHistoryCursor, type HistoryCursor } from "./history-cursor.js";
@@ -110,7 +110,7 @@ function toHistoryEntry(
       finishedAt: outcome.finishedAt.toISOString(),
     },
     // Derive scores from moves so they cannot drift from the rules.
-    scores: scoreBoard(replayed.game.board),
+    scores: scoreBoard(replayed.game.board, variantBase(game.variant)),
     plies: game.moves.length,
     ratingChange,
     createdAt: game.createdAt.toISOString(),

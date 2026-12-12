@@ -147,6 +147,7 @@ async function storedGameRow(gameId: string) {
       winner: games.winner,
       boardSize: games.boardSize,
       handicapHalfPoints: games.handicapHalfPoints,
+      base: games.base,
       initialTimeMs: games.initialTimeMs,
       incrementMs: games.incrementMs,
       playerOneRemainingMs: games.playerOneRemainingMs,
@@ -1411,6 +1412,34 @@ describe("games on other boards", () => {
     expect(GameSnapshotSchema.safeParse(finished).success).toBe(true);
     expect(await storedGameRow(game.id)).toMatchObject({ boardSize: 5, handicapHalfPoints: 16 });
     expect(await storedMoves(game.id)).toHaveLength(25);
+  });
+
+  it("keeps a game's base, scores under it, and stores the standard base as 2", async () => {
+    // Player 1 ends 4 + 2√2 to Player 2's 2√2: exactly the 4-point handicap.
+    const variant = { boardSize: 3, handicapHalfPoints: 8, base: "sqrt2" };
+    const squares = [
+      { row: 0, col: 0 },
+      { row: 0, col: 1 },
+      { row: 1, col: 0 },
+      { row: 0, col: 2 },
+      { row: 1, col: 1 },
+      { row: 2, col: 1 },
+      { row: 1, col: 2 },
+      { row: 2, col: 2 },
+      { row: 2, col: 0 },
+    ];
+    const game = await startVariantGame(variant);
+    const finished = await playAll(game, squares);
+
+    expect(finished.variant).toEqual(variant);
+    expect(finished.outcome).toMatchObject({ reason: "board_full", winner: null });
+    expect(finished.scores.playerOne).toBeCloseTo(4 + 2 * Math.SQRT2, 12);
+    expect(GameSnapshotSchema.safeParse(finished).success).toBe(true);
+    expect(await storedGameRow(game.id)).toMatchObject({ base: "sqrt2", winner: null });
+
+    const standard = await startVariantGame({ boardSize: 3, handicapHalfPoints: 0, base: "2" });
+    expect(standard.variant).toEqual({ boardSize: 3, handicapHalfPoints: 0 });
+    expect(await storedGameRow(standard.id)).toMatchObject({ base: "2" });
   });
 
   it("records a full board the handicap leaves level as a draw", async () => {

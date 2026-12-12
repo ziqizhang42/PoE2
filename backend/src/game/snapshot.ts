@@ -17,6 +17,7 @@ import {
   PLAYER_TWO,
   replay,
   scoreBoard,
+  variantBase,
   sideToMove,
   type Game,
   type Player,
@@ -141,7 +142,7 @@ export function toLobbyEntry(game: StoredGame): LobbyEntry {
 
 export function toGameSnapshot(game: StoredGame): GameSnapshot {
   const replayed = replayStoredGame(game);
-  const scores = scoreBoard(replayed.board);
+  const scores = scoreBoard(replayed.board, variantBase(game.variant));
   const common = {
     id: game.id,
     revision: game.revision,
