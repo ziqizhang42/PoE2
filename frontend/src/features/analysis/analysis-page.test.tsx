@@ -192,21 +192,25 @@ describe("analysis page", () => {
     }
   });
 
-  it("draws an engine move as a ghost piece over its gain once the settings ask", async () => {
+  it("draws an engine move as a ghost piece over its gain, or in the corner once the settings ask", async () => {
     const restoreWorker = installEngineWorkerProbe();
 
     try {
       await openWithEngineLine(runtime(), "/analysis?moves=d4,a1", ["e4", "a2", "f4"]);
-      expect(square("e4")).toHaveTextContent(/^\d+$/u);
-
-      await userEvent.click(screen.getByRole("button", { name: "Settings" }));
-      await userEvent.click(screen.getByRole("radio", { name: "Ghost piece" }));
-      await userEvent.click(screen.getByRole("button", { name: "Done" }));
-
       expect(square("e4")).toHaveTextContent("");
       expect(square("e4")).toHaveAccessibleName(/worth 1 point, engine candidate rank 1/u);
       expect(square("e5")).toHaveTextContent(/^\d+$/u);
       expect(document.querySelector(".engine-candidate-ghost")).toHaveTextContent("1");
+
+      await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Corner" }));
+      await userEvent.click(screen.getByRole("button", { name: "Done" }));
+
+      expect(square("e4")).toHaveTextContent(/^\d+$/u);
+      expect(document.querySelector(".engine-candidate-ghost")).toBeNull();
+      expect(document.querySelector(".engine-candidate-rank[data-engine-rank]")).toHaveTextContent(
+        "1",
+      );
     } finally {
       restoreWorker();
     }

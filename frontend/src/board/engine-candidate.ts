@@ -3,15 +3,15 @@ import type { Square } from "@poe2/rules";
 import { sameSquare } from "./board-model.ts";
 
 /**
- * How the engine's candidate moves are marked on the board: a numbered badge
- * in the square's corner, or a ghost piece, a see-through disc where the piece
- * would go with the number inside it, laid over the square's gain.
+ * How the engine's candidate moves are marked on the board: a ghost piece, a
+ * see-through disc where the piece would go with the number inside it, laid
+ * over the square's gain; or a numbered badge in the square's corner.
  */
 export type CandidateMarks = "corner" | "ghost";
 
-export const CANDIDATE_MARKS: readonly CandidateMarks[] = ["corner", "ghost"];
+export const CANDIDATE_MARKS: readonly CandidateMarks[] = ["ghost", "corner"];
 
-export const DEFAULT_CANDIDATE_MARKS: CandidateMarks = "corner";
+export const DEFAULT_CANDIDATE_MARKS: CandidateMarks = "ghost";
 
 export interface CandidatePlacementGroup {
   readonly rank: number;

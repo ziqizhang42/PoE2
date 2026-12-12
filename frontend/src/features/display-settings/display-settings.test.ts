@@ -21,13 +21,13 @@ function memoryStore(initial: Record<string, string> = {}): KeyValueStore & {
 }
 
 describe("browserDisplaySettingsStorage", () => {
-  it("starts with the ladder hidden, the timeline a line on a marked scale, and engine moves in the corner", () => {
+  it("starts with the ladder hidden, the timeline a line on a marked scale, and engine moves as ghost pieces", () => {
     expect(DEFAULT_DISPLAY_SETTINGS).toEqual({
       exponentLadder: false,
       timelineChart: "line",
       timelineAxis: true,
       timelineGridlines: true,
-      candidateMarks: "corner",
+      candidateMarks: "ghost",
     });
   });
 
@@ -40,13 +40,13 @@ describe("browserDisplaySettingsStorage", () => {
       timelineChart: "bars",
       timelineAxis: false,
       timelineGridlines: false,
-      candidateMarks: "ghost",
+      candidateMarks: "corner",
     } as const;
     storage.write(chosen);
 
     expect(storage.read()).toEqual(chosen);
     expect(store.entries.get(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-      '{"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"ghost"}',
+      '{"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"corner"}',
     );
   });
 
