@@ -71,7 +71,9 @@ docker compose run --rm --no-deps tooling pnpm run check
 docker compose run --rm --no-deps tooling pnpm run build
 ```
 
-`check` runs formatting, linting with warnings denied, TypeScript project checks, and all non-integration Vitest projects. Useful narrower commands are:
+`check` runs formatting, linting with warnings denied, TypeScript project checks, and all non-integration Vitest projects.
+
+The TypeScript checks are incremental: `tsc -b` skips a project whose build info says nothing it read has changed. pnpm installs each version of a package in a folder of its own, so an upgrade deletes the files the last build read instead of changing them, and `tsc -b` counts a deleted file as unchanged: on its own it would pass code that no longer compiles against the new types. `typecheck` and `build` therefore start with [`scripts/forget-stale-build-info.ts`](../scripts/forget-stale-build-info.ts), which hashes pnpm's record of what is installed, `node_modules/.pnpm/lock.yaml`, and deletes every `.tsbuildinfo` when it differs from the hash the build infos were made against. The first check after any install then checks everything, and says so. Run TypeScript through these scripts, not a bare `tsc -b`, and keep new projects' build infos named `*.tsbuildinfo`, beside their outputs or in `node_modules/.cache`, where the script looks. Useful narrower commands are:
 
 ```sh
 docker compose run --rm --no-deps tooling pnpm run format
