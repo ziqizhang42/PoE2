@@ -16,9 +16,9 @@
     }
   },
   "scripts": {
-    "build": "tsc -b tsconfig.build.json",
+    "build": "node ../../scripts/forget-stale-build-info.ts && tsc -b tsconfig.build.json",
     "clean": "tsc -b --clean",
-    "typecheck": "tsc -b tsconfig.test.json"
+    "typecheck": "node ../../scripts/forget-stale-build-info.ts && tsc -b tsconfig.test.json"
   },
   "dependencies": {
     "@poe2/rules": "workspace:*",

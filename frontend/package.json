@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -b && pnpm run bundle",
+    "build": "node ../scripts/forget-stale-build-info.ts && tsc -b && pnpm run bundle",
     "bundle": "vite build",
     "clean": "tsc -b --clean && pnpm run clean:bundle",
     "clean:bundle": "rm -rf -- dist",
     "dev": "vite --host 0.0.0.0",
     "preview": "vite preview --host 0.0.0.0",
-    "typecheck": "tsc -b tsconfig.test.json tsconfig.node.json"
+    "typecheck": "node ../scripts/forget-stale-build-info.ts && tsc -b tsconfig.test.json tsconfig.node.json"
   },
   "dependencies": {
     "@poe2/engine-wasm": "catalog:engine",
