@@ -80,16 +80,16 @@ export function EngineEvaluationStrip({
 }
 
 /**
- * Win rates always span the whole range, so a sure win sits at the edge. Like
- * a margin's, the axis marks the leader's chance in the leader's colour: from
- * 100% for Player 1 at the top, through an even 50%, to 100% for Player 2 at
- * the bottom.
+ * Win rates always span the whole range, so a sure win sits at the edge. The
+ * axis marks Player 1's chance, whoever the values are read for: from 100% at
+ * the top, through an even 50%, to 0% at the bottom, each in the colour of
+ * the side that leads there.
  */
 const WIN_RATE_SCALE: TimelineScale = {
   low: -50,
   high: 50,
   ticks: [50, 25, 0, -25, -50],
-  formatTick: (lead) => String(winChance(Math.abs(lead))),
+  formatTick: (lead) => String(winChance(lead)),
 };
 
 function isEvaluation(value: number | null): value is number {

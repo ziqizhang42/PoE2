@@ -55,8 +55,8 @@ describe("EngineEvaluationStrip", () => {
 
     const strip = screen.getByRole("img");
     expect(strip).toHaveAccessibleName(/engine win rate 20% for blue/u);
-    // The axis: the leader's chance, from Player 1's sure win down to Player 2's.
-    expect(strip).toHaveTextContent("100755075100");
+    // The axis: Player 1's chance, from a sure win down to a sure loss.
+    expect(strip).toHaveTextContent("1007550250");
     const [top, , even, , bottom] = screen.getAllByText(/^\d+$/u);
     expect(top).toHaveClass("text-pen-1-text");
     expect(even).toHaveClass("text-ink-3");
@@ -77,8 +77,8 @@ describe("EngineEvaluationStrip", () => {
 
     const strip = screen.getByRole("img");
     expect(strip).toHaveAccessibleName(/engine win rate 80% for orange/u);
-    // The same axis, colours and drawing as for Player 1.
-    expect(strip).toHaveTextContent("100755075100");
+    // The same axis, still Player 1's chance, and the same colours and drawing.
+    expect(strip).toHaveTextContent("1007550250");
     const stops = [...container.querySelectorAll("stop")].map(
       (stop) => (stop as SVGStopElement).style.stopColor,
     );
