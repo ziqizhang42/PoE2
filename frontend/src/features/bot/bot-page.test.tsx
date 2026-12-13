@@ -148,31 +148,30 @@ describe("playing the bot", () => {
     await openSetup(runtime());
     const limit = screen.getByRole("slider", { name: "Positions per move" });
 
-    // Minimax at its default 10,000 positions is already as hard as it gets.
-    expect(screen.getByText("Merciless")).toBeVisible();
-    expect(screen.getByText("You will very likely lose.")).toBeVisible();
+    expect(screen.getByText("Ruthless")).toBeVisible();
+    expect(screen.getByText("Winning takes your very best.")).toBeVisible();
     expect(limit).toHaveAttribute(
       "aria-valuetext",
-      "10,000 positions. Merciless: You will very likely lose.",
+      "10,000 positions. Ruthless: Winning takes your very best.",
     );
-    expect(limit).toHaveClass("slider-halo");
+    expect(limit).not.toHaveClass("slider-halo");
 
     fireEvent.change(limit, { target: { value: "0" } });
-    expect(screen.getByText("Tricky")).toBeVisible();
-    expect(limit).not.toHaveClass("slider-halo");
-    fireEvent.change(limit, { target: { value: "2" } });
-    expect(screen.getByText("Sharp")).toBeVisible();
+    expect(screen.getByText("Gentle")).toBeVisible();
 
-    // MCTS leaves more room: sharp at 10,000 playouts, merciless only at its top.
-    fireEvent.change(limit, { target: { value: "4" } });
+    fireEvent.change(limit, { target: { value: String(NODE_STOPS.minimax.length - 1) } });
+    expect(screen.getByText("Merciless")).toBeVisible();
+    expect(screen.getByText("You will very likely lose.")).toBeVisible();
+    expect(limit).toHaveClass("slider-halo");
+
+    // MCTS stays gentle longer: still gentle at a thousand playouts.
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
     const playouts = screen.getByRole("slider", { name: "Playouts per move" });
+    fireEvent.change(playouts, { target: { value: "2" } });
     expect(playouts).toHaveAttribute(
       "aria-valuetext",
-      expect.stringMatching(/^10,000 playouts\. Sharp/u),
+      expect.stringMatching(/^1,000 playouts\. Gentle/u),
     );
-    fireEvent.change(playouts, { target: { value: String(NODE_STOPS.mcts.length - 1) } });
-    expect(screen.getByText("Merciless")).toBeVisible();
   });
 
   it("writes the handicap's half again when the settings change how, though the page reads no settings", async () => {

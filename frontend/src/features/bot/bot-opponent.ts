@@ -163,7 +163,7 @@ interface MenaceName {
 }
 
 export const MENACES: readonly [MenaceName, MenaceName, MenaceName, MenaceName, MenaceName] = [
-  { name: "Tricky", line: "Beatable, if you are careful." },
+  { name: "Gentle", line: "Leaves you plenty of chances." },
   { name: "Steady", line: "Punishes careless moves." },
   { name: "Sharp", line: "Few mistakes go unpunished." },
   { name: "Ruthless", line: "Winning takes your very best." },
@@ -173,12 +173,12 @@ export const MENACES: readonly [MenaceName, MenaceName, MenaceName, MenaceName, 
 /**
  * The fewest nodes each step past the first starts at, for each search:
  * guesses from playing the bot, there to set the page's tone rather than to
- * measure it, and free to change. Minimax is hard to beat from the first few
- * hundred positions; MCTS leaves more room at the bottom.
+ * measure it, and free to change. Minimax is no longer gentle past its first
+ * few hundred positions; MCTS stays gentle to a thousand playouts.
  */
 const MENACE_STEPS: Readonly<Record<BotSearch, readonly [number, number, number, number]>> = {
-  minimax: [300, 1_000, 3_000, 10_000],
-  mcts: [300, 3_000, 30_000, 1_000_000],
+  minimax: [300, 1_000, 10_000, 100_000],
+  mcts: [3_000, 10_000, 100_000, 1_000_000],
 };
 
 /**
