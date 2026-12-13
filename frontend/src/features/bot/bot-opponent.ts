@@ -171,14 +171,19 @@ export const MENACES: readonly [MenaceName, MenaceName, MenaceName, MenaceName, 
 ];
 
 /**
- * The fewest nodes each step past the first starts at, for each search:
- * guesses from playing the bot, there to set the page's tone rather than to
- * measure it, and free to change. Minimax is no longer gentle past its first
- * few hundred positions; MCTS stays gentle to a thousand playouts.
+ * The minimax positions each step past Gentle starts at, one step for each
+ * tenfold more search: a game-tree search gains about as much strength from
+ * each doubling of its nodes, so equal steps on a log scale are about equal
+ * steps in strength. Minimax starts Steady even at its fewest positions.
+ * Guesses from playing the bot, there to set the page's tone rather than to
+ * measure it, and free to change.
  */
-const MENACE_STEPS: Readonly<Record<BotSearch, readonly [number, number, number, number]>> = {
-  minimax: [300, 1_000, 10_000, 100_000],
-  mcts: [3_000, 10_000, 100_000, 1_000_000],
+const MENACE_STEPS: readonly [number, number, number, number] = [100, 1_000, 10_000, 100_000];
+
+/** The nodes worth one minimax position: a playout, cheaper and noisier, about a tenth of one. */
+const NODES_PER_POSITION: Readonly<Record<BotSearch, number>> = {
+  minimax: 1,
+  mcts: 10,
 };
 
 /**
@@ -190,13 +195,17 @@ const COUNTED_PER_SECOND: Readonly<Record<BotSearch, number>> = {
   mcts: 125_000,
 };
 
-/** Each net down the list, weaker than the one before it, counts its nodes as this many times fewer. */
+/**
+ * Each net down the list, weaker than the one before it, counts its nodes as
+ * this many times fewer: a gate it passed is worth about a doubling of search.
+ */
 const NET_DISCOUNT = 2;
 
 /**
- * How hard the bot is to beat: a step up at each of its search's
- * `MENACE_STEPS` that it reaches, a time limit counted as the nodes it would
- * reach. A weaker net counts for less, by its place in `nets`, strongest first.
+ * How hard the bot is to beat: a step up at each of `MENACE_STEPS` its search
+ * reaches, counted in minimax positions, and a time limit as the nodes it
+ * would reach. A weaker net counts for less, by its place in `nets`,
+ * strongest first.
  */
 export function opponentMenace(
   opponent: BotOpponent,
@@ -215,8 +224,8 @@ export function opponentMenace(
           0,
           nets.findIndex((choice) => choice.name === net),
         );
-  const counted = nodes / NET_DISCOUNT ** rank;
-  return MENACE_STEPS[opponent.search].filter((start) => counted >= start).length as Menace;
+  const positions = nodes / NODES_PER_POSITION[opponent.search] / NET_DISCOUNT ** rank;
+  return MENACE_STEPS.filter((start) => positions >= start).length as Menace;
 }
 
 /** Whether the board is one the engine has solved, where the bot always plays perfectly. */

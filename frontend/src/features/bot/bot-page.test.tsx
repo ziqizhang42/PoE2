@@ -156,21 +156,27 @@ describe("playing the bot", () => {
     );
     expect(limit).not.toHaveClass("slider-halo");
 
+    // Minimax is never gentle.
     fireEvent.change(limit, { target: { value: "0" } });
-    expect(screen.getByText("Gentle")).toBeVisible();
+    expect(screen.getByText("Steady")).toBeVisible();
 
     fireEvent.change(limit, { target: { value: String(NODE_STOPS.minimax.length - 1) } });
     expect(screen.getByText("Merciless")).toBeVisible();
     expect(screen.getByText("You will very likely lose.")).toBeVisible();
     expect(limit).toHaveClass("slider-halo");
 
-    // MCTS stays gentle longer: still gentle at a thousand playouts.
+    // MCTS is gentle below a thousand playouts.
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
     const playouts = screen.getByRole("slider", { name: "Playouts per move" });
+    fireEvent.change(playouts, { target: { value: "1" } });
+    expect(playouts).toHaveAttribute(
+      "aria-valuetext",
+      expect.stringMatching(/^300 playouts\. Gentle/u),
+    );
     fireEvent.change(playouts, { target: { value: "2" } });
     expect(playouts).toHaveAttribute(
       "aria-valuetext",
-      expect.stringMatching(/^1,000 playouts\. Gentle/u),
+      expect.stringMatching(/^1,000 playouts\. Steady/u),
     );
   });
 

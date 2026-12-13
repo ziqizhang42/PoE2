@@ -89,20 +89,20 @@ describe("the bot's opponent", () => {
     expect(describeOpponent(DEFAULT_BOT_OPPONENT, 7)).toBe("Minimax, 10,000 positions per move");
   });
 
-  it("leaves minimax gentle only at its lowest stop, and ruthless by 10,000 positions", () => {
+  it("starts minimax steady, a step up for each tenfold more positions", () => {
     const menaces = NODE_STOPS.minimax.map((nodes) =>
       opponentMenace(withLimit(DEFAULT_BOT_OPPONENT, { kind: "nodes", nodes })),
     );
-    expect(menaces).toEqual([0, 1, 2, 2, 3, 3, 4, 4, 4, 4, 4]);
+    expect(menaces).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 4, 4, 4]);
     expect(opponentMenace(DEFAULT_BOT_OPPONENT)).toBe(3);
   });
 
-  it("keeps MCTS gentle to a thousand playouts, and merciless only at its top", () => {
+  it("counts a playout as a tenth of a position: MCTS is gentle below a thousand, merciless only at its top", () => {
     const mcts = withSearch(DEFAULT_BOT_OPPONENT, "mcts");
     const menaces = NODE_STOPS.mcts.map((nodes) =>
       opponentMenace(withLimit(mcts, { kind: "nodes", nodes })),
     );
-    expect(menaces).toEqual([0, 0, 0, 1, 2, 2, 3, 3, 4]);
+    expect(menaces).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4]);
   });
 
   it("counts a time limit as the nodes a slower device would reach in it", () => {
