@@ -9,18 +9,6 @@ import { describe, expect, it, vi } from "vitest";
 import { loadEngine, NetUnavailableError, type CreateEngine } from "./engine-loader.ts";
 import { ENGINE_NETS, NO_NET } from "./engine-nets.ts";
 
-// The nets as they will be once the engine can search without one, so no net can be asked for.
-vi.mock(import("./engine-nets.ts"), async (importOriginal) => {
-  const actual = await importOriginal();
-  const offered = actual.offeredNets(true);
-  return {
-    ...actual,
-    ENGINE_NETS: offered,
-    isEngineNet: (value: unknown): value is string => offered.some((net) => net.name === value),
-    engineNet: (name: string | undefined) => offered.find((net) => net.name === name) ?? offered[0],
-  };
-});
-
 const BUILT_IN = ENGINE_NETS[0];
 /** A net the package ships as a file of its own. */
 const OTHER = ENGINE_NETS.find((net) => net.url !== null) ?? BUILT_IN;
@@ -34,16 +22,21 @@ function netFile(sha256: string): ArrayBuffer {
 }
 
 /**
- * An engine created with `options`: one reporting the net it was given, and,
- * unless it is `unaware` of the evaluator, judging without one when asked.
+ * An engine created with `options`: one reporting the net and the evaluator it
+ * was given, or, when it `ignoresEvaluator`, judging with the net regardless.
  */
-function fakeEngine(options: CreateEngineOptions, unaware = false): Engine {
+function fakeEngine(options: CreateEngineOptions, ignoresEvaluator = false): Engine {
   const sevenBySeven = options.boardSizes?.includes(7) ?? true;
   const net = options.net as ArrayBuffer | undefined;
-  const { evaluator } = options as { readonly evaluator?: string };
+  const evaluator =
+    options.search === "mcts"
+      ? null
+      : ignoresEvaluator
+        ? "pattern-gain"
+        : (options.evaluator ?? "pattern-gain");
   return {
     info: {
-      ...(evaluator === undefined || unaware ? {} : { evaluator }),
+      evaluator,
       threads: sevenBySeven ? Math.min(options.threads ?? 1, 8) : 1,
       hashMb: sevenBySeven ? (options.hashMb ?? 64) : 0,
       maxThreads: 8,
@@ -203,17 +196,17 @@ describe("loadEngine", () => {
     );
 
     expect(fetchNet).not.toHaveBeenCalled();
-    expect(create.mock.calls[0]?.[0]).toMatchObject({ evaluator: "static" });
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ evaluator: "two-ply-closure" });
     expect(create.mock.calls[0]?.[0]).not.toHaveProperty("net");
     expect(create.mock.calls[1]?.[0]).not.toHaveProperty("evaluator");
 
     disposed.mockClear();
-    const unaware = vi.fn<CreateEngine>((options = {}) =>
+    const withNet = vi.fn<CreateEngine>((options = {}) =>
       Promise.resolve(fakeEngine(options, true)),
     );
     await expect(
-      loadEngine(7, { threads: 1, hashMb: 64, net: NO_NET }, files, unaware, fetchNet),
-    ).rejects.toEqual(new NetUnavailableError(NO_NET, "no_static_evaluator"));
+      loadEngine(7, { threads: 1, hashMb: 64, net: NO_NET }, files, withNet, fetchNet),
+    ).rejects.toEqual(new NetUnavailableError(NO_NET, "wrong_evaluator"));
     expect(disposed).toHaveBeenCalledOnce();
   });
 

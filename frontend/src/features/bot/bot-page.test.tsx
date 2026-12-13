@@ -14,7 +14,7 @@ import {
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
 import { chooseOption, optionNames } from "../../test/select.ts";
-import { DEFAULT_NET } from "../analysis/engine-nets.ts";
+import { DEFAULT_NET, NO_NET } from "../analysis/engine-nets.ts";
 import { playBotGameMove, resignBotGame, startBotGame, type BotGame } from "./bot-game.ts";
 import { BOT_SETUP_STORAGE_KEY, botGameStore } from "./bot-game-storage.ts";
 import { DEFAULT_BOT_OPPONENT, NODE_STOPS } from "./bot-opponent.ts";
@@ -132,7 +132,13 @@ describe("playing the bot", () => {
     expect(screen.getByText(/^Looks ahead through every reply/u)).toBeVisible();
     const nets = screen.getByRole("combobox", { name: "Net" });
     expect(nets).toHaveTextContent(DEFAULT_NET);
-    expect(optionNames(nets)).toEqual(["run2/g000", "run1/g002", "run1/g001", "run1/g000"]);
+    expect(optionNames(nets)).toEqual([
+      "run2/g000",
+      "run1/g002",
+      "run1/g001",
+      "run1/g000",
+      "No net",
+    ]);
     // How strong each net is goes unsaid here.
     expect(screen.queryByText(/^Scored/u)).not.toBeInTheDocument();
 
@@ -143,6 +149,21 @@ describe("playing the bot", () => {
     expect(screen.getByText("Sharp")).toBeVisible();
     await startGame();
     expect(screen.getByText("Minimax with run1/g001, 10,000 positions per move")).toBeVisible();
+  });
+
+  it("plays minimax with no net, the weakest choice, when it is chosen", async () => {
+    const app = runtime();
+    await openSetup(app);
+
+    await chooseOption(screen.getByRole("combobox", { name: "Net" }), "No net");
+    expect(screen.getByRole("combobox", { name: "Net" })).toHaveTextContent("No net");
+    expect(screen.getByText("Steady")).toBeVisible();
+    await startGame();
+    expect(screen.getByText("Minimax with no net, 10,000 positions per move")).toBeVisible();
+
+    await userEvent.click(square("d4"));
+    const { command } = await botSearch();
+    expect(command.engine).toMatchObject({ net: NO_NET });
   });
 
   it("offers no net to MCTS, which reads none", async () => {

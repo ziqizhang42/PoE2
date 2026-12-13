@@ -2,13 +2,7 @@
 
 import type { Search } from "@poe2/engine-wasm";
 
-import {
-  DEFAULT_NET,
-  ENGINE_NETS,
-  engineNet,
-  NO_NET,
-  type EngineNet,
-} from "../analysis/engine-nets.ts";
+import { DEFAULT_NET, ENGINE_NETS, engineNet, NO_NET } from "../analysis/engine-nets.ts";
 
 export type BotSearch = Search;
 
@@ -216,24 +210,22 @@ const NO_NET_DISCOUNT = 100;
 /**
  * How hard the bot is to beat: a step up at each of `MENACE_STEPS` its search
  * reaches, counted in minimax positions, and a time limit as the nodes it
- * would reach. A weaker net counts for less, by its place in `nets`,
- * strongest first.
+ * would reach. A weaker net counts for less, by its place in the list,
+ * strongest first, and no net least of all.
  */
-export function opponentMenace(
-  opponent: BotOpponent,
-  nets: readonly EngineNet[] = ENGINE_NETS,
-): Menace {
+export function opponentMenace(opponent: BotOpponent): Menace {
   const { limit } = opponent;
   const nodes =
     limit.kind === "nodes"
       ? limit.nodes
       : (limit.timeMs * COUNTED_PER_SECOND[opponent.search]) / 1_000;
-  const net = opponent.search === "minimax" ? opponent.net : undefined;
-  const rank = Math.max(
-    0,
-    nets.findIndex((choice) => choice.name === net),
-  );
-  const discount = nets[rank]?.sha256 === null ? NO_NET_DISCOUNT : NET_DISCOUNT ** rank;
+  const net = opponentNet(opponent);
+  const discount =
+    net === null
+      ? 1
+      : net === NO_NET
+        ? NO_NET_DISCOUNT
+        : NET_DISCOUNT ** ENGINE_NETS.findIndex((choice) => choice.name === net);
   const positions = nodes / NODES_PER_POSITION[opponent.search] / discount;
   return MENACE_STEPS.filter((start) => positions >= start).length as Menace;
 }

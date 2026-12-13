@@ -117,8 +117,8 @@ function errorMessage(error: unknown, boardSize: BoardSize, net: string): string
         return `The analysis engine could not download the net ${error.net}. Check the connection and try again.`;
       case "wrong_net":
         return `The file of the net ${error.net} holds another net, so the engine will not use it.`;
-      case "no_static_evaluator":
-        return "This analysis engine cannot search without a net. Choose a net in the engine settings.";
+      case "wrong_evaluator":
+        return `The analysis engine would not judge positions as ${engineNet(error.net).label} asks. Choose another net in the engine settings.`;
     }
   }
   if (error instanceof NetLoadError) {

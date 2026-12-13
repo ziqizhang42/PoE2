@@ -181,6 +181,9 @@ describe("AnalysisSettingsDialog", () => {
     expect(nets).toHaveAccessibleDescription(
       "Scored 91.7% against the v0.1 engine, which had no net, over 84 games, from the holdout openings.",
     );
+    // Last, the weakest: no net at all.
+    await chooseOption(nets, "No net");
+    expect(nets).toHaveAccessibleDescription(/^Judges each line's end by the next two placements/u);
     await chooseOption(nets, DEFAULT_NET);
 
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));

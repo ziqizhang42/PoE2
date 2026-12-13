@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_NET, ENGINE_NETS, NO_NET, offeredNets } from "../analysis/engine-nets.ts";
+import { DEFAULT_NET, ENGINE_NETS, NO_NET } from "../analysis/engine-nets.ts";
 import {
   DEFAULT_BOT_OPPONENT,
   describeOpponent,
@@ -123,9 +123,11 @@ describe("the bot's opponent", () => {
   });
 
   it("is least menacing with no net, two steps below the strongest", () => {
-    const withNoNet = offeredNets(true);
     const noNet = { ...DEFAULT_BOT_OPPONENT, net: NO_NET };
-    expect(opponentMenace(noNet, withNoNet)).toBe(1);
-    expect(opponentMenace(withLimit(noNet, { kind: "nodes", nodes: 100 }), withNoNet)).toBe(0);
+    expect(opponentMenace(noNet)).toBe(1);
+    expect(opponentMenace(withLimit(noNet, { kind: "nodes", nodes: 100 }))).toBe(0);
+    // Played and named as no net, not as the strongest.
+    expect(opponentNet(noNet)).toBe(NO_NET);
+    expect(describeOpponent(noNet, 7)).toBe("Minimax with no net, 10,000 positions per move");
   });
 });
