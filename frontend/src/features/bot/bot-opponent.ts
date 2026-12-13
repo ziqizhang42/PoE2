@@ -163,25 +163,23 @@ interface MenaceName {
 }
 
 export const MENACES: readonly [MenaceName, MenaceName, MenaceName, MenaceName, MenaceName] = [
-  { name: "Gentle", line: "Leaves you plenty of chances." },
+  { name: "Tricky", line: "Beatable, if you are careful." },
   { name: "Steady", line: "Punishes careless moves." },
   { name: "Sharp", line: "Few mistakes go unpunished." },
   { name: "Ruthless", line: "Winning takes your very best." },
   { name: "Merciless", line: "You will very likely lose." },
 ];
 
-/** Where each search's scale starts: so few nodes that it barely looks ahead. */
-const MENACE_FLOOR = 100;
-
 /**
- * Where each search's scale ends, and how far up it climbs by then. MCTS,
- * weaker than minimax at any limit, tops out a step lower.
+ * The fewest nodes each step past the first starts at, for each search:
+ * guesses from playing the bot, there to set the page's tone rather than to
+ * measure it, and free to change. Minimax is hard to beat from the first few
+ * hundred positions; MCTS leaves more room at the bottom.
  */
-const MENACE_TOP: Readonly<Record<BotSearch, { readonly nodes: number; readonly reach: number }>> =
-  {
-    minimax: { nodes: 10_000_000, reach: 1 },
-    mcts: { nodes: 1_000_000, reach: 0.75 },
-  };
+const MENACE_STEPS: Readonly<Record<BotSearch, readonly [number, number, number, number]>> = {
+  minimax: [300, 1_000, 3_000, 10_000],
+  mcts: [300, 3_000, 30_000, 1_000_000],
+};
 
 /**
  * Positions or playouts a second counted for a time limit: a quarter of a
@@ -192,26 +190,23 @@ const COUNTED_PER_SECOND: Readonly<Record<BotSearch, number>> = {
   mcts: 125_000,
 };
 
-/** How much less each net down the list, weaker than the one before it, makes the bot. */
-const NET_STEP = 0.1;
+/** Each net down the list, weaker than the one before it, counts its nodes as this many times fewer. */
+const NET_DISCOUNT = 2;
 
 /**
- * How hard the bot is to beat: further up the more it searches, on a log
- * scale, a time limit counted as the nodes it would reach. A weaker net
- * takes some off, by its place in `nets`, strongest first.
+ * How hard the bot is to beat: a step up at each of its search's
+ * `MENACE_STEPS` that it reaches, a time limit counted as the nodes it would
+ * reach. A weaker net counts for less, by its place in `nets`, strongest first.
  */
 export function opponentMenace(
   opponent: BotOpponent,
   nets: readonly EngineNet[] = ENGINE_NETS,
 ): Menace {
-  const top = MENACE_TOP[opponent.search];
   const { limit } = opponent;
   const nodes =
     limit.kind === "nodes"
       ? limit.nodes
-      : (limit.timeMs / 1_000) * COUNTED_PER_SECOND[opponent.search];
-  const climbed =
-    Math.log(Math.max(nodes, MENACE_FLOOR) / MENACE_FLOOR) / Math.log(top.nodes / MENACE_FLOOR);
+      : (limit.timeMs * COUNTED_PER_SECOND[opponent.search]) / 1_000;
   const net = opponentNet(opponent);
   const rank =
     net === null
@@ -220,9 +215,8 @@ export function opponentMenace(
           0,
           nets.findIndex((choice) => choice.name === net),
         );
-  const strength = Math.min(1, climbed) * top.reach * Math.max(0.5, 1 - NET_STEP * rank);
-  // A hair over, so a stop that lands on a step's edge counts as reaching it.
-  return Math.min(4, Math.floor(strength * MENACES.length + 1e-9)) as Menace;
+  const counted = nodes / NET_DISCOUNT ** rank;
+  return MENACE_STEPS[opponent.search].filter((start) => counted >= start).length as Menace;
 }
 
 /** Whether the board is one the engine has solved, where the bot always plays perfectly. */
