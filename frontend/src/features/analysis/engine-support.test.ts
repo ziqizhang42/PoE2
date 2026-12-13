@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import { defaultHandicapHalfPoints, supportedBoardSizes } from "@poe2/engine-wasm";
 
 import { OFFERED_BOARD_SIZES, startingHandicap } from "../variant.ts";
-import { ENGINE_UNSUPPORTED_MESSAGE, engineSupports, isEngineBoardSize } from "./engine-support.ts";
+import {
+  ENGINE_UNSUPPORTED_MESSAGE,
+  engineSupports,
+  engineUnsupportedMessage,
+  isEngineBoardSize,
+} from "./engine-support.ts";
 
 describe("engine support", () => {
   it("has the engine for every board the site offers", () => {
@@ -28,7 +33,13 @@ describe("engine support", () => {
     }
   });
 
-  it("names every board the engine plays", () => {
+  it("says what keeps the engine off, naming every board it plays", () => {
+    expect(engineUnsupportedMessage({ boardSize: 11, handicapHalfPoints: 11, base: "e" })).toBe(
+      "The engine plays only 3×3, 5×5 and 7×7, so it is off on 11×11.",
+    );
+    expect(engineUnsupportedMessage({ boardSize: 5, handicapHalfPoints: 16, base: "phi" })).toBe(
+      "The engine scores only base 2, so it is off under base φ.",
+    );
     expect(ENGINE_UNSUPPORTED_MESSAGE).toBe("The engine cannot analyze this board or base.");
   });
 });

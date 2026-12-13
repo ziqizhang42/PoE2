@@ -70,6 +70,30 @@ describe("analysis position URLs", () => {
     });
   });
 
+  it("names a base other than 2 in its written form", () => {
+    const golden = { boardSize: 9, handicapHalfPoints: 11, base: "phi" };
+    const path = analysisPath(golden, allSquares(9).slice(0, 2));
+
+    expect(path).toBe("/analysis?size=9&base=phi&moves=a1,b1");
+    expect(readAnalysisUrl(path.slice(path.indexOf("?")))).toEqual({
+      ok: true,
+      variant: golden,
+      moves: allSquares(9).slice(0, 2),
+    });
+    expect(analysisPath({ boardSize: 7, handicapHalfPoints: 0, base: "1.7" }, [])).toBe(
+      "/analysis?handicap=0&base=1.7",
+    );
+    expect(readAnalysisUrl("?base=2")).toEqual({ ok: true, variant: STANDARD_VARIANT, moves: [] });
+  });
+
+  it("opens the board a link names when only its base cannot be read", () => {
+    expect(readAnalysisUrl("?size=5&base=tau")).toEqual({
+      ok: false,
+      variant: { boardSize: 5, handicapHalfPoints: 16 },
+      message: "Unsupported base.",
+    });
+  });
+
   it("reads squares against the board the link names", () => {
     expect(readAnalysisUrl("?size=5&moves=e5").ok).toBe(true);
     expect(readAnalysisUrl("?size=5&moves=f1")).toMatchObject({
@@ -88,6 +112,10 @@ describe("analysis position URLs", () => {
     ["?handicap=20.5", "handicap"],
     ["?handicap=-1", "handicap"],
     ["?handicap=5.25", "handicap"],
+    ["?base=1.50", "base"],
+    ["?base=golden", "base"],
+    ["?base=5", "base"],
+    ["?base=phi&base=e", "base"],
   ])("refuses settings it does not play in %s", (search, message) => {
     const decoded = readAnalysisUrl(search);
 

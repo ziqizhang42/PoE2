@@ -50,6 +50,47 @@ describe("board settings dialog", () => {
     expect(screen.queryByTestId("usual-handicap")).not.toBeInTheDocument();
   });
 
+  it("offers every size and base, and says when the engine is off for the one chosen", async () => {
+    const onSave = vi.fn();
+    render(<BoardSettingsDialog variant={STANDARD_VARIANT} onSave={onSave} onDismiss={vi.fn()} />);
+
+    expect(screen.queryByText(/it is off/u)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "11×11" }));
+    expect(
+      screen.getByText("The engine plays only 3×3, 5×5 and 7×7, so it is off on 11×11."),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "the golden ratio" }));
+    // Another size keeps the base.
+    await userEvent.click(screen.getByRole("radio", { name: "5×5" }));
+    expect(screen.getByRole("radio", { name: "the golden ratio" })).toBeChecked();
+    expect(slider()).toHaveValue("16");
+    expect(
+      screen.getByText("The engine scores only base 2, so it is off under base φ."),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).toHaveBeenCalledWith({ boardSize: 5, handicapHalfPoints: 16, base: "phi" });
+  });
+
+  it("goes back to the standard base", async () => {
+    const onSave = vi.fn();
+    render(
+      <BoardSettingsDialog
+        variant={{ boardSize: 7, handicapHalfPoints: 11, base: "pi" }}
+        onSave={onSave}
+        onDismiss={vi.fn()}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("radio", { name: "2" }));
+    expect(screen.queryByText(/it is off/u)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onSave).toHaveBeenCalledWith(STANDARD_VARIANT);
+  });
+
   it("cancels without saving", async () => {
     const onSave = vi.fn();
     const onDismiss = vi.fn();

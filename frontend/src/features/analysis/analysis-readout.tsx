@@ -20,7 +20,7 @@ import { NOTE } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
 import { EngineAnalysisCard, type EngineAnalysisCardControls } from "./engine-analysis-card.tsx";
 import type { EngineAnalysisReport, EngineAnalysisState } from "./engine-analysis.ts";
-import { ENGINE_UNSUPPORTED_MESSAGE } from "./engine-support.ts";
+import { ENGINE_UNSUPPORTED_MESSAGE, engineUnsupportedMessage } from "./engine-support.ts";
 import {
   candidateLineAt,
   candidateLoss,
@@ -60,7 +60,11 @@ export function AnalysisReadout({
     <EngineAnalysisCard titleId="engine-analysis-title" controls={controls}>
       <div aria-live="polite" aria-atomic="true">
         {state.status === "unavailable" ? (
-          <p className={NOTE}>{ENGINE_UNSUPPORTED_MESSAGE}</p>
+          <p className={NOTE}>
+            {rootGame === undefined
+              ? ENGINE_UNSUPPORTED_MESSAGE
+              : engineUnsupportedMessage(rootGame.variant)}
+          </p>
         ) : state.status === "idle" ? (
           <p className={NOTE}>Turn on the engine to analyze.</p>
         ) : state.status === "terminal" ? (

@@ -638,7 +638,7 @@ describe("replay screen", () => {
       expect(screen.getAllByRole("gridcell")).toHaveLength(25);
       expect(scrubber()).toHaveAttribute("max", "25");
       expect(screen.getByText("40 + 8")).toBeInTheDocument();
-      expect(screen.queryByText(/cannot analyze this board/u)).not.toBeInTheDocument();
+      expect(screen.queryByText(/it is off/u)).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("button", { name: "Analyze game" }));
       await waitFor(() => {
@@ -672,7 +672,7 @@ describe("replay screen", () => {
       expect(screen.getAllByRole("gridcell")).toHaveLength(9);
       expect(scrubber()).toHaveAttribute("max", "9");
       expect(screen.getByText("7 + 7")).toBeInTheDocument();
-      expect(screen.queryByText(/cannot analyze this board/u)).not.toBeInTheDocument();
+      expect(screen.queryByText(/it is off/u)).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("button", { name: "Analyze game" }));
       await waitFor(() => {

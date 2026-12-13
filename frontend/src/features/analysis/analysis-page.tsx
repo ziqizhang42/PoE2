@@ -7,6 +7,7 @@ import {
   marginHalfPoints,
   scoreBoard,
   sideToMove,
+  variantBase,
   type Variant,
 } from "@poe2/rules";
 
@@ -71,14 +72,14 @@ export function AnalysisPage() {
   useDocumentTitle(ANALYSIS_TITLE);
   const location = useLocation();
   const variant = readAnalysisUrl(location.search).variant;
-  // Held here, so the engine stays on across a change of board or handicap.
+  // Held here, so the engine stays on across a change of board, handicap or base.
   const [engineOn, setEngineOn] = useState(false);
 
   // Each size keeps its own tree, and an engine result holds for one handicap,
   // so a link to other settings opens a fresh board rather than changing this one.
   return (
     <AnalysisRoom
-      key={`${String(variant.boardSize)}/${String(variant.handicapHalfPoints)}`}
+      key={`${String(variant.boardSize)}/${String(variant.handicapHalfPoints)}/${variantBase(variant)}`}
       variant={variant}
       engineOn={engineOn}
       onEngineOnChange={setEngineOn}
@@ -106,6 +107,8 @@ function AnalysisRoom(props: {
     siblingPath(tree, path, -1) !== null || siblingPath(tree, path, 1) !== null;
   const finished = isGameOver(game);
   const player = sideToMove(game);
+  const base = variantBase(variant);
+  const scores = useMemo(() => scoreBoard(game.board, base), [game.board, base]);
   const engineReady = engineSupports(variant);
   const engine = useEngineAnalysis(variant, path);
   const analyzePosition = engine.analyze;
@@ -160,10 +163,7 @@ function AnalysisRoom(props: {
     finished && hasEngineEvaluations
       ? searchedEvaluations.map((evaluation, ply) =>
           ply === game.moves.length
-            ? terminalValue(
-                marginHalfPoints(scoreBoard(game.board), variant.handicapHalfPoints),
-                unit,
-              )
+            ? terminalValue(marginHalfPoints(scores, variant.handicapHalfPoints), unit)
             : evaluation,
         )
       : searchedEvaluations;
@@ -173,7 +173,7 @@ function AnalysisRoom(props: {
     if (sameVariant(next, variant)) {
       return;
     }
-    // Another size starts on its own empty board; another handicap keeps the position.
+    // Another size starts on its own empty board; another handicap or base keeps the position.
     void navigate(analysisPath(next, next.boardSize === variant.boardSize ? path : []));
   };
 
@@ -297,7 +297,7 @@ function AnalysisRoom(props: {
           />
         </section>
 
-        {showLadder ? <ExponentLadder board={game.board} /> : null}
+        {showLadder ? <ExponentLadder board={game.board} base={base} /> : null}
       </div>
 
       <div className={STACK}>
@@ -333,7 +333,7 @@ function AnalysisRoom(props: {
         />
         <ScorePanel
           titleId="analysis-score-title"
-          scores={scoreBoard(game.board)}
+          scores={scores}
           handicapHalfPoints={variant.handicapHalfPoints}
           nameOne="Player 1"
           nameTwo="Player 2"

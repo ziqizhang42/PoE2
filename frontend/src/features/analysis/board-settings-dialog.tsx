@@ -1,15 +1,20 @@
 import { useId, useState } from "react";
 
-import type { Variant } from "@poe2/rules";
+import { normalizeVariant, variantBase, type Variant } from "@poe2/rules";
 
 import { Button } from "../../ui/button.tsx";
 import { DIALOG_SECTION, DIALOG_SECTION_NOTE, DIALOG_SECTION_TITLE } from "../../ui/classes.ts";
 import { Modal } from "../../ui/modal.tsx";
 import { ToggleChip } from "../../ui/toggle-chip.tsx";
-import { HandicapSlider } from "../variant-fields.tsx";
-import { formatBoardSize, OFFERED_BOARD_SIZES, variantOfSize } from "../variant.ts";
+import { BaseField, HandicapSlider } from "../variant-fields.tsx";
+import { ALL_BOARD_SIZES, formatBoardSize, variantOfSize } from "../variant.ts";
+import { engineSupports, engineUnsupportedMessage } from "./engine-support.ts";
 
-/** The analysis board's size and Player 2's handicap, saved together. */
+/**
+ * The analysis board's size, Player 2's handicap and the base, saved
+ * together. Every size and base the rules allow is offered, with a note when
+ * the engine does not play the one chosen.
+ */
 export function BoardSettingsDialog({
   dialogId,
   variant,
@@ -23,6 +28,7 @@ export function BoardSettingsDialog({
 }) {
   const titleId = useId();
   const sizeId = useId();
+  const baseId = useId();
   const [draft, setDraft] = useState(variant);
 
   return (
@@ -62,7 +68,7 @@ export function BoardSettingsDialog({
               aria-labelledby={sizeId}
               className="inline-flex gap-1 rounded-full border border-line bg-surface p-1"
             >
-              {OFFERED_BOARD_SIZES.map((size) => (
+              {ALL_BOARD_SIZES.map((size) => (
                 <ToggleChip
                   key={size}
                   type="radio"
@@ -70,7 +76,7 @@ export function BoardSettingsDialog({
                   label={formatBoardSize(size)}
                   checked={draft.boardSize === size}
                   onChange={() => {
-                    setDraft(variantOfSize(size));
+                    setDraft(variantOfSize(size, variantBase(draft)));
                   }}
                 />
               ))}
@@ -83,7 +89,19 @@ export function BoardSettingsDialog({
               setDraft({ ...draft, handicapHalfPoints });
             }}
           />
+
+          <BaseField
+            idPrefix={baseId}
+            base={variantBase(draft)}
+            onChange={(base) => {
+              setDraft(normalizeVariant({ ...draft, base }));
+            }}
+          />
         </div>
+
+        <p aria-live="polite" className="mt-4 text-xs leading-relaxed text-ink-3">
+          {engineSupports(draft) ? null : engineUnsupportedMessage(draft)}
+        </p>
 
         <div className="mt-6 flex items-center justify-end gap-2 border-t border-line pt-4">
           <Button variant="quiet" onClick={onDismiss}>

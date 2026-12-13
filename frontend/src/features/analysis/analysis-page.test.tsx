@@ -564,7 +564,7 @@ describe("analysis page", () => {
       expect(screen.getByRole("grid")).toHaveAccessibleName(/^Analysis board, 5 by 5\. 1 of 25/u);
       expect(square("c3")).toHaveAccessibleName(/c3, Player 1, last move/u);
       expect(screen.getByText("5×5, 8-point handicap")).toBeInTheDocument();
-      expect(screen.queryByText(/cannot analyze this board/u)).not.toBeInTheDocument();
+      expect(screen.queryByText(/it is off/u)).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
       await waitFor(() => {
@@ -606,7 +606,7 @@ describe("analysis page", () => {
       expect(screen.getByRole("grid")).toHaveAccessibleName(/^Analysis board, 3 by 3\. 1 of 9/u);
       expect(square("b2")).toHaveAccessibleName(/b2, Player 1, last move/u);
       expect(screen.getByText("3×3, 7-point handicap")).toBeInTheDocument();
-      expect(screen.queryByText(/cannot analyze this board/u)).not.toBeInTheDocument();
+      expect(screen.queryByText(/it is off/u)).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
       await waitFor(() => {
@@ -660,7 +660,48 @@ describe("analysis page", () => {
 
     expect(screen.getAllByRole("gridcell")).toHaveLength(81);
     expect(screen.getByRole("switch", { name: "Engine" })).toBeDisabled();
-    expect(screen.getByText(/cannot analyze this board/u)).toBeInTheDocument();
+    expect(
+      screen.getByText("The engine plays only 3×3, 5×5 and 7×7, so it is off on 9×9."),
+    ).toBeInTheDocument();
+  });
+
+  it("analyzes a bigger board under another base without the engine", async () => {
+    const user = userEvent.setup();
+    await openAnalysis("/analysis?moves=d4");
+
+    await openBoardSettings(user);
+    await user.click(screen.getByRole("radio", { name: "11×11" }));
+    await user.click(screen.getByRole("radio", { name: "the golden ratio" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.getAllByRole("gridcell")).toHaveLength(121);
+    });
+    expect(window.location.search).toBe("?size=11&base=phi");
+    expect(screen.getByRole("switch", { name: "Engine" })).toBeDisabled();
+    expect(
+      screen.getByText("The engine plays only 3×3, 5×5 and 7×7, so it is off on 11×11."),
+    ).toBeInTheDocument();
+
+    // A pair is worth φ, not 2.
+    await user.click(square("f6"));
+    await user.click(square("a1"));
+    await user.click(square("f7"));
+    expect(window.location.search).toBe("?size=11&base=phi&moves=f6,a1,f7");
+    expect(screen.getByText("1.62")).toBeInTheDocument();
+    expect(square("k11")).toBeInTheDocument();
+
+    // Back on 7×7 under φ, the engine is still off, now for the base.
+    await openBoardSettings(user);
+    await user.click(screen.getByRole("radio", { name: "7×7" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(screen.getAllByRole("gridcell")).toHaveLength(49);
+    });
+    expect(window.location.search).toBe("?base=phi");
+    expect(screen.getByRole("switch", { name: "Engine" })).toBeDisabled();
+    expect(
+      screen.getByText("The engine scores only base 2, so it is off under base φ."),
+    ).toBeInTheDocument();
   });
 
   it("switches board size onto an empty board, and keeps the position across a handicap", async () => {

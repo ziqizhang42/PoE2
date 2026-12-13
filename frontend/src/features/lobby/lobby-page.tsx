@@ -35,7 +35,7 @@ import { StatusNote } from "../../ui/status-note.tsx";
 import { describeConnection } from "../connection.ts";
 import { useCommandRunner } from "../use-command-runner.ts";
 import { VariantPicker } from "../variant-fields.tsx";
-import { CASUAL_BOARD_SIZES } from "../variant.ts";
+import { ALL_BOARD_SIZES } from "../variant.ts";
 import { describeCommandFailure } from "./command-failure.ts";
 import { CREATE_KEY, joinKey } from "./command-keys.ts";
 import { OpenLobbiesPanel } from "./open-lobbies-panel.tsx";
@@ -285,7 +285,7 @@ export function LobbyPage() {
               <VariantPicker
                 idPrefix="lobby"
                 variant={variant}
-                sizes={CASUAL_BOARD_SIZES}
+                sizes={ALL_BOARD_SIZES}
                 withBase
                 disabled={busy}
                 onChange={chooseVariant}

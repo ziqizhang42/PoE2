@@ -2,11 +2,17 @@ import {
   BOARD_SIZE,
   cellCount,
   formatSquare,
+  isStandardBase,
+  isValidBase,
   isValidBoardSize,
   isValidHandicap,
+  normalizeVariant,
   parseSquare,
   replay,
+  STANDARD_BASE,
   STANDARD_VARIANT,
+  variantBase,
+  type BaseId,
   type Square,
   type Variant,
 } from "@poe2/rules";
@@ -18,6 +24,8 @@ export const ANALYSIS_MOVES_PARAMETER = "moves";
 export const ANALYSIS_SIZE_PARAMETER = "size";
 /** Player 2's handicap in points, with `.5` for a half: `handicap=5.5`. */
 export const ANALYSIS_HANDICAP_PARAMETER = "handicap";
+/** The base in its written form, as games store it: `base=phi`, `base=1.7`. */
+export const ANALYSIS_BASE_PARAMETER = "base";
 
 /**
  * Every failure still names the board to open empty: the one the link asked
@@ -29,7 +37,7 @@ export type AnalysisUrlResult =
 
 /**
  * A compact, readable URL for a legal position reached from the empty board.
- * The standard size, and a size's own starting handicap, are left out.
+ * The standard size, a size's own starting handicap, and base 2 are left out.
  */
 export function analysisPath(variant: Variant, moves: readonly Square[]): string {
   const parameters: string[] = [];
@@ -38,6 +46,10 @@ export function analysisPath(variant: Variant, moves: readonly Square[]): string
   }
   if (variant.handicapHalfPoints !== startingHandicap(variant.boardSize)) {
     parameters.push(`${ANALYSIS_HANDICAP_PARAMETER}=${String(variant.handicapHalfPoints / 2)}`);
+  }
+  const base = variantBase(variant);
+  if (!isStandardBase(base)) {
+    parameters.push(`${ANALYSIS_BASE_PARAMETER}=${base}`);
   }
   if (moves.length > 0) {
     parameters.push(`${ANALYSIS_MOVES_PARAMETER}=${moves.map(formatSquare).join(",")}`);
@@ -65,7 +77,12 @@ export function readAnalysisUrl(search: string): AnalysisUrlResult {
       message: handicap.message,
     };
   }
-  const variant: Variant = { boardSize: size.value, handicapHalfPoints: handicap.value };
+  const sized: Variant = { boardSize: size.value, handicapHalfPoints: handicap.value };
+  const base = readBase(parameters.getAll(ANALYSIS_BASE_PARAMETER));
+  if (!base.ok) {
+    return { ok: false, variant: sized, message: base.message };
+  }
+  const variant = normalizeVariant({ ...sized, base: base.value });
 
   const moves = readMoves(parameters.getAll(ANALYSIS_MOVES_PARAMETER), variant);
   return moves.ok
@@ -95,6 +112,17 @@ function readHandicap(values: readonly string[], size: number): Read<number> {
     return { ok: false, message: "Unsupported handicap." };
   }
   return { ok: true, value: halfPoints };
+}
+
+function readBase(values: readonly string[]): Read<BaseId> {
+  if (values.length === 0) {
+    return { ok: true, value: STANDARD_BASE };
+  }
+  const base = values[0] ?? "";
+  if (values.length > 1 || !isValidBase(base)) {
+    return { ok: false, message: "Unsupported base." };
+  }
+  return { ok: true, value: base };
 }
 
 function readMoves(values: readonly string[], variant: Variant): Read<readonly Square[]> {

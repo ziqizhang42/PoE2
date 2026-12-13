@@ -15,14 +15,14 @@ import {
 
 import { formatHalfPoints } from "../board/half-points.ts";
 
-/** Sizes the engine plays, so the ones the analysis board and the bot offer. */
+/** Sizes the engine plays, so the ones the bot offers. */
 export const OFFERED_BOARD_SIZES: readonly number[] = [3, 5, 7];
 
 /**
- * Sizes a casual game against another player can take: every one the rules
- * allow, including 9×9 and 11×11, which have no engine yet.
+ * Every size the rules allow, including 9×9 and 11×11, which have no engine
+ * yet: what a casual game against another player and the analysis board offer.
  */
-export const CASUAL_BOARD_SIZES: readonly number[] = [3, 5, 7, 9, 11];
+export const ALL_BOARD_SIZES: readonly number[] = [3, 5, 7, 9, 11];
 
 /**
  * The handicap a board of `size` starts with: its known default, or the

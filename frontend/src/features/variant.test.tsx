@@ -4,12 +4,7 @@ import { describe, expect, it } from "vitest";
 import { defaultHandicapHalfPoints, STANDARD_VARIANT } from "@poe2/rules";
 
 import { VariantChip } from "./variant-chip.tsx";
-import {
-  CASUAL_BOARD_SIZES,
-  formatVariant,
-  OFFERED_BOARD_SIZES,
-  variantOfSize,
-} from "./variant.ts";
+import { ALL_BOARD_SIZES, formatVariant, OFFERED_BOARD_SIZES, variantOfSize } from "./variant.ts";
 
 describe("variantOfSize", () => {
   it("starts a board at its own handicap and keeps the base it is given", () => {
@@ -25,7 +20,7 @@ describe("variantOfSize", () => {
   });
 
   it("gives the boards without a known handicap the standard game's", () => {
-    for (const size of CASUAL_BOARD_SIZES.filter((size) => !OFFERED_BOARD_SIZES.includes(size))) {
+    for (const size of ALL_BOARD_SIZES.filter((size) => !OFFERED_BOARD_SIZES.includes(size))) {
       expect(variantOfSize(size).handicapHalfPoints).toBe(STANDARD_VARIANT.handicapHalfPoints);
     }
   });
