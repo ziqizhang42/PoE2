@@ -11,7 +11,7 @@ import {
   type Square,
 } from "@poe2/rules";
 
-import { BoardFrame } from "../../board/board-frame.tsx";
+import { BoardFrame, PLAYING_BOARD_WIDTH } from "../../board/board-frame.tsx";
 import {
   boardRuns,
   centreSquare,
@@ -94,7 +94,7 @@ export function Board({ game, earlier = null, seat, gate, pendingSquare, onPlay 
     <BoardFrame
       size={size}
       labelled
-      sizeClass="max-w-[560px]"
+      sizeClass={PLAYING_BOARD_WIDTH}
       overlay={
         <>
           <RunBands runs={runs} size={size} />
