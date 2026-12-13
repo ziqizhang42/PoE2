@@ -135,8 +135,22 @@ describe("playing the bot", () => {
       within(nets)
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual([DEFAULT_NET]);
-    expect(nets).toHaveAccessibleDescription("The strongest net, built into the engine.");
+    ).toEqual(["run2/g000", "run1/g002", "run1/g001", "run1/g000"]);
+    expect(nets).toHaveAccessibleDescription(
+      /^The strongest net, built into the engine\. Scored 56\.6% against run1\/g002/u,
+    );
+
+    // Another net says how it did in its own gate, and the bot plays with it.
+    await userEvent.selectOptions(nets, "run1/g001");
+    expect(nets).toHaveAccessibleDescription(/^Scored 66\.2% against run1\/g000 over 136 games/u);
+    // A weaker net makes the same limit less menacing.
+    expect(screen.getByText("Sharp")).toBeVisible();
+    await startGame();
+    expect(screen.getByText("Minimax with run1/g001, 10,000 positions per move")).toBeVisible();
+  });
+
+  it("offers no net to MCTS, which reads none", async () => {
+    await openSetup(runtime());
 
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
     expect(screen.getByText(/^Plays random games/u)).toBeVisible();
@@ -202,7 +216,8 @@ describe("playing the bot", () => {
 
     await userEvent.click(square("d4"));
     const { command } = await botSearch();
-    expect(command.request).toEqual({ moves: ["d4"], maxNodes: 10_000 });
+    // A new engine's stop signal holds 0, so its first search runs while it does.
+    expect(command.request).toEqual({ moves: ["d4"], maxNodes: 10_000, stopId: 0 });
     // One thread and the default table; minimax, the engine's default, may go unnamed.
     expect(command.engine).toMatchObject({ threads: 1, hashMb: 64 });
     expect(command.engine.search ?? "minimax").toBe("minimax");

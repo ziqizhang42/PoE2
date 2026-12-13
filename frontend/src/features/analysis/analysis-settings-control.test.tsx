@@ -36,7 +36,7 @@ describe("AnalysisSettingsDialog", () => {
 
     expect(dialog.parentElement).toHaveClass("fixed", "place-items-center");
     expect(candidates).toHaveValue("1");
-    expect(screen.getAllByRole("option")).toHaveLength(5);
+    expect(within(candidates).getAllByRole("option")).toHaveLength(5);
     expect(live).toHaveValue("0");
     expect(game).toHaveValue("0");
     expect(live).toHaveAttribute("max", String(ANALYSIS_TIME_CHOICES.length - 1));
@@ -171,14 +171,18 @@ describe("AnalysisSettingsDialog", () => {
     expect(screen.getByRole("radiogroup", { name: "Search" })).toHaveAccessibleDescription(
       /^Looks ahead through every reply/u,
     );
-    const nets = screen.getByRole("radiogroup", { name: "Net" });
+    const nets = screen.getByRole("combobox", { name: "Net" });
     // A saved net no longer offered shows as the strongest, which the engine loads for it.
-    expect(within(nets).getByRole("radio", { name: DEFAULT_NET })).toBeChecked();
-    expect(nets).toHaveAccessibleDescription("The strongest net, built into the engine.");
-    await userEvent.click(within(nets).getByRole("radio", { name: DEFAULT_NET }));
+    expect(nets).toHaveValue(DEFAULT_NET);
+    expect(nets).toHaveAccessibleDescription(/^The strongest net, built into the engine\./u);
+    await userEvent.selectOptions(nets, "run1/g000");
+    expect(nets).toHaveAccessibleDescription(
+      "Scored 91.7% against the v0.1 engine, which had no net, over 84 games, from the holdout openings.",
+    );
+    await userEvent.selectOptions(nets, DEFAULT_NET);
 
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
-    expect(screen.queryByRole("radiogroup", { name: "Net" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Net" })).not.toBeInTheDocument();
     expect(screen.getByRole("radiogroup", { name: "Search" })).toHaveAccessibleDescription(
       /^Plays random games/u,
     );

@@ -32,7 +32,7 @@ import { TrashIcon } from "../../ui/icons.tsx";
 import { StepSlider } from "../../ui/step-slider.tsx";
 import { CHIP_GROUP, ToggleChip } from "../../ui/toggle-chip.tsx";
 import { engineNet } from "../analysis/engine-nets.ts";
-import { NetSelect } from "../analysis/net-choice.tsx";
+import { NetSelect } from "../analysis/net-select.tsx";
 import { TimeControlFieldset } from "../lobby/time-control-field.tsx";
 import {
   DEFAULT_TIME_CONTROL_FIELDS,

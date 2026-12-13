@@ -29,8 +29,8 @@ export interface BotOpponent {
 
 /**
  * Node limits offered for each search. Minimax counts positions, about four
- * million a second on a desktop; MCTS counts playouts, about half a million
- * a second. Minimax needs about 50 positions to finish its first depth.
+ * million a second on a desktop; MCTS counts playouts, about three quarters
+ * of a million a second since the engine's 0.13.1. Minimax needs about 50 positions to finish its first depth.
  */
 export const NODE_STOPS: Readonly<Record<BotSearch, readonly number[]>> = {
   minimax: [
@@ -192,7 +192,7 @@ const NODES_PER_POSITION: Readonly<Record<BotSearch, number>> = {
  */
 const COUNTED_PER_SECOND: Readonly<Record<BotSearch, number>> = {
   minimax: 1_000_000,
-  mcts: 125_000,
+  mcts: 187_500,
 };
 
 /**

@@ -40,7 +40,7 @@ import {
 } from "./analysis-settings.ts";
 import { engineNet } from "./engine-nets.ts";
 import type { LoadedEngine } from "./engine-worker-protocol.ts";
-import { NetChoice } from "./net-choice.tsx";
+import { NetSelect } from "./net-select.tsx";
 
 /** Where the dialog learns what the running engine really has. */
 export type LoadedEngineSource = Pick<BrowserEngineClient, "loadedEngine" | "subscribe">;
@@ -68,7 +68,6 @@ export function AnalysisSettingsDialog({
   const titleId = useId();
   const searchName = useId();
   const searchNoteId = useId();
-  const netName = useId();
   const netNoteId = useId();
   const perspectiveName = useId();
   const perspectiveNoteId = useId();
@@ -141,12 +140,10 @@ export function AnalysisSettingsDialog({
                   {engineNet(draft.net).strength}
                 </p>
               </div>
-              <NetChoice
-                name={netName}
+              <NetSelect
                 net={draft.net}
-                size="sm"
+                labelled="hidden"
                 describedBy={netNoteId}
-                className="inline-flex shrink-0 flex-wrap gap-1 rounded-full border border-line bg-surface p-1"
                 onChange={(net) => {
                   setDraft({ ...draft, net });
                 }}

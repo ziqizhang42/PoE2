@@ -44,6 +44,8 @@ export const DEFAULT_ENGINE_OPTIONS: EngineOptions = {
 /**
  * Owns the analysis Workers for this tab: one engine per board size, each
  * started the first time its board is analyzed, and one live search at a time.
+ * A 7×7 search no longer needed is stopped, and its engine kept with what it
+ * searched.
  */
 export class BrowserEngineClient implements AnalysisEngineClient {
   readonly #createWorker: WorkerFactory;
@@ -125,15 +127,14 @@ export class BrowserEngineClient implements AnalysisEngineClient {
   #engineFor(boardSize: BoardSize): EngineWorker {
     let engine = this.#engines.get(boardSize);
     if (engine === undefined) {
-      // A 7×7 search runs to a time limit that can be hours away, so ending its
-      // Worker is the way to stop it, and a new 7×7 engine is ready at once.
-      // The 5×5 engine takes seconds to unpack its table but answers any
-      // position in seconds, and the 3×3 one answers at once, so a search a
-      // solved board no longer needs is left to finish.
+      // A 7×7 search runs to a limit that can be hours away, so one no longer
+      // needed is stopped. The 5×5 engine takes seconds to unpack its table
+      // but answers any position in seconds, and the 3×3 one answers at once,
+      // so a search a solved board no longer needs is left to finish.
       const sevenBySeven = boardSize === 7;
       engine = new EngineWorker({
         createWorker: this.#createWorker,
-        endsToCancel: sevenBySeven,
+        stops: sevenBySeven,
         options: () => this.#options,
         onLoaded: sevenBySeven
           ? (loaded) => {
@@ -159,16 +160,32 @@ export class BrowserEngineClient implements AnalysisEngineClient {
 
 interface EngineWorkerSetup {
   readonly createWorker: WorkerFactory;
-  readonly endsToCancel: boolean;
+  /** Whether a search no longer needed is stopped, rather than left to finish. */
+  readonly stops: boolean;
   /** Read for each search, so a new Worker gets the options current then. */
   readonly options: () => EngineOptions;
   readonly onLoaded: (loaded: LoadedEngine) => void;
 }
 
-/** One Worker, holding one engine, that runs one search at a time. */
+/**
+ * One Worker, holding one engine, that runs one search at a time. A search it
+ * stops is stopped through the engine's stop signal, as the engine package
+ * advises: each search runs while the signal holds a value of its own, stored
+ * before the search is sent, so a stop stored before the search has started
+ * still stops it, and never stops a later one. Until the Worker has posted the
+ * signal, or where the page cannot receive it, a search is stopped by ending
+ * the Worker, and its engine with it.
+ */
 class EngineWorker {
   readonly #setup: EngineWorkerSetup;
   #worker: Worker | null = null;
+  /** The engine's stop signal, once the Worker has posted it. */
+  #stopSignal: Int32Array | null = null;
+  /**
+   * The value the last search sent runs while the signal holds: before the
+   * signal is posted, 0, which a new engine's holds.
+   */
+  #stopId = 0;
   /** The search whose callbacks are live, whether it is running or waiting. */
   #active: Search | null = null;
   /** The request the Worker is busy with, wanted or not. */
@@ -197,10 +214,16 @@ class EngineWorker {
     if (this.#waiting?.requestId === requestId) {
       this.#waiting = null;
     }
-    if (this.#setup.endsToCancel) {
-      // analyze() is synchronous inside the Worker, so ending it is the only
-      // way to interrupt a deadline that has not expired yet.
+    if (!this.#setup.stops) {
+      return;
+    }
+    if (this.#stopSignal === null) {
+      // analyze() is synchronous inside the Worker, so with no signal to store
+      // in, ending it is the only way to interrupt it.
       this.#stop();
+    } else if (this.#running !== null) {
+      // The search returns what it has within a millisecond, and the next is sent.
+      this.#storeStopId();
     }
   }
 
@@ -222,7 +245,12 @@ class EngineWorker {
       const command: EngineWorkerCommand = {
         type: "analyze",
         requestId: search.requestId,
-        request: search.request,
+        request: this.#setup.stops
+          ? {
+              ...search.request,
+              stopId: this.#stopSignal === null ? this.#stopId : this.#storeStopId(),
+            }
+          : search.request,
         engine: this.#setup.options(),
       };
       worker.postMessage(command);
@@ -256,6 +284,10 @@ class EngineWorker {
   #receive(event: EngineWorkerEvent): void {
     if (event.type === "loaded") {
       // A fact about the engine, whichever search it was created for.
+      if (event.stopSignal !== null) {
+        this.#stopSignal = event.stopSignal;
+        this.#stopId = Atomics.load(event.stopSignal, 0);
+      }
       this.#setup.onLoaded(event.engine);
       return;
     }
@@ -297,9 +329,21 @@ class EngineWorker {
     active?.callbacks.onFailure(message);
   }
 
+  /** Stores a new value in the stop signal, which stops the search running, and returns it. */
+  #storeStopId(): number {
+    // Wrapping keeps it a 32-bit integer, as the engine requires.
+    this.#stopId = (this.#stopId + 1) | 0;
+    if (this.#stopSignal !== null) {
+      Atomics.store(this.#stopSignal, 0, this.#stopId);
+    }
+    return this.#stopId;
+  }
+
   #stop(): void {
     this.#running = null;
     this.#waiting = null;
+    this.#stopSignal = null;
+    this.#stopId = 0;
     if (this.#worker === null) {
       return;
     }

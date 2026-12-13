@@ -426,8 +426,9 @@ describe("replay screen", () => {
       expect(screen.getByRole("heading", { name: "Engine" })).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
       const dialog = screen.getByRole("dialog", { name: "Engine settings" });
-      expect(within(dialog).getByRole("combobox", { name: "Candidate lines" })).toHaveValue("1");
-      expect(within(dialog).getAllByRole("option")).toHaveLength(5);
+      const candidates = within(dialog).getByRole("combobox", { name: "Candidate lines" });
+      expect(candidates).toHaveValue("1");
+      expect(within(candidates).getAllByRole("option")).toHaveLength(5);
       expect(within(dialog).getByRole("slider", { name: "Live analysis" })).toHaveValue("0");
       expect(within(dialog).getByRole("slider", { name: "Game analysis per move" })).toHaveValue(
         "0",

@@ -81,11 +81,17 @@ function engineFor(boardSize: BoardSize, command: EngineWorkerCommand): Promise<
     // Free the old engine's memory before asking for the new one's.
     (await previous?.catch(() => null))?.dispose();
     const loaded = await loadEngine(boardSize, command.engine, files);
-    workerScope.postMessage({
-      type: "loaded",
-      requestId: command.requestId,
-      engine: loaded.loaded,
-    });
+    const event = { type: "loaded", requestId: command.requestId, engine: loaded.loaded } as const;
+    try {
+      workerScope.postMessage({
+        ...event,
+        stopSignal: boardSize === 7 ? loaded.engine.stopSignal : null,
+      });
+    } catch {
+      // Shared memory goes only to a cross-origin isolated page, which this is
+      // not, so the page stops a search by ending this Worker instead.
+      workerScope.postMessage({ ...event, stopSignal: null });
+    }
     return loaded.engine;
   })();
   current = { key, engine };

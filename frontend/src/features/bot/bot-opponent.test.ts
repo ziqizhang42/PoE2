@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { SECOND_NET } from "../../test/nets.ts";
 import { DEFAULT_NET, ENGINE_NETS } from "../analysis/engine-nets.ts";
 import {
   DEFAULT_BOT_OPPONENT,
@@ -119,7 +118,7 @@ describe("the bot's opponent", () => {
 
   it("is less menacing with a weaker net", () => {
     expect(opponentMenace(DEFAULT_BOT_OPPONENT)).toBe(3);
-    // The same net, listed second, behind a stronger one.
-    expect(opponentMenace(DEFAULT_BOT_OPPONENT, [SECOND_NET, ...ENGINE_NETS])).toBe(2);
+    // The second net, a gate below the strongest.
+    expect(opponentMenace({ ...DEFAULT_BOT_OPPONENT, net: ENGINE_NETS[1]?.name ?? "" })).toBe(2);
   });
 });

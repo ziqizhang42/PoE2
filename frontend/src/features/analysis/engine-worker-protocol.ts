@@ -44,6 +44,12 @@ export type EngineWorkerEvent =
       readonly type: "loaded";
       readonly requestId: number;
       readonly engine: LoadedEngine;
+      /**
+       * The 7×7 engine's `stopSignal`, in which the page stores a new value to
+       * stop a search; null for the solved boards, which finish at once, and on
+       * a page that is not cross-origin isolated, which cannot receive it.
+       */
+      readonly stopSignal: Int32Array | null;
     }
   | { readonly type: "started"; readonly requestId: number }
   | {

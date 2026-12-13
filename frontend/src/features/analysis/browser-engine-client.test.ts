@@ -1,9 +1,12 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
 
 import { engineSuccess } from "../../test/engine.ts";
-import { SECOND_NET } from "../../test/nets.ts";
 import { BrowserEngineClient, type EngineSearchCallbacks } from "./browser-engine-client.ts";
+import { DEFAULT_NET, ENGINE_NETS } from "./engine-nets.ts";
 import type { EngineWorkerCommand, EngineWorkerEvent } from "./engine-worker-protocol.ts";
+
+/** A net other than the strongest. */
+const OTHER_NET = ENGINE_NETS[1]?.name ?? "";
 
 class FakeWorker {
   onmessage: Worker["onmessage"] = null;
@@ -20,6 +23,8 @@ class FakeWorker {
     this.onmessage?.call(this as unknown as Worker, new MessageEvent("message", { data }));
   }
 }
+
+const LOADED = { threads: 1, hashMb: 64, maxThreads: 8, fallback: null } as const;
 
 function callbacks(): EngineSearchCallbacks & {
   readonly onStarted: Mock<EngineSearchCallbacks["onStarted"]>;
@@ -46,7 +51,7 @@ describe("BrowserEngineClient", () => {
     expect(worker.posted[0]).toEqual({
       type: "analyze",
       requestId: 1,
-      request: { moves: [], searchTimeMs: 1_000, multiPv: 1 },
+      request: { moves: [], searchTimeMs: 1_000, multiPv: 1, stopId: 0 },
       engine: { threads: 1, hashMb: 64 },
     });
 
@@ -68,7 +73,7 @@ describe("BrowserEngineClient", () => {
     expect(worker.posted[1]).toMatchObject({ type: "analyze", requestId: 2 });
   });
 
-  it("terminates for cancellation and ignores messages from the dead request", () => {
+  it("ends the Worker to cancel before its engine posts a stop signal, and ignores the dead request", () => {
     const firstWorker = new FakeWorker();
     const secondWorker = new FakeWorker();
     const workers = [firstWorker, secondWorker];
@@ -83,6 +88,74 @@ describe("BrowserEngineClient", () => {
 
     client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
     expect(secondWorker.posted[0]).toMatchObject({ type: "analyze", requestId: 2 });
+  });
+
+  it("stops a 7×7 search through the engine's stop signal, keeping the engine for the next", () => {
+    const worker = new FakeWorker();
+    const client = new BrowserEngineClient(() => worker as unknown as Worker);
+    const stopSignal = new Int32Array(1);
+    const first = callbacks();
+    const handle = client.analyze({ moves: [], searchTimeMs: 20_000 }, first);
+    worker.emit({ type: "loaded", requestId: 1, engine: LOADED, stopSignal });
+    worker.emit({ type: "started", requestId: 1 });
+
+    // The first search ran while the new engine's signal held 0; a stop changes it.
+    expect(worker.posted[0]?.request.stopId).toBe(0);
+    handle.cancel();
+    expect(worker.terminate).not.toHaveBeenCalled();
+    expect(Atomics.load(stopSignal, 0)).toBe(1);
+    worker.emit({ type: "result", requestId: 1, response: engineSuccess() });
+    expect(first.onResult).not.toHaveBeenCalled();
+
+    // The next search gets a value of its own, stored before it is sent.
+    const second = callbacks();
+    client.analyze({ moves: ["d4"], searchTimeMs: 20_000 }, second);
+    expect(Atomics.load(stopSignal, 0)).toBe(2);
+    expect(worker.posted[1]?.request).toEqual({ moves: ["d4"], searchTimeMs: 20_000, stopId: 2 });
+
+    // A newer search stops it and waits for it to return before going.
+    const third = callbacks();
+    client.analyze({ moves: ["d4", "c3"], searchTimeMs: 20_000 }, third);
+    expect(Atomics.load(stopSignal, 0)).toBe(3);
+    expect(worker.posted).toHaveLength(2);
+    worker.emit({ type: "result", requestId: 2, response: engineSuccess() });
+    expect(second.onResult).not.toHaveBeenCalled();
+    expect(Atomics.load(stopSignal, 0)).toBe(4);
+    expect(worker.posted[2]?.request).toMatchObject({ moves: ["d4", "c3"], stopId: 4 });
+    worker.emit({ type: "result", requestId: 3, response: engineSuccess("c3") });
+    expect(third.onResult).toHaveBeenCalledOnce();
+    expect(worker.terminate).not.toHaveBeenCalled();
+  });
+
+  it("starts a new engine's signal at 0 again once the Worker has been ended", () => {
+    const workers: FakeWorker[] = [];
+    const client = new BrowserEngineClient(() => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker as unknown as Worker;
+    });
+    client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
+    workers[0]?.emit({
+      type: "loaded",
+      requestId: 1,
+      engine: LOADED,
+      stopSignal: new Int32Array(1),
+    });
+    workers[0]?.emit({ type: "result", requestId: 1, response: engineSuccess() });
+    client.analyze({ moves: ["d4"], searchTimeMs: 1_000 }, callbacks());
+    expect(workers[0]?.posted[1]?.request.stopId).toBe(1);
+
+    client.restart();
+    expect(workers[0]?.terminate).toHaveBeenCalledOnce();
+    expect(workers[1]?.posted[0]?.request.stopId).toBe(0);
+  });
+
+  it("sends a solved board no stop, since it finishes at once", () => {
+    const worker = new FakeWorker();
+    const client = new BrowserEngineClient(() => worker as unknown as Worker);
+
+    client.analyze({ moves: [], searchTimeMs: 1_000, boardSize: 5 }, callbacks());
+    expect(worker.posted[0]?.request).toEqual({ moves: [], searchTimeMs: 1_000, boardSize: 5 });
   });
 
   it("gives each board size its own engine, started when that board is first analyzed", () => {
@@ -196,7 +269,7 @@ describe("BrowserEngineClient", () => {
       {
         type: "analyze",
         requestId: 2,
-        request: { moves: [], searchTimeMs: 20_000 },
+        request: { moves: [], searchTimeMs: 20_000, stopId: 0 },
         engine: { threads: 4, hashMb: 256 },
       },
     ]);
@@ -224,15 +297,9 @@ describe("BrowserEngineClient", () => {
     expect(workers[1]?.posted[0]?.engine).toEqual({ ...bot, search: "minimax" });
   });
 
-  it("ends the 7×7 engine for another net, but not for naming the one it plays", async () => {
-    vi.resetModules();
-    vi.doMock("./engine-nets.ts", async (original) =>
-      (await import("../../test/nets.ts")).withSecondNet(await original()),
-    );
-    const { BrowserEngineClient: Client } = await import("./browser-engine-client.ts");
-    const { DEFAULT_NET } = await import("./engine-nets.ts");
+  it("ends the 7×7 engine for another net, but not for naming the one it plays", () => {
     const workers: FakeWorker[] = [];
-    const client = new Client(() => {
+    const client = new BrowserEngineClient(() => {
       const worker = new FakeWorker();
       workers.push(worker);
       return worker as unknown as Worker;
@@ -244,17 +311,16 @@ describe("BrowserEngineClient", () => {
     client.configure({ ...options, net: DEFAULT_NET });
     // MCTS reads no net, so naming one changes nothing there either.
     client.configure({ ...options, search: "mcts" });
-    client.configure({ ...options, search: "mcts", net: SECOND_NET.name });
+    client.configure({ ...options, search: "mcts", net: OTHER_NET });
     expect(workers).toHaveLength(2);
 
-    client.configure({ ...options, search: "minimax", net: SECOND_NET.name });
+    client.configure({ ...options, search: "minimax", net: OTHER_NET });
     expect(workers[1]?.terminate).toHaveBeenCalledOnce();
     expect(workers[2]?.posted[0]?.engine).toEqual({
       ...options,
       search: "minimax",
-      net: SECOND_NET.name,
+      net: OTHER_NET,
     });
-    vi.doUnmock("./engine-nets.ts");
   });
 
   it("publishes what the 7×7 engine got until the options change", () => {
@@ -272,7 +338,7 @@ describe("BrowserEngineClient", () => {
     listener.mockClear();
     expect(client.loadedEngine()).toBeNull();
     client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
-    workers[0]?.emit({ type: "loaded", requestId: 1, engine: got });
+    workers[0]?.emit({ type: "loaded", requestId: 1, engine: got, stopSignal: null });
     expect(client.loadedEngine()).toEqual(got);
     expect(listener).toHaveBeenCalledOnce();
 
@@ -282,6 +348,7 @@ describe("BrowserEngineClient", () => {
       type: "loaded",
       requestId: 2,
       engine: { threads: 1, hashMb: 0, maxThreads: 8, fallback: null },
+      stopSignal: null,
     });
     expect(client.loadedEngine()).toEqual(got);
 
@@ -295,7 +362,12 @@ describe("BrowserEngineClient", () => {
 
     unsubscribe();
     client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
-    workers.at(-1)?.emit({ type: "loaded", requestId: 4, engine: { ...got, threads: 2 } });
+    workers.at(-1)?.emit({
+      type: "loaded",
+      requestId: 4,
+      engine: { ...got, threads: 2 },
+      stopSignal: null,
+    });
     expect(client.loadedEngine()).toMatchObject({ threads: 2 });
     expect(listener).toHaveBeenCalledTimes(2);
   });

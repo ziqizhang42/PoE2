@@ -9,11 +9,9 @@ import { describe, expect, it, vi } from "vitest";
 import { loadEngine, NetUnavailableError, type CreateEngine } from "./engine-loader.ts";
 import { ENGINE_NETS } from "./engine-nets.ts";
 
-vi.mock("./engine-nets.ts", async (original) =>
-  (await import("../../test/nets.ts")).withSecondNet(await original()),
-);
-
 const BUILT_IN = ENGINE_NETS[0];
+/** A net the package ships as a file of its own. */
+const OTHER = ENGINE_NETS.find((net) => net.url !== null) ?? BUILT_IN;
 const files = { wasmUrl: "/e.wasm", scriptUrl: "/e.mjs", tableUrl: "/t.bin" };
 const disposed = vi.fn();
 
@@ -37,6 +35,7 @@ function fakeEngine(options: CreateEngineOptions): Engine {
         sha256: net === undefined ? BUILT_IN.sha256 : new TextDecoder().decode(net),
       },
     } as EngineInfo,
+    stopSignal: new Int32Array(1),
     analyze: vi.fn(),
     reset: vi.fn(),
     dispose: disposed,
@@ -143,14 +142,15 @@ describe("loadEngine", () => {
 
   it("downloads another net's file and creates the engine with it, on a fallback too", async () => {
     const create = creating(loadError("threads_failed"));
-    const fetchNet = vi.fn(() => Promise.resolve(netFile("g001-sha")));
+    const fetchNet = vi.fn(() => Promise.resolve(netFile(OTHER.sha256)));
 
-    await loadEngine(7, { threads: 4, hashMb: 64, net: "run1/g001" }, files, create, fetchNet);
+    await loadEngine(7, { threads: 4, hashMb: 64, net: OTHER.name }, files, create, fetchNet);
 
-    expect(fetchNet).toHaveBeenCalledExactlyOnceWith("/nets/run1-g001.poe2net");
+    expect(OTHER.url).not.toBeNull();
+    expect(fetchNet).toHaveBeenCalledExactlyOnceWith(OTHER.url);
     expect(create).toHaveBeenCalledTimes(2);
     expect(create).toHaveBeenLastCalledWith(
-      expect.objectContaining({ threads: 1, net: netFile("g001-sha") }),
+      expect.objectContaining({ threads: 1, net: netFile(OTHER.sha256) }),
     );
   });
 
@@ -160,7 +160,7 @@ describe("loadEngine", () => {
 
     await loadEngine(
       7,
-      { threads: 1, hashMb: 64, search: "mcts", net: "run1/g001" },
+      { threads: 1, hashMb: 64, search: "mcts", net: OTHER.name },
       files,
       create,
       fetchNet,
@@ -173,17 +173,17 @@ describe("loadEngine", () => {
   it("refuses a net whose file does not download, or holds another net", async () => {
     disposed.mockClear();
     await expect(
-      loadEngine(7, { threads: 1, hashMb: 64, net: "run1/g001" }, files, creating(), () =>
+      loadEngine(7, { threads: 1, hashMb: 64, net: OTHER.name }, files, creating(), () =>
         Promise.reject(new Error("offline")),
       ),
-    ).rejects.toEqual(new NetUnavailableError("run1/g001", "download_failed"));
+    ).rejects.toEqual(new NetUnavailableError(OTHER.name, "download_failed"));
     expect(disposed).not.toHaveBeenCalled();
 
     await expect(
-      loadEngine(7, { threads: 1, hashMb: 64, net: "run1/g001" }, files, creating(), () =>
+      loadEngine(7, { threads: 1, hashMb: 64, net: OTHER.name }, files, creating(), () =>
         Promise.resolve(netFile("another-sha")),
       ),
-    ).rejects.toMatchObject({ name: "NetUnavailableError", net: "run1/g001", code: "wrong_net" });
+    ).rejects.toMatchObject({ name: "NetUnavailableError", net: OTHER.name, code: "wrong_net" });
     expect(disposed).toHaveBeenCalledOnce();
   });
 
