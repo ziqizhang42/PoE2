@@ -5,7 +5,7 @@ import type {
   BoardSize,
 } from "@poe2/engine-wasm";
 
-import { DEFAULT_ENGINE_SETTINGS } from "./analysis-settings.ts";
+import { DEFAULT_ENGINE_SETTINGS, engineIdentity } from "./analysis-settings.ts";
 import type {
   EngineOptions,
   EngineWorkerCommand,
@@ -59,7 +59,7 @@ export class BrowserEngineClient implements AnalysisEngineClient {
   }
 
   /**
-   * Sets the search, threads and table size of the 7×7 engine. An engine has
+   * Sets the search, net, threads and table size of the 7×7 engine. An engine has
    * them for life, so a change ends the 7×7 engine; its live search, if it has
    * one, starts again on a new engine. The 3×3 and 5×5 engines have none of
    * them and carry on.
@@ -315,7 +315,7 @@ function sameEngineOptions(left: EngineOptions, right: EngineOptions): boolean {
   return (
     left.threads === right.threads &&
     left.hashMb === right.hashMb &&
-    (left.search ?? "minimax") === (right.search ?? "minimax")
+    engineIdentity(left) === engineIdentity(right)
   );
 }
 

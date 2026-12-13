@@ -1,6 +1,7 @@
 import createEngine, { EngineLoadError, type BoardSize, type Engine } from "@poe2/engine-wasm";
 
 import type { HashMb } from "./analysis-settings.ts";
+import { engineNet, type EngineNet } from "./engine-nets.ts";
 import type { EngineFallback, EngineOptions, LoadedEngine } from "./engine-worker-protocol.ts";
 
 /** Where the browser fetches the engine's files: the bundler names them. */
@@ -13,6 +14,36 @@ export interface EngineFiles {
 }
 
 export type CreateEngine = typeof createEngine;
+
+/** Downloads a net's file. */
+export type FetchNet = (url: string) => Promise<ArrayBuffer>;
+
+/** A net minimax was asked to judge with, but could not have. */
+export class NetUnavailableError extends Error {
+  override readonly name = "NetUnavailableError";
+  /** The net asked for. */
+  readonly net: string;
+  /** Whether its file did not download, or the engine loaded another net from it. */
+  readonly code: "download_failed" | "wrong_net";
+
+  constructor(net: string, code: NetUnavailableError["code"]) {
+    super(
+      code === "download_failed"
+        ? `The net ${net} could not be downloaded.`
+        : `The file of the net ${net} holds another net.`,
+    );
+    this.net = net;
+    this.code = code;
+  }
+}
+
+async function fetchNetFile(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`HTTP ${String(response.status)}`);
+  }
+  return response.arrayBuffer();
+}
 
 /** 0.8.0's table size: small enough for a device that refused the one asked for. */
 const SMALL_HASH_MB: HashMb = 16;
@@ -28,6 +59,7 @@ export async function loadEngine(
   options: EngineOptions,
   files: EngineFiles,
   create: CreateEngine = createEngine,
+  fetchNet: FetchNet = fetchNetFile,
 ): Promise<{ readonly engine: Engine; readonly loaded: LoadedEngine }> {
   // The solved boards search on one thread and have no 7×7 table.
   if (boardSize === 3) {
@@ -44,17 +76,24 @@ export async function loadEngine(
     return { engine, loaded: describe(engine, null) };
   }
 
-  // Minimax is the package's default, so only MCTS is named.
-  const search = options.search === "mcts" ? { search: "mcts" as const } : {};
-  const sevenBySeven = (threads: number, hashMb: HashMb) =>
-    create({
-      wasmUrl: files.wasmUrl,
-      scriptUrl: files.scriptUrl,
-      boardSizes: [7],
-      threads,
-      hashMb,
-      ...search,
-    });
+  // Minimax is the package's default, so only MCTS is named; it reads no net.
+  const mcts = options.search === "mcts";
+  const net = mcts ? null : engineNet(options.net);
+  const netFile =
+    net === null || net.url === null ? null : await downloadNet(net.name, net.url, fetchNet);
+  const sevenBySeven = async (threads: number, hashMb: HashMb) =>
+    checkedNet(
+      await create({
+        wasmUrl: files.wasmUrl,
+        scriptUrl: files.scriptUrl,
+        boardSizes: [7],
+        threads,
+        hashMb,
+        ...(mcts ? { search: "mcts" as const } : {}),
+        ...(netFile === null ? {} : { net: netFile }),
+      }),
+      net,
+    );
   try {
     const engine = await sevenBySeven(options.threads, options.hashMb);
     return { engine, loaded: describe(engine, null) };
@@ -66,6 +105,27 @@ export async function loadEngine(
     const engine = await sevenBySeven(1, fallback.hashMb);
     return { engine, loaded: describe(engine, fallback.code) };
   }
+}
+
+async function downloadNet(name: string, url: string, fetchNet: FetchNet): Promise<ArrayBuffer> {
+  try {
+    return await fetchNet(url);
+  } catch {
+    throw new NetUnavailableError(name, "download_failed");
+  }
+}
+
+/**
+ * The engine, once it reports the net asked for: a file that holds another
+ * net, or a built-in net other than the one listed, would put the wrong name
+ * on its play.
+ */
+function checkedNet(engine: Engine, net: EngineNet | null): Engine {
+  if (net !== null && engine.info.net.sha256 !== net.sha256) {
+    engine.dispose();
+    throw new NetUnavailableError(net.name, "wrong_net");
+  }
+  return engine;
 }
 
 function fallbackFor(

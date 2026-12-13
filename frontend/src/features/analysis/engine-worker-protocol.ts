@@ -11,6 +11,11 @@ export interface EngineOptions {
   readonly hashMb: HashMb;
   /** How the 7×7 board is searched: minimax with the net, the default, or MCTS. */
   readonly search?: Search;
+  /**
+   * The net minimax judges positions with, by name: the strongest when left
+   * out, or when it names none offered. MCTS reads no net, so it ignores it.
+   */
+  readonly net?: string;
 }
 
 /** Why an engine has less than its options asked for. */

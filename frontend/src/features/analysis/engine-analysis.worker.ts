@@ -1,9 +1,17 @@
-import { EngineLoadError, TableLoadError, type BoardSize, type Engine } from "@poe2/engine-wasm";
+import {
+  EngineLoadError,
+  NetLoadError,
+  TableLoadError,
+  type BoardSize,
+  type Engine,
+} from "@poe2/engine-wasm";
 import scriptUrl from "@poe2/engine-wasm/poe2-engine.mjs?url";
 import wasmUrl from "@poe2/engine-wasm/poe2-engine.wasm?url";
 import tableUrl from "@poe2/engine-wasm/poe2-table-5x5.bin?url";
 
-import { loadEngine } from "./engine-loader.ts";
+import { engineIdentity } from "./analysis-settings.ts";
+import { loadEngine, NetUnavailableError } from "./engine-loader.ts";
+import { engineNet } from "./engine-nets.ts";
 import type { EngineWorkerCommand, EngineWorkerEvent } from "./engine-worker-protocol.ts";
 
 interface EngineWorkerScope {
@@ -46,7 +54,7 @@ async function analyze(command: EngineWorkerCommand): Promise<void> {
     workerScope.postMessage({
       type: "failure",
       requestId: command.requestId,
-      message: errorMessage(error, boardSize),
+      message: errorMessage(error, boardSize, engineNet(command.engine.net).name),
     });
   }
 }
@@ -54,14 +62,16 @@ async function analyze(command: EngineWorkerCommand): Promise<void> {
 /**
  * Each Worker serves one board size, so the first request says which engine to
  * load. Only the 5×5 engine downloads a table: the 3×3 one is in the WASM.
- * The search, threads and table size are fixed when a 7×7 engine is created:
+ * The search, net, threads and table size are fixed when a 7×7 engine is created:
  * the client starts a new Worker when they change, and an engine created with
  * others is replaced here as well. The solved boards use none of them.
  */
 function engineFor(boardSize: BoardSize, command: EngineWorkerCommand): Promise<Engine> {
-  const { threads, hashMb, search = "minimax" } = command.engine;
+  const { threads, hashMb } = command.engine;
   const key =
-    boardSize === 7 ? `7/${search}/${String(threads)}/${String(hashMb)}` : String(boardSize);
+    boardSize === 7
+      ? `7/${engineIdentity(command.engine)}/${String(threads)}/${String(hashMb)}`
+      : String(boardSize);
   if (current?.key === key) {
     return current.engine;
   }
@@ -82,7 +92,7 @@ function engineFor(boardSize: BoardSize, command: EngineWorkerCommand): Promise<
   return engine;
 }
 
-function errorMessage(error: unknown, boardSize: BoardSize): string {
+function errorMessage(error: unknown, boardSize: BoardSize, net: string): string {
   if (error instanceof EngineLoadError) {
     switch (error.code) {
       case "unsupported_browser":
@@ -94,6 +104,14 @@ function errorMessage(error: unknown, boardSize: BoardSize): string {
       case "threads_failed":
         return "The browser would not start the analysis engine's threads. Choose one thread in the engine settings.";
     }
+  }
+  if (error instanceof NetUnavailableError) {
+    return error.code === "download_failed"
+      ? `The analysis engine could not download the net ${error.net}. Check the connection and try again.`
+      : `The file of the net ${error.net} holds another net, so the engine will not use it.`;
+  }
+  if (error instanceof NetLoadError) {
+    return `The analysis engine cannot use the net ${net}: ${error.reason}.`;
   }
   if (error instanceof TableLoadError) {
     return error.code === "table_unavailable"

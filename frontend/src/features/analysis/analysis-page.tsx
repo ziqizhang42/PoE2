@@ -122,11 +122,12 @@ function AnalysisRoom(props: {
           settings.liveAnalysisTimeMs,
           settings.liveAnalysisNodes,
         ),
-        { candidateCount: settings.candidateCount, search: settings.search },
+        { candidateCount: settings.candidateCount, search: settings.search, net: settings.net },
       ),
     [
       settings.candidateCount,
       settings.search,
+      settings.net,
       settings.liveAnalysisBy,
       settings.liveAnalysisTimeMs,
       settings.liveAnalysisNodes,

@@ -1,6 +1,8 @@
-/** How strong the bot is: which search it plays with, and what stops each search. */
+/** How the bot plays: which search, with minimax which net, and what stops each search. */
 
 import type { Search } from "@poe2/engine-wasm";
+
+import { DEFAULT_NET, engineNet } from "../analysis/engine-nets.ts";
 
 export type BotSearch = Search;
 
@@ -16,6 +18,12 @@ export type BotLimit =
 
 export interface BotOpponent {
   readonly search: BotSearch;
+  /**
+   * The net minimax judges positions with. MCTS reads none, so it has none,
+   * and nor does a game saved before a net could be chosen, which plays the
+   * strongest. A net no longer offered plays the strongest too.
+   */
+  readonly net?: string;
   readonly limit: BotLimit;
 }
 
@@ -35,6 +43,7 @@ export const TIME_STOPS: readonly number[] = [100, 200, 500, 1_000, 2_000, 5_000
 
 export const DEFAULT_BOT_OPPONENT: BotOpponent = {
   search: "minimax",
+  net: DEFAULT_NET,
   limit: { kind: "nodes", nodes: 10_000 },
 };
 
@@ -49,8 +58,11 @@ export function isBotOpponent(value: unknown): value is BotOpponent {
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  const { search, limit } = value as { search?: unknown; limit?: unknown };
+  const { search, net, limit } = value as { search?: unknown; net?: unknown; limit?: unknown };
   if (!isBotSearch(search) || typeof limit !== "object" || limit === null) {
+    return false;
+  }
+  if (net !== undefined && (search !== "minimax" || typeof net !== "string")) {
     return false;
   }
   const { kind, nodes, timeMs } = limit as { kind?: unknown; nodes?: unknown; timeMs?: unknown };
@@ -84,11 +96,23 @@ export function nearestStop(stops: readonly number[], value: number): number {
   return best;
 }
 
-/** The opponent with another search, its node limit moved to the nearest stop that search has. */
+/** The net the opponent plays with: null for MCTS, which reads none. */
+export function opponentNet(opponent: BotOpponent): string | null {
+  return opponent.search === "minimax" ? engineNet(opponent.net).name : null;
+}
+
+/**
+ * The opponent with another search, its node limit moved to the nearest stop
+ * that search has. Minimax starts on the strongest net.
+ */
 export function withSearch(opponent: BotOpponent, search: BotSearch): BotOpponent {
+  if (opponent.search === search) {
+    return opponent;
+  }
   const { limit } = opponent;
   return {
     search,
+    ...(search === "minimax" ? { net: DEFAULT_NET } : {}),
     limit:
       limit.kind === "nodes"
         ? { kind: "nodes", nodes: nearestStop(NODE_STOPS[search], limit.nodes) }
@@ -96,25 +120,28 @@ export function withSearch(opponent: BotOpponent, search: BotSearch): BotOpponen
   };
 }
 
+/** The opponent with another limit, keeping its search and net. */
+export function withLimit(opponent: BotOpponent, limit: BotLimit): BotOpponent {
+  return { ...opponent, limit };
+}
+
 /** The opponent with the other kind of limit, at its default stop. */
 export function withLimitKind(opponent: BotOpponent, kind: BotLimit["kind"]): BotOpponent {
   if (opponent.limit.kind === kind) {
     return opponent;
   }
-  return {
-    search: opponent.search,
-    limit: kind === "nodes" ? { kind, nodes: 10_000 } : { kind, timeMs: 1_000 },
-  };
+  return withLimit(opponent, kind === "nodes" ? { kind, nodes: 10_000 } : { kind, timeMs: 1_000 });
 }
 
 export function searchName(search: BotSearch): string {
   return search === "minimax" ? "Minimax" : "MCTS";
 }
 
+/** What each search does to choose a move. How strong a net is, the net choice says. */
 export function describeSearch(search: BotSearch): string {
   return search === "minimax"
-    ? "Searches ahead with the trained net. The stronger one."
-    : "Plays out random games and only tries to win, not by how much. Much weaker.";
+    ? "Looks ahead through every reply to each move, judges where each line ends with a net, and plays the move that wins the most points."
+    : "Plays random games on from each move and plays the one that wins most often: it plays to win, not for the margin.";
 }
 
 /** "10,000 positions", "1 playout", "0.5 seconds". */
@@ -132,10 +159,16 @@ export function playsPerfectly(boardSize: number): boolean {
   return boardSize === 3 || boardSize === 5;
 }
 
-/** "Minimax, 10,000 positions per move", or "Perfect play" on a solved board. */
+/**
+ * "Minimax, 10,000 positions per move", naming the net when it is not the
+ * strongest, "Minimax with run1/g001, …", or "Perfect play" on a solved board.
+ */
 export function describeOpponent(opponent: BotOpponent, boardSize: number): string {
   if (playsPerfectly(boardSize)) {
     return "Perfect play";
   }
-  return `${searchName(opponent.search)}, ${formatLimit(opponent.search, opponent.limit)} per move`;
+  const net = opponentNet(opponent);
+  const search =
+    net === null || net === DEFAULT_NET ? searchName(opponent.search) : `Minimax with ${net}`;
+  return `${search}, ${formatLimit(opponent.search, opponent.limit)} per move`;
 }

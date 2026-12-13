@@ -10,6 +10,7 @@ import {
   browserEngineSettingsStorage,
   DEFAULT_ENGINE_SETTINGS,
   ENGINE_SETTINGS_STORAGE_KEY,
+  engineIdentity,
   engineMemoryMb,
   engineUnit,
   formatAnalysisLimit,
@@ -20,6 +21,7 @@ import {
   viewerAtPly,
   viewerOf,
 } from "./analysis-settings.ts";
+import { DEFAULT_NET } from "./engine-nets.ts";
 
 function memoryStore(initial: Record<string, string> = {}): KeyValueStore & {
   readonly entries: Map<string, string>;
@@ -45,7 +47,18 @@ describe("engine settings", () => {
       candidateCount: 5,
       limit: { kind: "time", timeMs: 20_000 },
       search: "minimax",
+      net: DEFAULT_NET,
     });
+  });
+
+  it("keeps a result apart for each engine: MCTS, or minimax with each net", () => {
+    expect(engineIdentity({})).toBe(`minimax ${DEFAULT_NET}`);
+    expect(engineIdentity({ search: "minimax", net: DEFAULT_NET })).toBe(
+      engineIdentity({ search: "minimax" }),
+    );
+    // A net not offered is the strongest one, which is what the engine loads for it.
+    expect(engineIdentity({ net: "no/such" })).toBe(engineIdentity({}));
+    expect(engineIdentity({ search: "mcts", net: DEFAULT_NET })).toBe("mcts");
   });
 
   it("round-trips every node choice through its slider index", () => {
@@ -97,6 +110,7 @@ describe("engine settings", () => {
     const storage = browserEngineSettingsStorage(store);
     const settings = {
       search: "mcts",
+      net: DEFAULT_NET,
       perspective: "sideToMove",
       candidateCount: 5,
       liveAnalysisBy: "nodes",
@@ -113,7 +127,7 @@ describe("engine settings", () => {
 
     expect(storage.read()).toEqual(settings);
     expect(store.entries.get(ENGINE_SETTINGS_STORAGE_KEY)).toBe(
-      '{"search":"mcts","perspective":"sideToMove","candidateCount":5,"liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
+      '{"search":"mcts","net":"run2/g000","perspective":"sideToMove","candidateCount":5,"liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
     );
 
     // Saved before the search, perspective, candidate count, node limits, threads and table were settings.
@@ -123,6 +137,7 @@ describe("engine settings", () => {
     );
     expect(storage.read()).toEqual({
       search: "minimax",
+      net: DEFAULT_NET,
       perspective: "playerOne",
       candidateCount: 1,
       liveAnalysisBy: "time",
@@ -134,6 +149,13 @@ describe("engine settings", () => {
       threads: 1,
       hashMb: 64,
     });
+
+    // A net no longer offered falls back to the strongest, and keeps the rest.
+    store.entries.set(
+      ENGINE_SETTINGS_STORAGE_KEY,
+      '{"search":"minimax","net":"run0/g999","liveAnalysisTimeMs":5000,"gameAnalysisTimeMs":20000}',
+    );
+    expect(storage.read()).toMatchObject({ net: DEFAULT_NET, liveAnalysisTimeMs: 5_000 });
 
     for (const unsupported of [
       '"search":"alphabeta"',

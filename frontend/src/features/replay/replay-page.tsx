@@ -184,6 +184,7 @@ export function ReplayView({
   const gameAnalysis = useGameAnalysis({
     variant,
     search: settings.search,
+    net: settings.net,
     moves: game.moves,
     terminalEvaluationHalfPoints: boardFull ? finalMarginHalfPoints : null,
   });
@@ -206,11 +207,12 @@ export function ReplayView({
           settings.liveAnalysisTimeMs,
           settings.liveAnalysisNodes,
         ),
-        { candidateCount: settings.candidateCount, search: settings.search },
+        { candidateCount: settings.candidateCount, search: settings.search, net: settings.net },
       ),
     [
       settings.candidateCount,
       settings.search,
+      settings.net,
       settings.liveAnalysisBy,
       settings.liveAnalysisTimeMs,
       settings.liveAnalysisNodes,
@@ -282,7 +284,10 @@ export function ReplayView({
       setContinuousPositionAnalysis(false);
       cancelBranch();
       analysis.analyzeGame(
-        positionAnalysisSettings(gameAnalysisLimit(settings), { search: settings.search }),
+        positionAnalysisSettings(gameAnalysisLimit(settings), {
+          search: settings.search,
+          net: settings.net,
+        }),
       );
     },
     onCancel: analysis.cancel,

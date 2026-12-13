@@ -17,15 +17,16 @@ import {
 import { BrowserEngineClient, type EngineSearchHandle } from "../analysis/browser-engine-client.ts";
 import type { EngineOptions } from "../analysis/engine-worker-protocol.ts";
 import type { BotGame } from "./bot-game.ts";
-import { playsPerfectly, type BotSearch } from "./bot-opponent.ts";
+import { opponentNet, playsPerfectly, type BotOpponent } from "./bot-opponent.ts";
 
 /** What a search may take when the board is solved: the engine ignores it there. */
 const SOLVED_SEARCH_TIME_MS = 1;
 
 export type BotEngineClient = Pick<BrowserEngineClient, "analyze" | "configure" | "dispose">;
 
-export function botEngineOptions(search: BotSearch): EngineOptions {
-  return { threads: 1, hashMb: 64, search };
+export function botEngineOptions(opponent: BotOpponent): EngineOptions {
+  const net = opponentNet(opponent);
+  return { threads: 1, hashMb: 64, search: opponent.search, ...(net === null ? {} : { net }) };
 }
 
 /** The search for the bot's next move in `game`. */
@@ -64,7 +65,7 @@ export function requestBotMove(
   game: BotGame,
   callbacks: BotMoveCallbacks,
 ): EngineSearchHandle {
-  engine.configure(botEngineOptions(game.opponent.search));
+  engine.configure(botEngineOptions(game.opponent));
   let current: EngineSearchHandle | null = null;
   let cancelled = false;
 

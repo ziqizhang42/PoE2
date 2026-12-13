@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, type Mock } from "vitest";
 
 import { engineSuccess } from "../../test/engine.ts";
+import { SECOND_NET } from "../../test/nets.ts";
 import { BrowserEngineClient, type EngineSearchCallbacks } from "./browser-engine-client.ts";
 import type { EngineWorkerCommand, EngineWorkerEvent } from "./engine-worker-protocol.ts";
 
@@ -221,6 +222,39 @@ describe("BrowserEngineClient", () => {
     client.configure({ ...bot, search: "minimax" });
     expect(workers[0]?.terminate).toHaveBeenCalledOnce();
     expect(workers[1]?.posted[0]?.engine).toEqual({ ...bot, search: "minimax" });
+  });
+
+  it("ends the 7×7 engine for another net, but not for naming the one it plays", async () => {
+    vi.resetModules();
+    vi.doMock("./engine-nets.ts", async (original) =>
+      (await import("../../test/nets.ts")).withSecondNet(await original()),
+    );
+    const { BrowserEngineClient: Client } = await import("./browser-engine-client.ts");
+    const { DEFAULT_NET } = await import("./engine-nets.ts");
+    const workers: FakeWorker[] = [];
+    const client = new Client(() => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker as unknown as Worker;
+    });
+    const options = { threads: 1, hashMb: 64 } as const;
+
+    client.configure(options);
+    client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
+    client.configure({ ...options, net: DEFAULT_NET });
+    // MCTS reads no net, so naming one changes nothing there either.
+    client.configure({ ...options, search: "mcts" });
+    client.configure({ ...options, search: "mcts", net: SECOND_NET.name });
+    expect(workers).toHaveLength(2);
+
+    client.configure({ ...options, search: "minimax", net: SECOND_NET.name });
+    expect(workers[1]?.terminate).toHaveBeenCalledOnce();
+    expect(workers[2]?.posted[0]?.engine).toEqual({
+      ...options,
+      search: "minimax",
+      net: SECOND_NET.name,
+    });
+    vi.doUnmock("./engine-nets.ts");
   });
 
   it("publishes what the 7×7 engine got until the options change", () => {

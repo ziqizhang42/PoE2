@@ -10,6 +10,7 @@ import {
   HASH_SIZES_MB,
   MAX_ANALYSIS_TIME_MS,
 } from "./analysis-settings.ts";
+import { DEFAULT_NET } from "./engine-nets.ts";
 import type { LoadedEngine } from "./engine-worker-protocol.ts";
 
 const EIGHT_THREADS = { maxThreads: 8 } as const;
@@ -154,6 +155,37 @@ describe("AnalysisSettingsDialog", () => {
       search: "mcts",
       liveAnalysisBy: "nodes",
     });
+  });
+
+  it("offers minimax's nets with how strong each is, and none for MCTS, which reads none", async () => {
+    const onSave = vi.fn();
+    render(
+      <AnalysisSettingsDialog
+        settings={{ ...DEFAULT_ENGINE_SETTINGS, net: "run0/g999" }}
+        onSave={onSave}
+        onDismiss={vi.fn()}
+        threadSupport={EIGHT_THREADS}
+      />,
+    );
+
+    expect(screen.getByRole("radiogroup", { name: "Search" })).toHaveAccessibleDescription(
+      /^Looks ahead through every reply/u,
+    );
+    const nets = screen.getByRole("radiogroup", { name: "Net" });
+    // A saved net no longer offered shows as the strongest, which the engine loads for it.
+    expect(within(nets).getByRole("radio", { name: DEFAULT_NET })).toBeChecked();
+    expect(nets).toHaveAccessibleDescription("The strongest net, built into the engine.");
+    await userEvent.click(within(nets).getByRole("radio", { name: DEFAULT_NET }));
+
+    await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
+    expect(screen.queryByRole("radiogroup", { name: "Net" })).not.toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Search" })).toHaveAccessibleDescription(
+      /^Plays random games/u,
+    );
+
+    await userEvent.click(screen.getByRole("radio", { name: "Minimax" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith(DEFAULT_ENGINE_SETTINGS);
   });
 
   it("shows values for Player 1 by default, or for the side to move", async () => {

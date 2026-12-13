@@ -3,6 +3,7 @@ import { PLAYER_ONE, PLAYER_TWO, type Player } from "@poe2/rules";
 
 import type { EngineUnit } from "../../board/engine-evaluation.ts";
 import { localKeyValueStore, type KeyValueStore } from "../../theme/theme.ts";
+import { DEFAULT_NET, engineNet, isEngineNet } from "./engine-nets.ts";
 
 /**
  * How the 7×7 board is searched: minimax with the trained net, which values a
@@ -37,6 +38,20 @@ export function viewerOf(perspective: ValuePerspective, toMove: Player): Player 
 /** The player whose side the numbers take after `ply` moves; Player 1 moves first. */
 export function viewerAtPly(perspective: ValuePerspective, ply: number): Player {
   return viewerOf(perspective, ply % 2 === 0 ? PLAYER_ONE : PLAYER_TWO);
+}
+
+/**
+ * Which engine a result comes from: MCTS, or minimax with its net. Two
+ * results compare only when it is the same, so it keys what is kept of them.
+ */
+export function engineIdentity({
+  search = "minimax",
+  net,
+}: {
+  readonly search?: Search | undefined;
+  readonly net?: string | undefined;
+}): string {
+  return search === "mcts" ? "mcts" : `minimax ${engineNet(net).name}`;
 }
 
 /** What the values of a search on this board count. */
@@ -114,6 +129,8 @@ export const MAX_ENGINE_THREADS = 256;
  */
 export interface EngineSettings {
   readonly search: Search;
+  /** The net minimax judges positions with; MCTS reads none. */
+  readonly net: string;
   readonly perspective: ValuePerspective;
   readonly candidateCount: CandidateCount;
   readonly liveAnalysisBy: AnalysisLimitKind;
@@ -140,10 +157,13 @@ export interface PositionAnalysisSettings {
    * cannot choose it, but a result is only worth as much as its search.
    */
   readonly search?: Search;
+  /** Minimax's net, which the engine was set up with too; the strongest when left out. */
+  readonly net?: string;
 }
 
 export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   search: "minimax",
+  net: DEFAULT_NET,
   perspective: "playerOne",
   candidateCount: 1,
   liveAnalysisBy: "time",
@@ -173,9 +193,14 @@ export function positionAnalysisSettings(
   {
     candidateCount = 1,
     search = "minimax",
-  }: { readonly candidateCount?: CandidateCount; readonly search?: Search } = {},
+    net = DEFAULT_NET,
+  }: {
+    readonly candidateCount?: CandidateCount;
+    readonly search?: Search;
+    readonly net?: string;
+  } = {},
 ): PositionAnalysisSettings {
-  return { candidateCount, limit, search };
+  return { candidateCount, limit, search, net };
 }
 
 /** The limit of one kind, from the time and node count kept for it. */
@@ -337,6 +362,8 @@ function readEngineSettings(value: unknown): EngineSettings | null {
   }
   return {
     search,
+    // A net no longer offered leaves the rest of the settings as they were.
+    net: isEngineNet(candidate.net) ? candidate.net : DEFAULT_NET,
     perspective,
     candidateCount,
     liveAnalysisBy,

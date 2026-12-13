@@ -25,7 +25,7 @@ import {
   type EngineAnalysisReport,
   type EngineAnalysisState,
 } from "./engine-analysis.ts";
-import type { PositionAnalysisSettings } from "./analysis-settings.ts";
+import { engineIdentity, type PositionAnalysisSettings } from "./analysis-settings.ts";
 import { nodesPerSecondSince, rateOrigin, type RateOrigin } from "./engine-search-rate.ts";
 
 const IDLE_STATE: EngineAnalysisState = { status: "idle" };
@@ -63,7 +63,12 @@ export function useEngineAnalysis(
   const [state, setState] = useState<EngineAnalysisState>(IDLE_STATE);
   const stateRef = useRef(state);
   const activeRef = useRef<ActiveAnalysis | null>(null);
-  // State, not a ref: render reads it to build `evaluations`.
+  // Which engine the latest search asked for, by `engineIdentity`: only its
+  // results are shown, since another engine's values do not compare with them.
+  const [shownEngine, setShownEngine] = useState<string | null>(null);
+  const shownEngineRef = useRef(shownEngine);
+  // State, not a ref: render reads it to build `evaluations`. Keyed by the
+  // engine as well as the position.
   const [reportsByPosition, setReportsByPosition] = useState<
     ReadonlyMap<string, EngineAnalysisReport>
   >(() => new Map());
@@ -104,16 +109,24 @@ export function useEngineAnalysis(
       activeRef.current?.handle?.cancel();
       activeRef.current = null;
 
+      const engine = engineIdentity(settings);
+      const sameEngine = shownEngineRef.current === engine;
+      shownEngineRef.current = engine;
+      setShownEngine(engine);
+      const reportKey = `${engine}#${positionKey}`;
+
       const cached = readCachedEngineAnalysis(variant, encodedMoves, settings);
       if (cached?.satisfiesRequest === true) {
-        remember(positionKey, cached.report);
+        remember(reportKey, cached.report);
         publish({ status: "ready", report: cached.report });
         return;
       }
 
-      const previous = cached?.report ?? visibleEngineReport(stateRef.current);
+      // What another engine found is not this one's to show while it starts.
+      const previous =
+        cached?.report ?? (sameEngine ? visibleEngineReport(stateRef.current) : null);
       if (previous !== null) {
-        remember(positionKey, previous);
+        remember(reportKey, previous);
       }
       const active: ActiveAnalysis = { handle: null, previous, retained: previous, rateFrom: null };
       activeRef.current = active;
@@ -153,7 +166,7 @@ export function useEngineAnalysis(
             const deepest = cacheEngineAnalysisProgress(variant, encodedMoves, settings, progress);
             active.retained = deepest;
             active.rateFrom ??= rateOrigin(update, elapsedMs);
-            remember(positionKey, deepest);
+            remember(reportKey, deepest);
             publish({
               status: "analyzing",
               progress,
@@ -173,7 +186,7 @@ export function useEngineAnalysis(
           const report = convert(response);
           if (report !== null && isCurrent()) {
             const deepest = cacheEngineAnalysisResult(variant, encodedMoves, settings, report);
-            remember(positionKey, deepest);
+            remember(reportKey, deepest);
             activeRef.current = null;
             publish({ status: "ready", report: deepest });
           }
@@ -195,11 +208,12 @@ export function useEngineAnalysis(
     publish(active.retained === null ? IDLE_STATE : { status: "ready", report: active.retained });
   }, [publish]);
 
-  const reports = encodedMoves.map((_move, ply) => {
-    const key = variantKey + encodedMoves.slice(0, ply).join(",");
-    return reportsByPosition.get(key) ?? null;
-  });
-  reports.push(reportsByPosition.get(positionKey) ?? null);
+  const reportAt = (key: string): EngineAnalysisReport | null =>
+    shownEngine === null ? null : (reportsByPosition.get(`${shownEngine}#${key}`) ?? null);
+  const reports = encodedMoves.map((_move, ply) =>
+    reportAt(variantKey + encodedMoves.slice(0, ply).join(",")),
+  );
+  reports.push(reportAt(positionKey));
 
   return { state, reports, analyze, cancel };
 }

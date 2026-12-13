@@ -9,6 +9,7 @@ import {
   liveAnalysisLimit,
   type EngineSettings,
 } from "./analysis-settings.ts";
+import { DEFAULT_NET } from "./engine-nets.ts";
 
 export interface EngineAnalysisCardControls {
   readonly settings: EngineSettings;
@@ -85,7 +86,12 @@ export function EngineAnalysisCard({
 function settingsSummary(settings: EngineSettings): string {
   const live = formatAnalysisLimit(liveAnalysisLimit(settings), "short", settings.search);
   const game = formatAnalysisLimit(gameAnalysisLimit(settings), "short", settings.search);
-  // Minimax is the usual search, so only MCTS is named.
-  const search = settings.search === "mcts" ? "MCTS · " : "";
+  // Minimax with the strongest net is the usual engine, so only another is named.
+  const search =
+    settings.search === "mcts"
+      ? "MCTS · "
+      : settings.net === DEFAULT_NET
+        ? ""
+        : `${settings.net} · `;
   return `${search}${String(settings.candidateCount)} ${settings.candidateCount === 1 ? "line" : "lines"} · Live ${live} · Game ${game}/move`;
 }

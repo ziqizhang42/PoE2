@@ -21,7 +21,7 @@ import {
   readCachedEngineAnalysis,
 } from "../analysis/engine-analysis-cache.ts";
 import type { EngineAnalysisReport } from "../analysis/engine-analysis.ts";
-import type { PositionAnalysisSettings } from "../analysis/analysis-settings.ts";
+import { engineIdentity, type PositionAnalysisSettings } from "../analysis/analysis-settings.ts";
 import {
   nodesPerSecondSince,
   rateOrigin,
@@ -47,6 +47,8 @@ export interface GameAnalysisInput {
    * analysis again, because its values do not compare with the last one's.
    */
   readonly search?: Search;
+  /** Minimax's net, which the engine is set up with too: another starts it again as well. */
+  readonly net?: string;
   readonly moves: readonly Square[];
   /** Exact terminal margin for a full board; null for resignation or timeout. */
   readonly terminalEvaluationHalfPoints: number | null;
@@ -63,7 +65,7 @@ export function useGameAnalysis(
     [boardSize, handicapHalfPoints],
   );
   const encodedMoves = useMemo(() => encodeEngineMoves(input.moves), [input.moves]);
-  const positionKey = `${String(boardSize)}/${String(handicapHalfPoints)}|${input.search ?? "minimax"}|${encodedMoves.join(",")}|${String(input.terminalEvaluationHalfPoints)}`;
+  const positionKey = `${String(boardSize)}/${String(handicapHalfPoints)}|${engineIdentity(input)}|${encodedMoves.join(",")}|${String(input.terminalEvaluationHalfPoints)}`;
   const initialPoints = useMemo(
     () => gameAnalysisPoints(encodedMoves.length, input.terminalEvaluationHalfPoints),
     [encodedMoves.length, input.terminalEvaluationHalfPoints],

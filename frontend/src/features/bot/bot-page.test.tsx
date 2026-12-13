@@ -13,6 +13,7 @@ import {
 } from "../../test/fakes.ts";
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
+import { DEFAULT_NET } from "../analysis/engine-nets.ts";
 import { playBotGameMove, resignBotGame, startBotGame, type BotGame } from "./bot-game.ts";
 import { BOT_SETUP_STORAGE_KEY, botGameStore } from "./bot-game-storage.ts";
 import { DEFAULT_BOT_OPPONENT } from "./bot-opponent.ts";
@@ -124,6 +125,20 @@ describe("playing the bot", () => {
     });
   });
 
+  it("says what each search does, and offers minimax's nets with how strong each is", async () => {
+    await openSetup(runtime());
+
+    expect(screen.getByText(/^Looks ahead through every reply/u)).toBeVisible();
+    const nets = screen.getByRole("radiogroup", { name: "Net" });
+    expect(within(nets).getByRole("radio", { name: DEFAULT_NET })).toBeChecked();
+    expect(nets).toHaveAccessibleDescription("The strongest net, built into the engine.");
+
+    await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
+    expect(screen.getByText(/^Plays random games/u)).toBeVisible();
+    // MCTS reads no net.
+    expect(screen.queryByRole("radiogroup", { name: "Net" })).not.toBeInTheDocument();
+  });
+
   it("answers your move with the engine's, searched to the node limit alone", async () => {
     const app = runtime();
     await openSetup(app);
@@ -135,6 +150,7 @@ describe("playing the bot", () => {
     // One thread and the default table; minimax, the engine's default, may go unnamed.
     expect(command.engine).toMatchObject({ threads: 1, hashMb: 64 });
     expect(command.engine.search ?? "minimax").toBe("minimax");
+    expect(command.engine.net ?? DEFAULT_NET).toBe(DEFAULT_NET);
     expect(screen.getByRole("status")).toHaveTextContent("The bot is thinking");
     expect(square("a1")).toHaveAttribute("aria-disabled", "true");
 

@@ -6,21 +6,40 @@ import {
 } from "@poe2/engine-wasm";
 import { describe, expect, it, vi } from "vitest";
 
-import { loadEngine, type CreateEngine } from "./engine-loader.ts";
+import { loadEngine, NetUnavailableError, type CreateEngine } from "./engine-loader.ts";
+import { ENGINE_NETS } from "./engine-nets.ts";
 
+vi.mock("./engine-nets.ts", async (original) =>
+  (await import("../../test/nets.ts")).withSecondNet(await original()),
+);
+
+const BUILT_IN = ENGINE_NETS[0];
 const files = { wasmUrl: "/e.wasm", scriptUrl: "/e.mjs", tableUrl: "/t.bin" };
+const disposed = vi.fn();
+
+/** A net file whose bytes are the SHA-256 a fake engine reports for it. */
+function netFile(sha256: string): ArrayBuffer {
+  return new TextEncoder().encode(sha256).buffer;
+}
 
 function fakeEngine(options: CreateEngineOptions): Engine {
   const sevenBySeven = options.boardSizes?.includes(7) ?? true;
+  const net = options.net as ArrayBuffer | undefined;
   return {
     info: {
       threads: sevenBySeven ? Math.min(options.threads ?? 1, 8) : 1,
       hashMb: sevenBySeven ? (options.hashMb ?? 64) : 0,
       maxThreads: 8,
+      net: {
+        name: "",
+        id: "",
+        design: "",
+        sha256: net === undefined ? BUILT_IN.sha256 : new TextDecoder().decode(net),
+      },
     } as EngineInfo,
     analyze: vi.fn(),
     reset: vi.fn(),
-    dispose: vi.fn(),
+    dispose: disposed,
   };
 }
 
@@ -108,6 +127,64 @@ describe("loadEngine", () => {
     await loadEngine(7, { threads: 4, hashMb: 8 }, files, create);
 
     expect(create).toHaveBeenLastCalledWith(expect.objectContaining({ threads: 1, hashMb: 8 }));
+  });
+
+  it("judges with the built-in net without downloading anything", async () => {
+    const create = creating();
+    const fetchNet = vi.fn();
+
+    await loadEngine(7, { threads: 1, hashMb: 64, net: BUILT_IN.name }, files, create, fetchNet);
+    await loadEngine(7, { threads: 1, hashMb: 64, net: "no/such" }, files, create, fetchNet);
+
+    expect(fetchNet).not.toHaveBeenCalled();
+    expect(create.mock.calls[0]?.[0]).not.toHaveProperty("net");
+    expect(create.mock.calls[1]?.[0]).not.toHaveProperty("net");
+  });
+
+  it("downloads another net's file and creates the engine with it, on a fallback too", async () => {
+    const create = creating(loadError("threads_failed"));
+    const fetchNet = vi.fn(() => Promise.resolve(netFile("g001-sha")));
+
+    await loadEngine(7, { threads: 4, hashMb: 64, net: "run1/g001" }, files, create, fetchNet);
+
+    expect(fetchNet).toHaveBeenCalledExactlyOnceWith("/nets/run1-g001.poe2net");
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ threads: 1, net: netFile("g001-sha") }),
+    );
+  });
+
+  it("gives MCTS no net, even when one is chosen", async () => {
+    const create = creating();
+    const fetchNet = vi.fn();
+
+    await loadEngine(
+      7,
+      { threads: 1, hashMb: 64, search: "mcts", net: "run1/g001" },
+      files,
+      create,
+      fetchNet,
+    );
+
+    expect(fetchNet).not.toHaveBeenCalled();
+    expect(create.mock.calls[0]?.[0]).not.toHaveProperty("net");
+  });
+
+  it("refuses a net whose file does not download, or holds another net", async () => {
+    disposed.mockClear();
+    await expect(
+      loadEngine(7, { threads: 1, hashMb: 64, net: "run1/g001" }, files, creating(), () =>
+        Promise.reject(new Error("offline")),
+      ),
+    ).rejects.toEqual(new NetUnavailableError("run1/g001", "download_failed"));
+    expect(disposed).not.toHaveBeenCalled();
+
+    await expect(
+      loadEngine(7, { threads: 1, hashMb: 64, net: "run1/g001" }, files, creating(), () =>
+        Promise.resolve(netFile("another-sha")),
+      ),
+    ).rejects.toMatchObject({ name: "NetUnavailableError", net: "run1/g001", code: "wrong_net" });
+    expect(disposed).toHaveBeenCalledOnce();
   });
 
   it("rejects when there is nothing smaller to try, or the browser cannot run the engine", async () => {

@@ -17,5 +17,6 @@
     { "path": "../packages/rules/tsconfig.build.json" }
   ],
   "include": ["src/**/*.ts", "src/**/*.tsx"],
-  "exclude": ["dist"]
+  // Tests that run in Node are tsconfig.node.json's.
+  "exclude": ["dist", "src/**/*.node.test.ts"]
 }

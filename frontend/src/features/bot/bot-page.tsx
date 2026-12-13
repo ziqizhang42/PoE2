@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 
 import type { TimeControl } from "@poe2/protocol";
@@ -31,6 +31,8 @@ import {
 import { TrashIcon } from "../../ui/icons.tsx";
 import { StepSlider } from "../../ui/step-slider.tsx";
 import { CHIP_GROUP, ToggleChip } from "../../ui/toggle-chip.tsx";
+import { engineNet } from "../analysis/engine-nets.ts";
+import { NetChoice } from "../analysis/net-choice.tsx";
 import { TimeControlFieldset } from "../lobby/time-control-field.tsx";
 import {
   DEFAULT_TIME_CONTROL_FIELDS,
@@ -59,8 +61,10 @@ import {
   limitOf,
   limitStops,
   limitValue,
+  opponentNet,
   playsPerfectly,
   searchName,
+  withLimit,
   withLimitKind,
   withSearch,
   type BotOpponent,
@@ -212,6 +216,8 @@ function OpponentFields({
   readonly opponent: BotOpponent;
   readonly onChange: (opponent: BotOpponent) => void;
 }) {
+  const netNoteId = useId();
+  const net = opponentNet(opponent);
   const stops = limitStops(opponent.search, opponent.limit.kind);
   const index = Math.max(0, stops.indexOf(limitValue(opponent.limit)));
   const lowest = stops[0] ?? 0;
@@ -243,6 +249,24 @@ function OpponentFields({
         <p className={HINT}>{describeSearch(opponent.search)}</p>
       </div>
 
+      {net === null ? null : (
+        <div>
+          <NetChoice
+            name="bot-net"
+            net={net}
+            size="sm"
+            describedBy={netNoteId}
+            className={CHIP_GROUP}
+            onChange={(chosen) => {
+              onChange({ ...opponent, net: chosen });
+            }}
+          />
+          <p id={netNoteId} className={HINT}>
+            {engineNet(net).strength}
+          </p>
+        </div>
+      )}
+
       <div>
         <div className={CHIP_GROUP} role="radiogroup" aria-label="Limit">
           {LIMIT_KINDS.map((choice) => (
@@ -266,7 +290,7 @@ function OpponentFields({
         note={
           opponent.limit.kind === "nodes"
             ? "Plays the same on any device."
-            : "Plays stronger on a faster device."
+            : "Searches further on a faster device."
         }
         index={index}
         maximum={stops.length - 1}
@@ -279,7 +303,7 @@ function OpponentFields({
         onChange={(next) => {
           const value = stops[next];
           if (value !== undefined) {
-            onChange({ search: opponent.search, limit: limitOf(opponent.limit.kind, value) });
+            onChange(withLimit(opponent, limitOf(opponent.limit.kind, value)));
           }
         }}
       />

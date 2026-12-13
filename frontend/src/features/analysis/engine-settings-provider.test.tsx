@@ -62,10 +62,11 @@ describe("EngineSettingsProvider", () => {
       </EngineSettingsProvider>,
     );
 
-    expect(seenByChild).toEqual([{ threads: 6, hashMb: 256, search: "minimax" }]);
+    const net = DEFAULT_ENGINE_SETTINGS.net;
+    expect(seenByChild).toEqual([{ threads: 6, hashMb: 256, search: "minimax", net }]);
     await userEvent.click(screen.getByRole("button", { name: "Two threads" }));
-    expect(configure).toHaveBeenLastCalledWith({ threads: 2, hashMb: 256, search: "minimax" });
+    expect(configure).toHaveBeenLastCalledWith({ threads: 2, hashMb: 256, search: "minimax", net });
     await userEvent.click(screen.getByRole("button", { name: "MCTS" }));
-    expect(configure).toHaveBeenLastCalledWith({ threads: 2, hashMb: 256, search: "mcts" });
+    expect(configure).toHaveBeenLastCalledWith({ threads: 2, hashMb: 256, search: "mcts", net });
   });
 });

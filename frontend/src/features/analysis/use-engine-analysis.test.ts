@@ -6,6 +6,7 @@ import { parseSquare, STANDARD_VARIANT, type Square } from "@poe2/rules";
 import { engineSuccess, FakeEngineClient, TEST_ENGINE_VERSION } from "../../test/engine.ts";
 import { MAX_ANALYSIS_TIME_MS } from "./analysis-settings.ts";
 import { clearEngineAnalysisCache } from "./engine-analysis-cache.ts";
+import { DEFAULT_NET } from "./engine-nets.ts";
 import { useEngineAnalysis } from "./use-engine-analysis.ts";
 
 function square(notation: string): Square {
@@ -194,6 +195,38 @@ describe("useEngineAnalysis", () => {
 
     expect(client.searches[0]?.canceled).toBe(true);
     expect(result.current.state).toEqual({ status: "idle" });
+  });
+
+  it("shows only the results of the engine asked for last, each engine's apart", () => {
+    const client = new FakeEngineClient();
+    const { result } = renderHook(() =>
+      useEngineAnalysis(STANDARD_VARIANT, [square("d4")], client),
+    );
+    const limit = { kind: "time", timeMs: 5_000 } as const;
+
+    act(() => {
+      result.current.analyze({ candidateCount: 1, limit, search: "minimax" });
+      client.searches[0]?.callbacks.onResult(engineSuccess("a1", 6));
+    });
+    expect(evaluationsOf(result.current.reports)).toEqual([null, 6]);
+
+    // Another engine's search starts empty, rather than with the last one's lines.
+    act(() => {
+      result.current.analyze({ candidateCount: 1, limit, search: "mcts" });
+    });
+    expect(result.current.state).toEqual({ status: "loading" });
+    expect(evaluationsOf(result.current.reports)).toEqual([null, null]);
+    act(() => {
+      client.searches[1]?.callbacks.onResult(engineSuccess("a1", 2));
+    });
+    expect(evaluationsOf(result.current.reports)).toEqual([null, 2]);
+
+    // Back on minimax with the same net, its result is still there.
+    act(() => {
+      result.current.analyze({ candidateCount: 1, limit, search: "minimax", net: DEFAULT_NET });
+    });
+    expect(result.current.state).toMatchObject({ status: "ready" });
+    expect(evaluationsOf(result.current.reports)).toEqual([null, 6]);
   });
 
   it("reuses a completed result when the same position and settings return", () => {

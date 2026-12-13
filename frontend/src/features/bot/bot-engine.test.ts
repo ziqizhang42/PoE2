@@ -5,6 +5,7 @@ import { UNTIMED } from "@poe2/protocol";
 import { parseSquare, STANDARD_VARIANT, type Variant } from "@poe2/rules";
 
 import type { EngineSearchCallbacks } from "../analysis/browser-engine-client.ts";
+import { DEFAULT_NET } from "../analysis/engine-nets.ts";
 import { engineSuccess, TEST_ENGINE_API_VERSION, TEST_ENGINE_VERSION } from "../../test/engine.ts";
 import { playBotGameMove, startBotGame, type BotGame } from "./bot-game.ts";
 import { botMoveRequest, requestBotMove, type BotEngineClient } from "./bot-engine.ts";
@@ -89,6 +90,22 @@ describe("asking the engine for the bot's move", () => {
     });
 
     expect(engine.configure).toHaveBeenCalledWith({ threads: 1, hashMb: 64, search: "mcts" });
+  });
+
+  it("gives minimax its net, and a game saved before nets could be chosen the strongest", () => {
+    const { engine } = fakeEngine();
+    const callbacks = { onMove: vi.fn(), onFailure: vi.fn() };
+
+    requestBotMove(
+      engine,
+      botToMove(STANDARD_VARIANT, { ...MINIMAX_10K, net: DEFAULT_NET }),
+      callbacks,
+    );
+    requestBotMove(engine, botToMove(), callbacks);
+
+    for (const [options] of engine.configure.mock.calls) {
+      expect(options).toEqual({ threads: 1, hashMb: 64, search: "minimax", net: DEFAULT_NET });
+    }
   });
 
   it("answers with the engine's best move", () => {

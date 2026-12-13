@@ -1,7 +1,11 @@
 import type { Move } from "@poe2/engine-wasm";
 import type { Variant } from "@poe2/rules";
 
-import type { AnalysisLimit, PositionAnalysisSettings } from "./analysis-settings.ts";
+import {
+  engineIdentity,
+  type AnalysisLimit,
+  type PositionAnalysisSettings,
+} from "./analysis-settings.ts";
 import { betterEngineReport, type EngineAnalysisReport } from "./engine-analysis.ts";
 
 export const ENGINE_ANALYSIS_CACHE_TTL_MS = 15 * 60 * 1_000;
@@ -37,7 +41,8 @@ const cache = new Map<string, CacheEntry>();
  * the same moves are another position on another board, and the engine's
  * evaluations include the handicap. Candidate count does too, because
  * single-PV and Multi-PV searches are different engine requests, and so does
- * the search, because minimax and MCTS value a position differently.
+ * the engine, because minimax and MCTS value a position differently, and two
+ * nets differently again.
  */
 export function readCachedEngineAnalysis(
   variant: Variant,
@@ -139,7 +144,7 @@ function cacheKey(
   moves: readonly Move[],
   settings: PositionAnalysisSettings,
 ): string {
-  return `${String(variant.boardSize)}/${String(variant.handicapHalfPoints)}|${settings.search ?? "minimax"}|${String(settings.candidateCount)}|${moves.join(",")}`;
+  return `${String(variant.boardSize)}/${String(variant.handicapHalfPoints)}|${engineIdentity(settings)}|${String(settings.candidateCount)}|${moves.join(",")}`;
 }
 
 function pruneExpired(now: number): void {

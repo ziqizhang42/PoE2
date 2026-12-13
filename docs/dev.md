@@ -83,6 +83,8 @@ docker compose run --rm --no-deps tooling \
   pnpm exec vitest run --project @poe2/frontend
 ```
 
+The frontend's tests run in jsdom, except those named `*.node.test.ts`, which run in Node as the `@poe2/frontend-node` project ([ui.md](ui.md#tests)).
+
 Database integration tests use an isolated, unpublished, in-memory PostgreSQL service and apply every migration before running:
 
 ```sh

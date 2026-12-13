@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 const rulesRoot = fileURLToPath(new URL("./packages/rules", import.meta.url));
 const protocolRoot = fileURLToPath(new URL("./packages/protocol", import.meta.url));
@@ -46,6 +46,17 @@ export default defineConfig({
           name: "@poe2/frontend",
           root: frontendRoot,
           setupFiles: ["src/test/setup.ts"],
+          exclude: [...configDefaults.exclude, "src/**/*.node.test.ts"],
+        },
+      },
+      {
+        // What jsdom cannot run, such as the engine itself.
+        extends: true,
+        test: {
+          environment: "node",
+          name: "@poe2/frontend-node",
+          root: frontendRoot,
+          include: ["src/**/*.node.test.ts"],
         },
       },
     ],

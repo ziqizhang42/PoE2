@@ -2,13 +2,15 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "composite": true,
+    "allowImportingTsExtensions": true,
     "lib": ["ES2024"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "noEmit": true,
     "target": "ES2024",
     "tsBuildInfoFile": "../node_modules/.cache/frontend.node.tsbuildinfo",
-    "types": ["node"]
+    "types": ["node", "vite/client"]
   },
-  "include": ["vite.config.ts"]
+  // Tests that run in Node rather than jsdom, and what they import.
+  "include": ["vite.config.ts", "src/**/*.node.test.ts", "src/features/analysis/engine-nets.ts"]
 }

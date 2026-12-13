@@ -38,7 +38,9 @@ import {
   type ValuePerspective,
   VALUE_PERSPECTIVES,
 } from "./analysis-settings.ts";
+import { engineNet } from "./engine-nets.ts";
 import type { LoadedEngine } from "./engine-worker-protocol.ts";
+import { NetChoice } from "./net-choice.tsx";
 
 /** Where the dialog learns what the running engine really has. */
 export type LoadedEngineSource = Pick<BrowserEngineClient, "loadedEngine" | "subscribe">;
@@ -66,6 +68,8 @@ export function AnalysisSettingsDialog({
   const titleId = useId();
   const searchName = useId();
   const searchNoteId = useId();
+  const netName = useId();
+  const netNoteId = useId();
   const perspectiveName = useId();
   const perspectiveNoteId = useId();
   const candidateId = useId();
@@ -88,7 +92,8 @@ export function AnalysisSettingsDialog({
         className="relative"
         onSubmit={(event) => {
           event.preventDefault();
-          onSave(draft);
+          // A net no longer offered is saved as the strongest, which the engine loads for it.
+          onSave({ ...draft, net: engineNet(draft.net).name });
         }}
       >
         <p className="mb-1 text-xs font-medium tracking-wide text-pen-2-text uppercase">
@@ -127,6 +132,27 @@ export function AnalysisSettingsDialog({
               ))}
             </div>
           </section>
+          {/* MCTS reads no net. */}
+          {draft.search === "minimax" ? (
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
+              <div className="min-w-[12rem] flex-1 basis-0">
+                <h3 className="font-display text-sm font-semibold text-ink">Net</h3>
+                <p id={netNoteId} className="mt-1 text-xs leading-relaxed text-ink-3">
+                  {engineNet(draft.net).strength}
+                </p>
+              </div>
+              <NetChoice
+                name={netName}
+                net={draft.net}
+                size="sm"
+                describedBy={netNoteId}
+                className="inline-flex shrink-0 flex-wrap gap-1 rounded-full border border-line bg-surface p-1"
+                onChange={(net) => {
+                  setDraft({ ...draft, net });
+                }}
+              />
+            </section>
+          ) : null}
           <section className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
             <div>
               <h3 className="font-display text-sm font-semibold text-ink">Values for</h3>
@@ -293,8 +319,9 @@ function RestartEngineButton({ onRestart }: { readonly onRestart: () => void }) 
 const SEARCH_LABELS: Record<Search, string> = { minimax: "Minimax", mcts: "MCTS" };
 
 const SEARCH_NOTES: Record<Search, string> = {
-  minimax: "Values a move by the points it wins.",
-  mcts: "Values a move by its chance to win, from random games.",
+  minimax:
+    "Looks ahead through every reply, judges where each line ends with a net, and values a move by the points it wins.",
+  mcts: "Plays random games on from each move and values it by how often they win.",
 };
 
 const PERSPECTIVE_LABELS: Record<ValuePerspective, string> = {
