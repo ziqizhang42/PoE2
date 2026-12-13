@@ -15,6 +15,8 @@ export const DISPLAY_SETTINGS_STORAGE_KEY = "poe2-display-settings";
 
 /** How the pages look, chosen in the settings menu and kept in this browser. */
 export interface DisplaySettings {
+  /** Whether a board to play on fills its column, as tall as the window allows, rather than stopping at 560px. */
+  readonly largeBoard: boolean;
   /** Whether the exponent ladder shows under the board. */
   readonly exponentLadder: boolean;
   /** How the strip of leads or evaluations under the board draws each move. */
@@ -30,6 +32,7 @@ export interface DisplaySettings {
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
+  largeBoard: false,
   exponentLadder: false,
   timelineChart: DEFAULT_TIMELINE_LOOK.chart,
   timelineAxis: DEFAULT_TIMELINE_LOOK.axis,
@@ -69,6 +72,7 @@ function readSettings(value: unknown): DisplaySettings | null {
     return typeof chosen === "boolean" ? chosen : DEFAULT_DISPLAY_SETTINGS[key];
   };
   return {
+    largeBoard: switchAt("largeBoard"),
     exponentLadder: switchAt("exponentLadder"),
     timelineChart: timelineChart ?? DEFAULT_DISPLAY_SETTINGS.timelineChart,
     timelineAxis: switchAt("timelineAxis"),

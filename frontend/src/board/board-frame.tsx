@@ -4,13 +4,6 @@ import { formatSquare } from "@poe2/rules";
 
 import { filesOf, gridColumns, gridRows, ranksOf } from "./board-model.ts";
 
-/**
- * How wide a board to play on grows: across its whole column, on every size,
- * but only as tall as the window below the top bar, so all of it shows at once
- * when scrolled to, and never held under 560px, however short the window.
- */
-export const PLAYING_BOARD_WIDTH = "max-w-[max(560px,calc(100dvh_-_7rem))]";
-
 type BoardFrameProps = {
   /** Squares along each side. */
   size: number;

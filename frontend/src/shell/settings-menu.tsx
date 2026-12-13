@@ -95,6 +95,16 @@ function SettingsDialog({
           <Switch label="Square gains" checked={marks.squareGains} onChange={setSquareGains} />
         </SettingsSection>
 
+        <SettingsSection title="Large board" note="Fills its column, as tall as the window allows.">
+          <Switch
+            accessibleLabel="Large board"
+            checked={settings.largeBoard}
+            onChange={(largeBoard) => {
+              change({ largeBoard });
+            }}
+          />
+        </SettingsSection>
+
         <SettingsSection title="Evaluation chart">
           <div
             role="radiogroup"

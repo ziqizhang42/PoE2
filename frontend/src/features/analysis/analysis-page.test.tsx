@@ -665,6 +665,22 @@ describe("analysis page", () => {
     ).toBeInTheDocument();
   });
 
+  it("stops the board at 560px until the large board is chosen in the settings", async () => {
+    const user = userEvent.setup();
+    await openAnalysis("/analysis?size=11");
+    const frame = (): Element | null =>
+      screen.getByRole("grid").closest("[class*='max-w-']") ?? null;
+
+    expect(frame()).toHaveClass("max-w-[560px]");
+
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("switch", { name: "Large board" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+
+    expect(frame()).toHaveClass("max-w-[max(560px,calc(100dvh_-_7rem))]");
+    expect(frame()).not.toHaveClass("max-w-[560px]");
+  });
+
   it("analyzes a bigger board under another base without the engine", async () => {
     const user = userEvent.setup();
     await openAnalysis("/analysis?moves=d4");

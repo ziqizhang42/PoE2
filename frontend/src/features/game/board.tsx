@@ -11,7 +11,7 @@ import {
   type Square,
 } from "@poe2/rules";
 
-import { BoardFrame, PLAYING_BOARD_WIDTH } from "../../board/board-frame.tsx";
+import { BoardFrame } from "../../board/board-frame.tsx";
 import {
   boardRuns,
   centreSquare,
@@ -20,6 +20,7 @@ import {
   gridColumns,
   gridRows,
   pieceAt,
+  playingBoardWidth,
   ranksOf,
   sameSquare,
   topRunMarks,
@@ -29,6 +30,7 @@ import { formatGain, formatPoints } from "../../board/half-points.ts";
 import { RunBands, RunMarks } from "../../board/run-bands.tsx";
 import { useBoardFocus } from "../../board/use-board-focus.ts";
 import { useBoardMarks } from "../board-marks/board-marks-context.ts";
+import { useDisplaySettings } from "../display-settings/display-settings-context.ts";
 import { marksFor } from "../board-marks/board-marks.ts";
 import type { MoveGate } from "./game-state.ts";
 
@@ -89,12 +91,13 @@ export function Board({ game, earlier = null, seat, gate, pendingSquare, onPlay 
     [yourTurn, drawn.squareGains, board, moves, base],
   );
   const canPlay = live && gate.allowed;
+  const { largeBoard } = useDisplaySettings().settings;
 
   return (
     <BoardFrame
       size={size}
       labelled
-      sizeClass={PLAYING_BOARD_WIDTH}
+      sizeClass={playingBoardWidth(largeBoard)}
       overlay={
         <>
           <RunBands runs={runs} size={size} />

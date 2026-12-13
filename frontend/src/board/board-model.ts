@@ -187,3 +187,13 @@ export function pieceAt(board: Board, square: Square): Player | null {
 export function sameSquare(a: Square, b: Square): boolean {
   return a.row === b.row && a.col === b.col;
 }
+
+/**
+ * How wide a board to play on grows: up to 560px, or, as a large board, across
+ * its whole column, on every size, but only as tall as the window below the
+ * top bar, so all of it shows at once when scrolled to, and never held under
+ * 560px, however short the window.
+ */
+export function playingBoardWidth(large: boolean): string {
+  return large ? "max-w-[max(560px,calc(100dvh_-_7rem))]" : "max-w-[560px]";
+}

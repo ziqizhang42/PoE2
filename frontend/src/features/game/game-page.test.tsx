@@ -388,6 +388,16 @@ describe("GamePage", () => {
       expect(screen.queryByRole("rowheader", { name: "32" })).not.toBeInTheDocument();
     });
 
+    it("plays on a large board once the settings ask", async () => {
+      holding(runtime, playedGame([], { variant: { boardSize: 11, handicapHalfPoints: 11 } }));
+      await openGame(runtime);
+      const frame = (): Element | null => screen.getByRole("grid").closest("[class*='max-w-']");
+
+      expect(frame()).toHaveClass("max-w-[560px]");
+      await flipInSettings("Large board");
+      expect(frame()).toHaveClass("max-w-[max(560px,calc(100dvh_-_7rem))]");
+    });
+
     it("plays a 3×3 game on its own board, with its own handicap", async () => {
       holding(runtime, playedGame([], { variant: THREE_BY_THREE }));
       await openGame(runtime);
@@ -471,7 +481,7 @@ describe("GamePage", () => {
 
       expect(screen.getByRole("region", { name: /Exponent ladder/ })).toBeInTheDocument();
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"exponentLadder":true,"timelineChart":"line","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false}',
+        '{"largeBoard":false,"exponentLadder":true,"timelineChart":"line","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false}',
       );
     });
 
@@ -503,7 +513,7 @@ describe("GamePage", () => {
       expect(strip().querySelector("polyline")).toBeNull();
       expect(strip().querySelectorAll(".lead-bar").length).toBeGreaterThan(0);
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"exponentLadder":false,"timelineChart":"bars","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false}',
+        '{"largeBoard":false,"exponentLadder":false,"timelineChart":"bars","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false}',
       );
     });
 

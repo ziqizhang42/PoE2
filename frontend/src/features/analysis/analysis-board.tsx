@@ -12,7 +12,7 @@ import {
   type Square,
 } from "@poe2/rules";
 
-import { BoardFrame, PLAYING_BOARD_WIDTH } from "../../board/board-frame.tsx";
+import { BoardFrame } from "../../board/board-frame.tsx";
 import { formatGain, formatPoints } from "../../board/half-points.ts";
 import { candidateRankAt, type CandidatePlacementGroup } from "../../board/engine-candidate.ts";
 import { EngineCandidateMarks } from "../../board/engine-candidate-marks.tsx";
@@ -24,6 +24,7 @@ import {
   gridColumns,
   gridRows,
   pieceAt,
+  playingBoardWidth,
   ranksOf,
   sameSquare,
   topRunMarks,
@@ -57,7 +58,7 @@ export function AnalysisBoard({
   const lastMove = game.moves.at(-1) ?? null;
   const focus = useBoardFocus(lastMove ?? centreSquare(size), size);
   const marks = useBoardMarks().chosen;
-  const { candidateMarks, candidateEvaluations } = useDisplaySettings().settings;
+  const { candidateMarks, candidateEvaluations, largeBoard } = useDisplaySettings().settings;
   const base = variantBase(game.variant);
   const { runs, singletons } = useMemo(() => boardRuns(game.board, base), [game.board, base]);
   const runMarks = useMemo(
@@ -74,7 +75,7 @@ export function AnalysisBoard({
     <BoardFrame
       size={size}
       labelled
-      sizeClass={PLAYING_BOARD_WIDTH}
+      sizeClass={playingBoardWidth(largeBoard)}
       overlay={
         <>
           <RunBands runs={runs} size={size} />
