@@ -35,6 +35,7 @@ import {
   engineUnit,
   gameAnalysisLimit,
   positionAnalysisSettings,
+  searchNet,
   viewerAtPly,
   viewerOf,
 } from "../analysis/analysis-settings.ts";
@@ -184,7 +185,7 @@ export function ReplayView({
   const gameAnalysis = useGameAnalysis({
     variant,
     search: settings.search,
-    net: settings.net,
+    net: searchNet(settings),
     moves: game.moves,
     terminalEvaluationHalfPoints: boardFull ? finalMarginHalfPoints : null,
   });
@@ -199,6 +200,8 @@ export function ReplayView({
   const branchEngine = useEngineAnalysis(variant, path);
   const analyzeBranch = branchEngine.analyze;
   const cancelBranch = branchEngine.cancel;
+  // The net of the search in use; the other search's choice waits for it.
+  const activeNet = searchNet(settings);
   const livePositionSettings = useMemo(
     () =>
       positionAnalysisSettings(
@@ -207,12 +210,16 @@ export function ReplayView({
           settings.liveAnalysisTimeMs,
           settings.liveAnalysisNodes,
         ),
-        { candidateCount: settings.candidateCount, search: settings.search, net: settings.net },
+        {
+          candidateCount: settings.candidateCount,
+          search: settings.search,
+          net: activeNet,
+        },
       ),
     [
       settings.candidateCount,
       settings.search,
-      settings.net,
+      activeNet,
       settings.liveAnalysisBy,
       settings.liveAnalysisTimeMs,
       settings.liveAnalysisNodes,
@@ -286,7 +293,7 @@ export function ReplayView({
       analysis.analyzeGame(
         positionAnalysisSettings(gameAnalysisLimit(settings), {
           search: settings.search,
-          net: settings.net,
+          net: searchNet(settings),
         }),
       );
     },

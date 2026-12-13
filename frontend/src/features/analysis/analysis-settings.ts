@@ -3,12 +3,18 @@ import { PLAYER_ONE, PLAYER_TWO, type Player } from "@poe2/rules";
 
 import type { EngineUnit } from "../../board/engine-evaluation.ts";
 import { localKeyValueStore, type KeyValueStore } from "../../theme/theme.ts";
-import { DEFAULT_NET, engineNet, isEngineNet } from "./engine-nets.ts";
+import {
+  DEFAULT_MCTS_NET,
+  DEFAULT_NET,
+  defaultNet,
+  engineNet,
+  isEngineNet,
+} from "./engine-nets.ts";
 
 /**
- * How the 7×7 board is searched: minimax with the trained net, which values a
- * position by its margin, or MCTS, which plays out random games and values it
- * by Player 1's chance of winning. 3×3 and 5×5 are solved either way.
+ * How the 7×7 board is searched: minimax, which values a position by its
+ * margin, or MCTS, which values it by Player 1's chance of winning. Each
+ * judges with a net of its own, or none. 3×3 and 5×5 are solved either way.
  */
 export const ANALYSIS_SEARCHES: readonly Search[] = ["minimax", "mcts"];
 
@@ -41,7 +47,7 @@ export function viewerAtPly(perspective: ValuePerspective, ply: number): Player 
 }
 
 /**
- * Which engine a result comes from: MCTS, or minimax with its net. Two
+ * Which engine a result comes from: its search, with that search's net. Two
  * results compare only when it is the same, so it keys what is kept of them.
  */
 export function engineIdentity({
@@ -51,7 +57,7 @@ export function engineIdentity({
   readonly search?: Search | undefined;
   readonly net?: string | undefined;
 }): string {
-  return search === "mcts" ? "mcts" : `minimax ${engineNet(net).name}`;
+  return `${search} ${engineNet(net, search).name}`;
 }
 
 /** What the values of a search on this board count. */
@@ -102,7 +108,7 @@ export type AnalysisNodes = (typeof ANALYSIS_NODE_CHOICES)[number];
 
 /**
  * What ends a search: a time, or a count of the positions searched, or with
- * MCTS of the playouts. Minimax searches under a node limit on one thread,
+ * MCTS of the simulations. Minimax searches under a node limit on one thread,
  * whatever the threads setting; MCTS searches on all of them.
  */
 export type AnalysisLimitKind = "time" | "nodes";
@@ -129,8 +135,10 @@ export const MAX_ENGINE_THREADS = 256;
  */
 export interface EngineSettings {
   readonly search: Search;
-  /** The net minimax judges positions with; MCTS reads none. */
+  /** The net minimax judges positions with. */
   readonly net: string;
+  /** The net MCTS judges positions with, kept apart so a switch of search brings each back. */
+  readonly mctsNet: string;
   readonly perspective: ValuePerspective;
   readonly candidateCount: CandidateCount;
   readonly liveAnalysisBy: AnalysisLimitKind;
@@ -157,13 +165,14 @@ export interface PositionAnalysisSettings {
    * cannot choose it, but a result is only worth as much as its search.
    */
   readonly search?: Search;
-  /** Minimax's net, which the engine was set up with too; the strongest when left out. */
+  /** The search's net, which the engine was set up with too; its strongest when left out. */
   readonly net?: string;
 }
 
 export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   search: "minimax",
   net: DEFAULT_NET,
+  mctsNet: DEFAULT_MCTS_NET,
   perspective: "playerOne",
   candidateCount: 1,
   liveAnalysisBy: "time",
@@ -193,7 +202,7 @@ export function positionAnalysisSettings(
   {
     candidateCount = 1,
     search = "minimax",
-    net = DEFAULT_NET,
+    net = defaultNet(search),
   }: {
     readonly candidateCount?: CandidateCount;
     readonly search?: Search;
@@ -201,6 +210,11 @@ export function positionAnalysisSettings(
   } = {},
 ): PositionAnalysisSettings {
   return { candidateCount, limit, search, net };
+}
+
+/** The net of the search the settings choose. */
+export function searchNet(settings: Pick<EngineSettings, "search" | "net" | "mctsNet">): string {
+  return settings.search === "mcts" ? settings.mctsNet : settings.net;
 }
 
 /** The limit of one kind, from the time and node count kept for it. */
@@ -230,7 +244,7 @@ export function gameAnalysisLimit(settings: EngineSettings): AnalysisLimit {
 
 /**
  * "1 sec" or "1M nodes"; "1 second" or "1 million nodes" in full. MCTS counts
- * playouts where minimax counts nodes.
+ * simulations, "sims" for short, where minimax counts nodes.
  */
 export function formatAnalysisLimit(
   limit: AnalysisLimit,
@@ -242,9 +256,9 @@ export function formatAnalysisLimit(
     : formatAnalysisNodes(limit.nodes, style, search);
 }
 
-/** What a search's node limit counts. */
-export function nodeName(search: Search): "nodes" | "playouts" {
-  return search === "mcts" ? "playouts" : "nodes";
+/** What a search's node limit counts, in full or for short. */
+export function nodeName(search: Search, style: "long" | "short" = "long"): string {
+  return search === "minimax" ? "nodes" : style === "short" ? "sims" : "simulations";
 }
 
 export function analysisTimeIndex(timeMs: AnalysisTimeMs): number {
@@ -278,13 +292,13 @@ export function analysisNodesAt(index: number): AnalysisNodes {
 const COMPACT_SHORT = new Intl.NumberFormat("en", { notation: "compact" });
 const COMPACT_LONG = new Intl.NumberFormat("en", { notation: "compact", compactDisplay: "long" });
 
-/** "300K nodes", or "300 thousand nodes" in full; playouts for MCTS. */
+/** "300K nodes", or "300 thousand nodes" in full; simulations for MCTS. */
 export function formatAnalysisNodes(
   nodes: AnalysisNodes,
   style: "long" | "short" = "long",
   search: Search = "minimax",
 ): string {
-  return `${(style === "short" ? COMPACT_SHORT : COMPACT_LONG).format(nodes)} ${nodeName(search)}`;
+  return `${(style === "short" ? COMPACT_SHORT : COMPACT_LONG).format(nodes)} ${nodeName(search, style)}`;
 }
 
 export function isAnalysisNodes(value: unknown): value is AnalysisNodes {
@@ -363,7 +377,8 @@ function readEngineSettings(value: unknown): EngineSettings | null {
   return {
     search,
     // A net no longer offered leaves the rest of the settings as they were.
-    net: isEngineNet(candidate.net) ? candidate.net : DEFAULT_NET,
+    net: isEngineNet(candidate.net, "minimax") ? candidate.net : DEFAULT_NET,
+    mctsNet: isEngineNet(candidate.mctsNet, "mcts") ? candidate.mctsNet : DEFAULT_MCTS_NET,
     perspective,
     candidateCount,
     liveAnalysisBy,

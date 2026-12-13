@@ -60,7 +60,7 @@ const MCTS_REPORT: EngineAnalysisReport = {
 };
 
 describe("analysis readout", () => {
-  it("shows an MCTS search's win rates, playouts and depths instead of margins and nodes", () => {
+  it("shows an MCTS search's win rates, simulations and depths instead of margins and nodes", () => {
     render(
       <AnalysisReadout
         state={{ status: "ready", report: MCTS_REPORT }}
@@ -73,26 +73,26 @@ describe("analysis readout", () => {
     expect(best[0]).toHaveClass("text-pen-2-text");
     expect(screen.getByText("for Player 2 to win")).toBeInTheDocument();
     expect(screen.getByText("946,176")).toBeInTheDocument();
-    expect(screen.getByText(/playouts/u)).toBeInTheDocument();
+    expect(screen.getByText(/sims/u)).toBeInTheDocument();
     expect(screen.queryByText(/nodes/u)).not.toBeInTheDocument();
-    // The playouts' average depth, then the deepest.
+    // The simulations' average depth, then the deepest.
     expect(screen.getByText(/^depth/u)).toHaveTextContent("depth 3/, deepest 7");
     // No draws are possible at a half-point handicap, so none are mentioned.
     expect(screen.queryByText(/draw/u)).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: /Line 1, win rate 62% for Player 2, 850K playouts,.+best line/u,
+        name: /Line 1, win rate 62% for Player 2, 850K simulations,.+best line/u,
       }),
     ).toBeInTheDocument();
     // Player 2 to move gives up six points of their 62% chance.
     expect(
       screen.getByRole("button", {
-        name: /Line 2, win rate 56% for Player 2, 27.5K playouts,.+estimated cost 6%/u,
+        name: /Line 2, win rate 56% for Player 2, 27.5K simulations,.+estimated cost 6%/u,
       }),
     ).toBeInTheDocument();
   });
 
-  it("splits the chance to win into wins, draws and losses when playouts can draw", () => {
+  it("splits the chance to win into wins, draws and losses when simulations can draw", () => {
     const drawn: EngineAnalysisReport = {
       ...MCTS_REPORT,
       winRate: 0.62,
@@ -113,6 +113,42 @@ describe("analysis readout", () => {
     expect(screen.getByText("34% win · 8% draw · 58% loss")).toBeInTheDocument();
   });
 
+  it("shows MCTS's net, which gives no margins, and warns that it learned the usual handicap", () => {
+    const fromNet: EngineAnalysisReport = {
+      ...MCTS_REPORT,
+      evaluationHalfPoints: null,
+      lines: [
+        { ...MCTS_REPORT.lines[0], evaluationHalfPoints: null },
+        { ...MCTS_REPORT.lines[1]!, evaluationHalfPoints: null },
+      ],
+    };
+    const note = /learned with a 5½-point handicap/u;
+    const { rerender } = render(
+      <AnalysisReadout
+        state={{ status: "ready", report: fromNet }}
+        rootGame={createGame({ boardSize: 7, handicapHalfPoints: 6 })}
+      />,
+    );
+
+    expect(screen.getAllByText("38%")[0]).toBeInTheDocument();
+    expect(screen.getByText(note)).toHaveTextContent(
+      "MCTS's net learned with a 5½-point handicap, so its win rates under this one are rough until late in the game.",
+    );
+
+    // Under the usual handicap, or from random playouts, which carry margins, nothing is said.
+    rerender(
+      <AnalysisReadout state={{ status: "ready", report: fromNet }} rootGame={createGame()} />,
+    );
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    rerender(
+      <AnalysisReadout
+        state={{ status: "ready", report: MCTS_REPORT }}
+        rootGame={createGame({ boardSize: 7, handicapHalfPoints: 6 })}
+      />,
+    );
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+  });
+
   it("gives Player 1's chance by default, whoever is to move", () => {
     render(<AnalysisReadout state={{ status: "ready", report: MCTS_REPORT }} rootPlayer={2} />);
 
@@ -123,7 +159,7 @@ describe("analysis readout", () => {
     // What a move costs is the same from either side.
     expect(
       screen.getByRole("button", {
-        name: /Line 2, win rate 44% for Player 1, 27.5K playouts,.+estimated cost 6%/u,
+        name: /Line 2, win rate 44% for Player 1, 27.5K simulations,.+estimated cost 6%/u,
       }),
     ).toBeInTheDocument();
   });

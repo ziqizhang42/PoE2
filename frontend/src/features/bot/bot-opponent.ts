@@ -1,8 +1,8 @@
-/** How the bot plays: which search, with minimax which net, and what stops each search. */
+/** How the bot plays: which search, with which of its nets, and what stops each search. */
 
-import type { Search } from "@poe2/engine-wasm";
+import type { Evaluator, MctsEvaluator, Search } from "@poe2/engine-wasm";
 
-import { DEFAULT_NET, ENGINE_NETS, engineNet, NO_NET } from "../analysis/engine-nets.ts";
+import { DEFAULT_NET, defaultNet, engineNet, SEARCH_NETS } from "../analysis/engine-nets.ts";
 
 export type BotSearch = Search;
 
@@ -19,9 +19,9 @@ export type BotLimit =
 export interface BotOpponent {
   readonly search: BotSearch;
   /**
-   * The net minimax judges positions with. MCTS reads none, so it has none,
-   * and nor does a game saved before a net could be chosen, which plays the
-   * strongest. A net no longer offered plays the strongest too.
+   * The net its search judges positions with, from that search's nets. A
+   * game saved before its search had nets to choose has none, and plays the
+   * search's strongest, as does a net no longer offered.
    */
   readonly net?: string;
   readonly limit: BotLimit;
@@ -29,14 +29,16 @@ export interface BotOpponent {
 
 /**
  * Node limits offered for each search. Minimax counts positions, about four
- * million a second on a desktop; MCTS counts playouts, about three quarters
- * of a million a second since the engine's 0.13.1. Minimax needs about 50 positions to finish its first depth.
+ * million a second on a desktop, and needs about 50 to finish its first
+ * depth. MCTS counts simulations: with its net, since the engine's 0.17.0,
+ * about 380,000 a second, each worth about ten positions, so its stops start
+ * lower; with random playouts about 800,000.
  */
 export const NODE_STOPS: Readonly<Record<BotSearch, readonly number[]>> = {
   minimax: [
     100, 300, 1_000, 3_000, 10_000, 30_000, 100_000, 300_000, 1_000_000, 3_000_000, 10_000_000,
   ],
-  mcts: [100, 300, 1_000, 3_000, 10_000, 30_000, 100_000, 300_000, 1_000_000],
+  mcts: [10, 30, 100, 300, 1_000, 3_000, 10_000, 30_000, 100_000, 300_000, 1_000_000],
 };
 
 export const TIME_STOPS: readonly number[] = [100, 200, 500, 1_000, 2_000, 5_000, 10_000, 30_000];
@@ -62,7 +64,7 @@ export function isBotOpponent(value: unknown): value is BotOpponent {
   if (!isBotSearch(search) || typeof limit !== "object" || limit === null) {
     return false;
   }
-  if (net !== undefined && (search !== "minimax" || typeof net !== "string")) {
+  if (net !== undefined && typeof net !== "string") {
     return false;
   }
   const { kind, nodes, timeMs } = limit as { kind?: unknown; nodes?: unknown; timeMs?: unknown };
@@ -96,26 +98,40 @@ export function nearestStop(stops: readonly number[], value: number): number {
   return best;
 }
 
-/** The net the opponent plays with: null for MCTS, which reads none. */
-export function opponentNet(opponent: BotOpponent): string | null {
-  return opponent.search === "minimax" ? engineNet(opponent.net).name : null;
+/** The net the opponent plays with, by name: one of its search's. */
+export function opponentNet(opponent: BotOpponent): string {
+  return engineNet(opponent.net, opponent.search).name;
 }
 
 /**
- * The opponent with another search, its node limit moved to the nearest stop
- * that search has. Minimax starts on the strongest net.
+ * The minimax positions a node of each search is worth with its strongest
+ * net: an MCTS simulation with its net about ten. With them a change of
+ * search keeps about the same strength.
+ */
+const SEARCH_WORTH: Readonly<Record<BotSearch, number>> = { minimax: 1, mcts: 10 };
+
+/** The minimax positions a new node limit starts at: Ruthless. */
+const DEFAULT_POSITIONS = 10_000;
+
+/**
+ * The opponent with another search, on its strongest net, its node limit
+ * moved to the stop nearest the same strength.
  */
 export function withSearch(opponent: BotOpponent, search: BotSearch): BotOpponent {
   if (opponent.search === search) {
     return opponent;
   }
   const { limit } = opponent;
+  const nodes =
+    limit.kind === "nodes"
+      ? (limit.nodes * SEARCH_WORTH[opponent.search]) / SEARCH_WORTH[search]
+      : 0;
   return {
     search,
-    ...(search === "minimax" ? { net: DEFAULT_NET } : {}),
+    net: defaultNet(search),
     limit:
       limit.kind === "nodes"
-        ? { kind: "nodes", nodes: nearestStop(NODE_STOPS[search], limit.nodes) }
+        ? { kind: "nodes", nodes: nearestStop(NODE_STOPS[search], nodes) }
         : limit,
   };
 }
@@ -130,7 +146,11 @@ export function withLimitKind(opponent: BotOpponent, kind: BotLimit["kind"]): Bo
   if (opponent.limit.kind === kind) {
     return opponent;
   }
-  return withLimit(opponent, kind === "nodes" ? { kind, nodes: 10_000 } : { kind, timeMs: 1_000 });
+  const nodes = nearestStop(
+    NODE_STOPS[opponent.search],
+    DEFAULT_POSITIONS / SEARCH_WORTH[opponent.search],
+  );
+  return withLimit(opponent, kind === "nodes" ? { kind, nodes } : { kind, timeMs: 1_000 });
 }
 
 export function searchName(search: BotSearch): string {
@@ -141,16 +161,16 @@ export function searchName(search: BotSearch): string {
 export function describeSearch(search: BotSearch): string {
   return search === "minimax"
     ? "Looks ahead through every reply and plays for the most points."
-    : "Plays out random games and goes for the win.";
+    : "Looks deepest at the likeliest moves and plays for the win.";
 }
 
-/** "10,000 positions", "1 playout", "0.5 seconds". */
+/** "10,000 positions", "1 simulation", "0.5 seconds". */
 export function formatLimit(search: BotSearch, limit: BotLimit): string {
   if (limit.kind === "time") {
     const seconds = limit.timeMs / 1_000;
     return `${String(seconds)} ${seconds === 1 ? "second" : "seconds"}`;
   }
-  const unit = search === "minimax" ? "position" : "playout";
+  const unit = search === "minimax" ? "position" : "simulation";
   return `${WHOLE_NUMBER.format(limit.nodes)} ${unit}${limit.nodes === 1 ? "" : "s"}`;
 }
 
@@ -180,54 +200,57 @@ export const MENACES: readonly [MenaceName, MenaceName, MenaceName, MenaceName, 
  */
 const MENACE_STEPS: readonly [number, number, number, number] = [100, 1_000, 10_000, 100_000];
 
-/** The nodes worth one minimax position: a playout, cheaper and noisier, about a tenth of one. */
-const NODES_PER_POSITION: Readonly<Record<BotSearch, number>> = {
-  minimax: 1,
-  mcts: 10,
-};
-
 /**
- * Positions or playouts a second counted for a time limit: a quarter of a
- * desktop's, so a slower device still earns the name.
+ * The minimax positions one node is worth, by how its search judges. MCTS's
+ * net made it much stronger: at a tenth of a second a move, natively, it
+ * scored 56% against minimax with its net while searching about a tenth as
+ * many nodes, so a simulation is worth about ten positions, and 71% against
+ * random playouts, of which each is worth about a tenth of one. No net costs
+ * minimax about two steps: the first net won 92% of its games against the
+ * engine before nets.
  */
-const COUNTED_PER_SECOND: Readonly<Record<BotSearch, number>> = {
-  minimax: 1_000_000,
-  mcts: 187_500,
+const POSITIONS_PER_NODE: Readonly<Record<Evaluator | MctsEvaluator, number>> = {
+  "pattern-gain": 1,
+  "two-ply-closure": 0.01,
+  "policy-value": 10,
+  "random-playouts": 0.1,
 };
 
 /**
- * Each net down the list, weaker than the one before it, counts its nodes as
- * this many times fewer: a gate it passed is worth about a doubling of search.
+ * Nodes a second counted for a time limit, by how the search judges: a
+ * quarter of a desktop's, so a slower device still earns the name.
+ */
+const COUNTED_PER_SECOND: Readonly<Record<Evaluator | MctsEvaluator, number>> = {
+  "pattern-gain": 1_000_000,
+  "two-ply-closure": 1_000_000,
+  "policy-value": 95_000,
+  "random-playouts": 200_000,
+};
+
+/**
+ * Each net down a search's list, weaker than the one before it, counts its
+ * nodes as this many times fewer: a gate it passed is worth about a doubling
+ * of search.
  */
 const NET_DISCOUNT = 2;
 
 /**
- * No net counts its nodes as this many times fewer, two steps down: the first
- * net won 92% of its games against the engine before nets.
- */
-const NO_NET_DISCOUNT = 100;
-
-/**
  * How hard the bot is to beat: a step up at each of `MENACE_STEPS` its search
  * reaches, counted in minimax positions, and a time limit as the nodes it
- * would reach. A weaker net counts for less, by its place in the list,
- * strongest first, and no net least of all.
+ * would reach. A weaker net counts for less, by its place in its search's
+ * list, strongest first, and no net least of all.
  */
 export function opponentMenace(opponent: BotOpponent): Menace {
   const { limit } = opponent;
+  const net = engineNet(opponent.net, opponent.search);
   const nodes =
     limit.kind === "nodes"
       ? limit.nodes
-      : (limit.timeMs * COUNTED_PER_SECOND[opponent.search]) / 1_000;
-  const net = opponentNet(opponent);
-  const discount =
-    net === null
-      ? 1
-      : net === NO_NET
-        ? NO_NET_DISCOUNT
-        : NET_DISCOUNT ** ENGINE_NETS.findIndex((choice) => choice.name === net);
-  const positions = nodes / NODES_PER_POSITION[opponent.search] / discount;
-  return MENACE_STEPS.filter((start) => positions >= start).length as Menace;
+      : (limit.timeMs * COUNTED_PER_SECOND[net.evaluator]) / 1_000;
+  const rank = SEARCH_NETS[opponent.search].indexOf(net);
+  const worth =
+    POSITIONS_PER_NODE[net.evaluator] / (net.sha256 === null ? 1 : NET_DISCOUNT ** rank);
+  return MENACE_STEPS.filter((start) => nodes * worth >= start).length as Menace;
 }
 
 /** Whether the board is one the engine has solved, where the bot always plays perfectly. */
@@ -236,19 +259,19 @@ export function playsPerfectly(boardSize: number): boolean {
 }
 
 /**
- * "Minimax, 10,000 positions per move", naming the net when it is not the
- * strongest, "Minimax with run1/g001, …", or "Perfect play" on a solved board.
+ * "Minimax, 10,000 positions per move", naming the net when it is not its
+ * search's strongest, "Minimax with run1/g001, …" or "MCTS with no net, …",
+ * or "Perfect play" on a solved board.
  */
 export function describeOpponent(opponent: BotOpponent, boardSize: number): string {
   if (playsPerfectly(boardSize)) {
     return "Perfect play";
   }
-  const net = opponentNet(opponent);
+  const net = engineNet(opponent.net, opponent.search);
+  const name = searchName(opponent.search);
   const search =
-    net === null || net === DEFAULT_NET
-      ? searchName(opponent.search)
-      : net === NO_NET
-        ? "Minimax with no net"
-        : `Minimax with ${net}`;
+    net.name === defaultNet(opponent.search)
+      ? name
+      : `${name} with ${net.sha256 === null ? "no net" : net.name}`;
   return `${search}, ${formatLimit(opponent.search, opponent.limit)} per move`;
 }

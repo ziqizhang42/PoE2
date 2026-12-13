@@ -7,9 +7,10 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 import { loadEngine, NetUnavailableError, type CreateEngine } from "./engine-loader.ts";
-import { ENGINE_NETS, NO_NET } from "./engine-nets.ts";
+import { ENGINE_NETS, NO_NET, SEARCH_NETS } from "./engine-nets.ts";
 
 const BUILT_IN = ENGINE_NETS[0];
+const MCTS_BUILT_IN = SEARCH_NETS.mcts[0];
 /** A net the package ships as a file of its own. */
 const OTHER = ENGINE_NETS.find((net) => net.url !== null) ?? BUILT_IN;
 const OTHER_SHA256 = OTHER.sha256 ?? "";
@@ -28,12 +29,9 @@ function netFile(sha256: string): ArrayBuffer {
 function fakeEngine(options: CreateEngineOptions, ignoresEvaluator = false): Engine {
   const sevenBySeven = options.boardSizes?.includes(7) ?? true;
   const net = options.net as ArrayBuffer | undefined;
-  const evaluator =
-    options.search === "mcts"
-      ? null
-      : ignoresEvaluator
-        ? "pattern-gain"
-        : (options.evaluator ?? "pattern-gain");
+  const mcts = options.search === "mcts";
+  const withNet = mcts ? "policy-value" : "pattern-gain";
+  const evaluator = ignoresEvaluator ? withNet : (options.evaluator ?? withNet);
   return {
     info: {
       evaluator,
@@ -44,7 +42,10 @@ function fakeEngine(options: CreateEngineOptions, ignoresEvaluator = false): Eng
         name: "",
         id: "",
         design: "",
-        sha256: net === undefined ? BUILT_IN.sha256 : new TextDecoder().decode(net),
+        sha256:
+          net === undefined
+            ? (mcts ? MCTS_BUILT_IN : BUILT_IN).sha256
+            : new TextDecoder().decode(net),
       },
     } as EngineInfo,
     stopSignal: new Int32Array(1),
@@ -166,7 +167,7 @@ describe("loadEngine", () => {
     );
   });
 
-  it("gives MCTS no net, even when one is chosen", async () => {
+  it("gives MCTS a net of its own, its strongest for one of minimax's", async () => {
     const create = creating();
     const fetchNet = vi.fn();
 
@@ -178,8 +179,11 @@ describe("loadEngine", () => {
       fetchNet,
     );
 
+    // MCTS's strongest net is built in, so nothing is downloaded or given.
     expect(fetchNet).not.toHaveBeenCalled();
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ search: "mcts" });
     expect(create.mock.calls[0]?.[0]).not.toHaveProperty("net");
+    expect(create.mock.calls[0]?.[0]).not.toHaveProperty("evaluator");
   });
 
   it("asks the engine to judge without a net when no net is chosen, and checks it does", async () => {
@@ -198,7 +202,12 @@ describe("loadEngine", () => {
     expect(fetchNet).not.toHaveBeenCalled();
     expect(create.mock.calls[0]?.[0]).toMatchObject({ evaluator: "two-ply-closure" });
     expect(create.mock.calls[0]?.[0]).not.toHaveProperty("net");
-    expect(create.mock.calls[1]?.[0]).not.toHaveProperty("evaluator");
+    // MCTS without a net plays random games out, as it did through the engine's 0.16.0.
+    expect(create.mock.calls[1]?.[0]).toMatchObject({
+      search: "mcts",
+      evaluator: "random-playouts",
+    });
+    expect(create.mock.calls[1]?.[0]).not.toHaveProperty("net");
 
     disposed.mockClear();
     const withNet = vi.fn<CreateEngine>((options = {}) =>

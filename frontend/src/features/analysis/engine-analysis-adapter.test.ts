@@ -9,6 +9,7 @@ import {
   engineAnalysisReport,
   engineAnalysisRequest,
 } from "./engine-analysis-adapter.ts";
+import { candidatePlacementGroups, reportValue } from "./engine-analysis.ts";
 
 function square(notation: string): Square {
   const parsed = parseSquare(notation);
@@ -47,7 +48,7 @@ describe("engine analysis adapter", () => {
     });
   });
 
-  it("keeps an MCTS line's win rate and playouts, and the first line's win rate for the position", () => {
+  it("keeps an MCTS line's win rate and simulations, and the first line's win rate for the position", () => {
     const success: AnalysisSuccess = {
       ...engineSuccess("d4", 9),
       lines: [{ ...engineSuccess("d4", 9).lines[0]!, winRate: 0.62, visits: 850_000 }],
@@ -59,7 +60,23 @@ describe("engine analysis adapter", () => {
     expect(engineAnalysisReport(engineSuccess("d4", 9), 7)).not.toHaveProperty("winRate");
   });
 
-  it("keeps MCTS's deepest playout and its draws, and leaves minimax without them", () => {
+  it("keeps MCTS's net's lines, which give a win rate and no margin", () => {
+    const first = engineSuccess("d4", 9).lines[0]!;
+    const success: AnalysisSuccess = {
+      ...engineSuccess("d4", 9),
+      evaluationHalfPoints: null,
+      lines: [{ ...first, evaluationHalfPoints: null, winRate: 0.7, visits: 900 }],
+    };
+
+    const report = engineAnalysisReport(success, 7);
+    expect(report).toMatchObject({ evaluationHalfPoints: null, winRate: 0.7 });
+    expect(report.lines[0]).toMatchObject({ evaluationHalfPoints: null, winRate: 0.7 });
+    expect(candidatePlacementGroups(report)[0]).not.toHaveProperty("evaluationHalfPoints");
+    // A lead of 20 points over an even game, in the unit of win rates.
+    expect(reportValue(report, "winRate")).toBeCloseTo(20);
+  });
+
+  it("keeps MCTS's deepest simulation and its draws, and leaves minimax without them", () => {
     const first = engineSuccess("d4", 9).lines[0]!;
     const success: AnalysisSuccess = {
       ...engineSuccess("d4", 9, { completedDepth: 3 }),

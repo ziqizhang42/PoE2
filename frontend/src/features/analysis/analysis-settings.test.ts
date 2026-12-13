@@ -18,10 +18,11 @@ import {
   liveAnalysisLimit,
   MAX_ANALYSIS_TIME_MS,
   positionAnalysisSettings,
+  searchNet,
   viewerAtPly,
   viewerOf,
 } from "./analysis-settings.ts";
-import { DEFAULT_NET } from "./engine-nets.ts";
+import { DEFAULT_MCTS_NET, DEFAULT_NET, NO_NET } from "./engine-nets.ts";
 
 function memoryStore(initial: Record<string, string> = {}): KeyValueStore & {
   readonly entries: Map<string, string>;
@@ -51,14 +52,28 @@ describe("engine settings", () => {
     });
   });
 
-  it("keeps a result apart for each engine: MCTS, or minimax with each net", () => {
+  it("keeps a result apart for each engine: each search with each of its nets", () => {
     expect(engineIdentity({})).toBe(`minimax ${DEFAULT_NET}`);
     expect(engineIdentity({ search: "minimax", net: DEFAULT_NET })).toBe(
       engineIdentity({ search: "minimax" }),
     );
     // A net not offered is the strongest one, which is what the engine loads for it.
     expect(engineIdentity({ net: "no/such" })).toBe(engineIdentity({}));
-    expect(engineIdentity({ search: "mcts", net: DEFAULT_NET })).toBe("mcts");
+    // MCTS has nets of its own, so minimax's is no choice of it.
+    expect(engineIdentity({ search: "mcts", net: DEFAULT_NET })).toBe(`mcts ${DEFAULT_MCTS_NET}`);
+    expect(engineIdentity({ search: "mcts", net: NO_NET })).toBe("mcts none");
+    expect(engineIdentity({ search: "minimax", net: NO_NET })).toBe("minimax none");
+  });
+
+  it("gives the analysis the net of the search chosen", () => {
+    const settings = { ...DEFAULT_ENGINE_SETTINGS, net: "run1/g000", mctsNet: NO_NET };
+    expect(searchNet(settings)).toBe("run1/g000");
+    expect(searchNet({ ...settings, search: "mcts" })).toBe(NO_NET);
+    expect(
+      positionAnalysisSettings({ kind: "time", timeMs: 1_000 }, { search: "mcts" }),
+    ).toMatchObject({
+      net: DEFAULT_MCTS_NET,
+    });
   });
 
   it("round-trips every node choice through its slider index", () => {
@@ -70,9 +85,12 @@ describe("engine settings", () => {
     expect(analysisNodesAt(99)).toBe(100_000_000_000);
   });
 
-  it("counts MCTS's limit in playouts, and its values on 7×7 as win rates", () => {
+  it("counts MCTS's limit in simulations, and its values on 7×7 as win rates", () => {
     expect(formatAnalysisLimit({ kind: "nodes", nodes: 300_000 }, "short", "mcts")).toBe(
-      "300K playouts",
+      "300K sims",
+    );
+    expect(formatAnalysisLimit({ kind: "nodes", nodes: 300_000 }, "long", "mcts")).toBe(
+      "300 thousand simulations",
     );
     expect(formatAnalysisLimit({ kind: "time", timeMs: 1_000 }, "short", "mcts")).toBe("1 sec");
     expect(engineUnit("mcts", 7)).toBe("winRate");
@@ -111,6 +129,7 @@ describe("engine settings", () => {
     const settings = {
       search: "mcts",
       net: DEFAULT_NET,
+      mctsNet: NO_NET,
       perspective: "sideToMove",
       candidateCount: 5,
       liveAnalysisBy: "nodes",
@@ -127,7 +146,7 @@ describe("engine settings", () => {
 
     expect(storage.read()).toEqual(settings);
     expect(store.entries.get(ENGINE_SETTINGS_STORAGE_KEY)).toBe(
-      '{"search":"mcts","net":"run2/g000","perspective":"sideToMove","candidateCount":5,"liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
+      '{"search":"mcts","net":"run2/g000","mctsNet":"none","perspective":"sideToMove","candidateCount":5,"liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
     );
 
     // Saved before the search, perspective, candidate count, node limits, threads and table were settings.
@@ -138,6 +157,7 @@ describe("engine settings", () => {
     expect(storage.read()).toEqual({
       search: "minimax",
       net: DEFAULT_NET,
+      mctsNet: DEFAULT_MCTS_NET,
       perspective: "playerOne",
       candidateCount: 1,
       liveAnalysisBy: "time",
@@ -150,12 +170,17 @@ describe("engine settings", () => {
       hashMb: 64,
     });
 
-    // A net no longer offered falls back to the strongest, and keeps the rest.
+    // A net no longer offered falls back to its search's strongest, and keeps the rest; so
+    // does one of the other search's.
     store.entries.set(
       ENGINE_SETTINGS_STORAGE_KEY,
-      '{"search":"minimax","net":"run0/g999","liveAnalysisTimeMs":5000,"gameAnalysisTimeMs":20000}',
+      '{"search":"minimax","net":"run0/g999","mctsNet":"run1/g002","liveAnalysisTimeMs":5000,"gameAnalysisTimeMs":20000}',
     );
-    expect(storage.read()).toMatchObject({ net: DEFAULT_NET, liveAnalysisTimeMs: 5_000 });
+    expect(storage.read()).toMatchObject({
+      net: DEFAULT_NET,
+      mctsNet: DEFAULT_MCTS_NET,
+      liveAnalysisTimeMs: 5_000,
+    });
 
     for (const unsupported of [
       '"search":"alphabeta"',

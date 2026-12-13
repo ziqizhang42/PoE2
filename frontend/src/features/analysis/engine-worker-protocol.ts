@@ -9,11 +9,11 @@ import type { HashMb } from "./analysis-settings.ts";
 export interface EngineOptions {
   readonly threads: number;
   readonly hashMb: HashMb;
-  /** How the 7×7 board is searched: minimax with the net, the default, or MCTS. */
+  /** How the 7×7 board is searched: minimax, the default, or MCTS. */
   readonly search?: Search;
   /**
-   * The net minimax judges positions with, by name: the strongest when left
-   * out, or when it names none offered. MCTS reads no net, so it ignores it.
+   * The net the search judges positions with, by name, from that search's
+   * nets: its strongest when left out, or when it names none offered.
    */
   readonly net?: string;
 }

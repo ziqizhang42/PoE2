@@ -12,7 +12,7 @@ import {
   HASH_SIZES_MB,
   MAX_ANALYSIS_TIME_MS,
 } from "./analysis-settings.ts";
-import { DEFAULT_NET } from "./engine-nets.ts";
+import { DEFAULT_MCTS_NET, DEFAULT_NET, NO_NET } from "./engine-nets.ts";
 import type { LoadedEngine } from "./engine-worker-protocol.ts";
 
 const EIGHT_THREADS = { maxThreads: 8 } as const;
@@ -125,7 +125,7 @@ describe("AnalysisSettingsDialog", () => {
     });
   });
 
-  it("chooses MCTS, whose node limits count playouts", async () => {
+  it("chooses MCTS, whose node limits count simulations", async () => {
     const onSave = vi.fn();
     render(
       <AnalysisSettingsDialog
@@ -141,11 +141,11 @@ describe("AnalysisSettingsDialog", () => {
 
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
 
-    expect(screen.getByText("1M playouts")).toBeInTheDocument();
-    expect(screen.getAllByRole("radio", { name: "Playouts" })).toHaveLength(2);
+    expect(screen.getByText("1M sims")).toBeInTheDocument();
+    expect(screen.getAllByRole("radio", { name: "Simulations" })).toHaveLength(2);
     expect(screen.getByRole("slider", { name: "Live analysis" })).toHaveAttribute(
       "aria-valuetext",
-      "1 million playouts",
+      "1 million simulations",
     );
     // MCTS searches on the threads too, and sets aside a little more for its tree.
     expect(screen.getByText(/More threads search 7×7 faster/u)).toBeInTheDocument();
@@ -159,7 +159,7 @@ describe("AnalysisSettingsDialog", () => {
     });
   });
 
-  it("offers minimax's nets with how strong each is, and none for MCTS, which reads none", async () => {
+  it("offers each search's own nets with how strong each is, keeping each choice", async () => {
     const onSave = vi.fn();
     render(
       <AnalysisSettingsDialog
@@ -186,15 +186,31 @@ describe("AnalysisSettingsDialog", () => {
     expect(nets).toHaveAccessibleDescription(/^Judges each line's end by the next two placements/u);
     await chooseOption(nets, DEFAULT_NET);
 
-    await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
-    expect(screen.queryByRole("combobox", { name: "Net" })).not.toBeInTheDocument();
-    expect(screen.getByRole("radiogroup", { name: "Search" })).toHaveAccessibleDescription(
-      /^Plays random games/u,
-    );
+    await chooseOption(nets, "run1/g001");
 
+    // MCTS has nets of its own: its strongest, built in, and no net, its random playouts.
+    await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
+    expect(screen.getByRole("radiogroup", { name: "Search" })).toHaveAccessibleDescription(
+      /^Looks deepest at the likeliest moves/u,
+    );
+    const mctsNets = screen.getByRole("combobox", { name: "Net" });
+    expect(mctsNets).toHaveTextContent(DEFAULT_MCTS_NET);
+    expect(optionNames(mctsNets)).toEqual([DEFAULT_MCTS_NET, "No net"]);
+    expect(mctsNets).toHaveAccessibleDescription(
+      "The strongest net, built into the engine. Scored 75% against random playouts over 108 games, from the holdout-v2 openings.",
+    );
+    await chooseOption(mctsNets, "No net");
+    expect(mctsNets).toHaveAccessibleDescription(/^Plays each line out as a game of random moves/u);
+
+    // Back on minimax its own choice is still there.
     await userEvent.click(screen.getByRole("radio", { name: "Minimax" }));
+    expect(screen.getByRole("combobox", { name: "Net" })).toHaveTextContent("run1/g001");
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(onSave).toHaveBeenCalledWith(DEFAULT_ENGINE_SETTINGS);
+    expect(onSave).toHaveBeenCalledWith({
+      ...DEFAULT_ENGINE_SETTINGS,
+      net: "run1/g001",
+      mctsNet: NO_NET,
+    });
   });
 
   it("shows values for Player 1 by default, or for the side to move", async () => {

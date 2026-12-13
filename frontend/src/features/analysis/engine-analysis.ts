@@ -7,31 +7,34 @@ export interface EngineCandidateLine {
   readonly rank: number;
   readonly move: Square;
   readonly equivalentMoves: readonly Square[];
-  /** Signed half-points normalized to Player 1. */
-  readonly evaluationHalfPoints: number;
+  /**
+   * Signed half-points normalized to Player 1; null with MCTS's net, which
+   * gives chances of winning rather than margins.
+   */
+  readonly evaluationHalfPoints: number | null;
   readonly principalVariation: readonly Square[];
   /** The evaluation is the result of perfect play, not an estimate. */
   readonly exact: boolean;
-  /** MCTS only: Player 1's share of the playouts' results through this move, 0 to 1, a draw counting half. */
+  /** MCTS only: Player 1's share of the simulations' results through this move, 0 to 1, a draw counting half. */
   readonly winRate?: number;
   /**
-   * MCTS only: the share of the playouts through this move that drew, which
-   * only a whole-point handicap allows.
+   * MCTS only: the share of the simulations through this move that drew,
+   * which only a whole-point handicap allows.
    */
   readonly drawRate?: number;
-  /** MCTS only: the playouts through this move. */
+  /** MCTS only: the simulations through this move. */
   readonly visits?: number;
 }
 
 export interface EngineAnalysisReport {
   readonly bestMove: Square;
-  /** Signed half-points normalized to Player 1. */
-  readonly evaluationHalfPoints: number;
-  /** Minimax's last full depth; with MCTS, its playouts' average depth in the tree. */
+  /** The first line's `evaluationHalfPoints`. */
+  readonly evaluationHalfPoints: number | null;
+  /** Minimax's last full depth; with MCTS, its simulations' average depth in the tree. */
   readonly completedDepth: number;
-  /** MCTS only: the deepest any playout went in the tree. */
+  /** MCTS only: the deepest any simulation went in the tree. */
   readonly selectiveDepth?: number;
-  /** With MCTS, the root's playouts, those carried over from the search before included. */
+  /** With MCTS, the root's simulations, those carried over from the search before included. */
   readonly nodes: number;
   readonly principalVariation: readonly Square[];
   /** The first line's `exact`. */
@@ -158,7 +161,9 @@ export function candidatePlacementGroups(
     report?.lines.map((line) => ({
       rank: line.rank,
       squares: line.equivalentMoves,
-      evaluationHalfPoints: line.evaluationHalfPoints,
+      ...(line.evaluationHalfPoints === null
+        ? {}
+        : { evaluationHalfPoints: line.evaluationHalfPoints }),
       ...(line.winRate === undefined ? {} : { winRate: line.winRate }),
       ...(line.visits === undefined ? {} : { visits: line.visits }),
     })) ?? []

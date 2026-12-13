@@ -77,7 +77,7 @@ describe("EngineCandidateMarks", () => {
     expect(view.container.querySelector('[data-engine-rank="3"]')).toHaveClass("text-ink");
   });
 
-  it("shows an MCTS ghost's chance to win in two digits over its playouts", () => {
+  it("shows an MCTS ghost's chance to win in two digits over its simulations", () => {
     const view = render(
       <EngineCandidateMarks
         size={7}

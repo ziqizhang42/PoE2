@@ -24,17 +24,17 @@ const GHOST =
 /** A rank is one digit; an evaluation, such as −12½ or −12.5, needs room for four or five. */
 const GHOST_RANK = "text-sm text-ink sm:text-xl";
 const GHOST_EVALUATION = "text-[11px] tracking-tight sm:text-base";
-/** A win rate's two digits, with the playouts small beneath them. */
+/** A win rate's two digits, with the simulations small beneath them. */
 const GHOST_WIN_RATE = "flex-col gap-px text-xs sm:text-lg";
-const GHOST_PLAYOUTS = "text-[8px] font-medium text-ink-3 sm:text-[10px]";
+const GHOST_SIMULATIONS = "text-[8px] font-medium text-ink-3 sm:text-[10px]";
 
-const PLAYOUTS = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+const VISITS = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
 /**
  * Numbered root-move markers; symmetric placements intentionally share a rank.
  * A ghost piece can show its line's evaluation instead of the rank, for
  * `viewer` and coloured for the player it favours: with MCTS, the viewer's
- * chance of winning in two digits, over the move's playouts.
+ * chance of winning in two digits, over the move's simulations.
  */
 export function EngineCandidateMarks({
   size,
@@ -142,7 +142,7 @@ function CandidateMark({
       >
         <span>{winChance(lead, viewer)}</span>
         {group.visits === undefined ? null : (
-          <span className={GHOST_PLAYOUTS}>{PLAYOUTS.format(group.visits)}</span>
+          <span className={GHOST_SIMULATIONS}>{VISITS.format(group.visits)}</span>
         )}
       </span>
     );

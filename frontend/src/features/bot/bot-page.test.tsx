@@ -14,7 +14,7 @@ import {
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
 import { chooseOption, optionNames } from "../../test/select.ts";
-import { DEFAULT_NET, NO_NET } from "../analysis/engine-nets.ts";
+import { DEFAULT_MCTS_NET, DEFAULT_NET, NO_NET } from "../analysis/engine-nets.ts";
 import { playBotGameMove, resignBotGame, startBotGame, type BotGame } from "./bot-game.ts";
 import { BOT_SETUP_STORAGE_KEY, botGameStore } from "./bot-game-storage.ts";
 import { DEFAULT_BOT_OPPONENT, NODE_STOPS } from "./bot-opponent.ts";
@@ -118,11 +118,16 @@ describe("playing the bot", () => {
     await startGame();
 
     expect(screen.getByText("You are Player 1")).toBeVisible();
-    expect(screen.getByText("MCTS, 10,000 playouts per move")).toBeVisible();
+    // MCTS starts as strong as minimax was: a simulation with its net is worth ten positions.
+    expect(screen.getByText("MCTS, 1,000 simulations per move")).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent("Your turn");
     expect(JSON.parse(window.localStorage.getItem(BOT_SETUP_STORAGE_KEY) ?? "{}")).toMatchObject({
       seat: 1,
-      opponent: { search: "mcts", limit: { kind: "nodes", nodes: 10_000 } },
+      opponent: {
+        search: "mcts",
+        net: DEFAULT_MCTS_NET,
+        limit: { kind: "nodes", nodes: 1_000 },
+      },
     });
   });
 
@@ -166,13 +171,27 @@ describe("playing the bot", () => {
     expect(command.engine).toMatchObject({ net: NO_NET });
   });
 
-  it("offers no net to MCTS, which reads none", async () => {
-    await openSetup(runtime());
+  it("offers MCTS nets of its own, and plays it without one when chosen", async () => {
+    const app = runtime();
+    await openSetup(app);
 
+    await chooseOption(screen.getByRole("combobox", { name: "Net" }), "run1/g001");
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
-    expect(screen.getByText(/^Plays out random games/u)).toBeVisible();
-    // MCTS reads no net.
-    expect(screen.queryByRole("combobox", { name: "Net" })).not.toBeInTheDocument();
+    expect(screen.getByText(/^Looks deepest at the likeliest moves/u)).toBeVisible();
+    // MCTS starts on its strongest net, whatever minimax had.
+    const nets = screen.getByRole("combobox", { name: "Net" });
+    expect(nets).toHaveTextContent(DEFAULT_MCTS_NET);
+    expect(optionNames(nets)).toEqual([DEFAULT_MCTS_NET, "No net"]);
+
+    // Without its net MCTS plays random games out, far weaker for the same simulations.
+    await chooseOption(nets, "No net");
+    expect(screen.getByText("Steady")).toBeVisible();
+    await startGame();
+    expect(screen.getByText("MCTS with no net, 1,000 simulations per move")).toBeVisible();
+
+    await userEvent.click(square("d4"));
+    const { command } = await botSearch();
+    expect(command.engine).toMatchObject({ search: "mcts", net: NO_NET });
   });
 
   it("says how hard the bot is to beat, more so as the limit climbs", async () => {
@@ -196,18 +215,25 @@ describe("playing the bot", () => {
     expect(screen.getByText("You will very likely lose.")).toBeVisible();
     expect(limit).toHaveClass("slider-halo");
 
-    // MCTS is gentle below a thousand playouts.
+    // MCTS keeps the strength: a million simulations with its net.
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
-    const playouts = screen.getByRole("slider", { name: "Playouts per move" });
-    fireEvent.change(playouts, { target: { value: "1" } });
-    expect(playouts).toHaveAttribute(
+    const simulations = screen.getByRole("slider", { name: "Simulations per move" });
+    expect(simulations).toHaveAttribute(
       "aria-valuetext",
-      expect.stringMatching(/^300 playouts\. Gentle/u),
+      expect.stringMatching(/^1,000,000 simulations\. Merciless/u),
     );
-    fireEvent.change(playouts, { target: { value: "2" } });
-    expect(playouts).toHaveAttribute(
+    // With its net it is never gentle either.
+    fireEvent.change(simulations, { target: { value: "0" } });
+    expect(simulations).toHaveAttribute(
       "aria-valuetext",
-      expect.stringMatching(/^1,000 playouts\. Steady/u),
+      expect.stringMatching(/^10 simulations\. Steady/u),
+    );
+    // Without it, it is gentle below a thousand.
+    await chooseOption(screen.getByRole("combobox", { name: "Net" }), "No net");
+    fireEvent.change(simulations, { target: { value: "3" } });
+    expect(simulations).toHaveAttribute(
+      "aria-valuetext",
+      expect.stringMatching(/^300 simulations\. Gentle/u),
     );
   });
 

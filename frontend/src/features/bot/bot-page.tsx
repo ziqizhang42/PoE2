@@ -240,7 +240,7 @@ function OpponentFields({
       ? "Time per move"
       : opponent.search === "minimax"
         ? "Positions per move"
-        : "Playouts per move";
+        : "Simulations per move";
 
   return (
     <div className="grid gap-4">
@@ -260,14 +260,14 @@ function OpponentFields({
               />
             ))}
           </div>
-          {net === null ? null : (
-            <NetSelect
-              net={net}
-              onChange={(chosen) => {
-                onChange({ ...opponent, net: chosen });
-              }}
-            />
-          )}
+          <NetSelect
+            key={opponent.search}
+            search={opponent.search}
+            net={net}
+            onChange={(chosen) => {
+              onChange({ ...opponent, net: chosen });
+            }}
+          />
         </div>
         <p className={HINT}>{describeSearch(opponent.search)}</p>
       </div>

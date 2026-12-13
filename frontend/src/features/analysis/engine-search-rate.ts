@@ -24,7 +24,7 @@ const SEARCH_START: RateOrigin = { nodes: 0, elapsedMs: 0 };
 
 /**
  * Where to count a search's throughput from, given its first report. Minimax
- * counts from the start. MCTS's nodes include the playouts it carried over
+ * counts from the start. MCTS's nodes include the simulations it carried over
  * from the search before, which its first report already holds, so it counts
  * from there.
  */

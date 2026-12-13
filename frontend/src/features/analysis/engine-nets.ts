@@ -1,15 +1,24 @@
 /**
- * The nets minimax can judge positions with: those the engine package ships,
- * from its manifest, `nets`, strongest first, and last, the weakest, no net
- * at all. The engine has one net built in, which needs no download; any other
- * is a file of the package, fetched when an engine is created with it. MCTS
- * reads no net.
+ * The nets each search can judge positions with: those the engine package
+ * ships, from its manifests, `nets` for minimax and `mctsNets` for MCTS (since
+ * 0.17.0), strongest first, and last, the weakest, no net at all. Each search
+ * has one net built in, which needs no download; any other is a file of the
+ * package, fetched when an engine is created with it.
  *
- * A net the manifest lists is offered once its file is named below, so the
+ * A net a manifest lists is offered once its file is named below, so the
  * bundler includes it: a release that adds one fails the tests until it is.
  */
 
-import { nets, supportedEvaluators, type Evaluator, type PackagedNet } from "@poe2/engine-wasm";
+import {
+  mctsNets,
+  nets,
+  supportedEvaluators,
+  supportedMctsEvaluators,
+  type Evaluator,
+  type MctsEvaluator,
+  type PackagedNet,
+  type Search,
+} from "@poe2/engine-wasm";
 import run1G000Url from "@poe2/engine-wasm/nets/run1-g000.poe2net?url";
 import run1G001Url from "@poe2/engine-wasm/nets/run1-g001.poe2net?url";
 import run1G002Url from "@poe2/engine-wasm/nets/run1-g002.poe2net?url";
@@ -20,24 +29,28 @@ export interface EngineNet {
   /** What a choice of it shows: the name, or "No net". */
   readonly label: string;
   /**
-   * How minimax judges where a line ends, as `engine.info.evaluator` reports
-   * it: with a net, `"pattern-gain"`, or without, `"two-ply-closure"`.
+   * How the search judges a position, as `engine.info.evaluator` reports it:
+   * minimax with a net `"pattern-gain"`, without `"two-ply-closure"`, and
+   * MCTS with a net `"policy-value"`, without `"random-playouts"`.
    */
-  readonly evaluator: Evaluator;
+  readonly evaluator: Evaluator | MctsEvaluator;
   /**
    * The SHA-256 of the net's file, as `engine.info.net.sha256` reports it;
    * null for no net.
    */
   readonly sha256: string | null;
-  /** Where the net's file is fetched from; null for the net built into the engine. */
+  /** Where the net's file is fetched from; null for a net built into the engine, and for no net. */
   readonly url: string | null;
-  /** How strong it is, said where a net is chosen and nowhere else. */
+  /** How strong it is, said where a net is chosen in the engine settings. */
   readonly strength: string;
 }
 
+/** The nets offered for one search, strongest first; there is always one. */
+export type SearchNets = readonly [EngineNet, ...EngineNet[]];
+
 /**
  * Where the browser fetches each net's file, by the manifest's `file`. The
- * built-in net's is left out: an engine given no net has it already.
+ * built-in nets' are left out: an engine given no net has its search's.
  */
 const NET_FILES: Readonly<Record<string, string>> = {
   "./nets/run1-g002.poe2net": run1G002Url,
@@ -45,22 +58,32 @@ const NET_FILES: Readonly<Record<string, string>> = {
   "./nets/run1-g000.poe2net": run1G000Url,
 };
 
+/** What a gate was won against, when it was no net: the engine before nets, or random playouts. */
+const NETLESS: Readonly<Record<string, string>> = {
+  "v0.1": "the v0.1 engine, which had no net,",
+  playouts: "random playouts",
+};
+
 /**
- * The gate the net won, against the net below it or, for the first net, the
- * engine before nets. Scores from different opening books cannot be compared,
- * so each names its own.
+ * The gate the net won, against the net below it or, for a search's first
+ * net, that search without one. Scores from different opening books cannot
+ * be compared, so each names its own.
  */
-function gateLine({ gate }: PackagedNet): string | null {
+function gateLine(manifest: readonly PackagedNet[], { gate }: PackagedNet): string | null {
   if (gate === null) {
     return null;
   }
-  const against = nets.some((net) => net.name === gate.against)
+  const against = manifest.some((net) => net.name === gate.against)
     ? gate.against
-    : `the ${gate.against} engine, which had no net,`;
+    : (NETLESS[gate.against] ?? `the ${gate.against} engine`);
   return `Scored ${String(gate.scorePercent)}% against ${against} over ${String(gate.games)} games, from the ${gate.book} openings.`;
 }
 
-function strengthOf(net: PackagedNet, strongest: boolean): string {
+function strengthOf(
+  manifest: readonly PackagedNet[],
+  net: PackagedNet,
+  strongest: boolean,
+): string {
   const standing =
     strongest && net.builtIn
       ? "The strongest net, built into the engine."
@@ -69,67 +92,88 @@ function strengthOf(net: PackagedNet, strongest: boolean): string {
         : net.builtIn
           ? "Built into the engine."
           : null;
-  return [standing, gateLine(net)].filter((line) => line !== null).join(" ");
+  return [standing, gateLine(manifest, net)].filter((line) => line !== null).join(" ");
 }
 
-function offered(net: PackagedNet, index: number): EngineNet | null {
-  const url = net.builtIn ? null : (NET_FILES[net.file ?? ""] ?? null);
-  if (!net.builtIn && url === null) {
-    return null;
-  }
-  return {
-    name: net.name,
-    label: net.name,
-    evaluator: "pattern-gain",
-    sha256: net.sha256,
-    url,
-    strength: strengthOf(net, index === 0),
-  };
-}
-
-/** The choice of no net, saved by this name. */
+/** The choice of no net, saved by this name for either search. */
 export const NO_NET = "none";
 
-/**
- * No net: minimax judging where each line ends by the exact result of the
- * next two placements, scored by the board alone, as the engine before nets
- * (v0.1) did, though its search has changed since. Every net beat it.
- */
-const NO_NET_CHOICE: EngineNet = {
-  name: NO_NET,
-  label: "No net",
-  evaluator: "two-ply-closure",
-  sha256: null,
-  url: null,
-  strength:
-    "Judges each line's end by the next two placements, scored by the board alone, as the engine did before nets. Weaker than every net.",
+const NO_NET_CHOICES: Readonly<Record<Search, EngineNet>> = {
+  // As the engine before nets (v0.1) judged, though its search has changed since.
+  minimax: {
+    name: NO_NET,
+    label: "No net",
+    evaluator: "two-ply-closure",
+    sha256: null,
+    url: null,
+    strength:
+      "Judges each line's end by the next two placements, scored by the board alone, as the engine did before nets. Weaker than every net.",
+  },
+  // MCTS as it was through the engine's 0.16.0.
+  mcts: {
+    name: NO_NET,
+    label: "No net",
+    evaluator: "random-playouts",
+    sha256: null,
+    url: null,
+    strength:
+      "Plays each line out as a game of random moves instead, as MCTS did before its nets. Weaker than every net.",
+  },
 };
 
 /**
- * The nets the package ships that can be offered, strongest first, and last
- * no net, when the engine has its evaluator.
+ * The nets of one manifest that can be offered, strongest first, and last no
+ * net, when the engine has its evaluator.
  */
-function offeredNets(): readonly [EngineNet, ...EngineNet[]] {
+function offeredNets(
+  manifest: readonly PackagedNet[],
+  evaluator: Evaluator | MctsEvaluator,
+  noNet: EngineNet,
+  supported: readonly string[],
+): SearchNets {
   const [first, ...rest] = [
-    ...nets.flatMap((net, index) => offered(net, index) ?? []),
-    ...(supportedEvaluators.includes(NO_NET_CHOICE.evaluator) ? [NO_NET_CHOICE] : []),
+    ...manifest.flatMap((net, index): EngineNet[] => {
+      const url = net.builtIn ? null : (NET_FILES[net.file ?? ""] ?? null);
+      if (!net.builtIn && url === null) {
+        return [];
+      }
+      const strength = strengthOf(manifest, net, index === 0);
+      return [{ name: net.name, label: net.name, evaluator, sha256: net.sha256, url, strength }];
+    }),
+    ...(supported.includes(noNet.evaluator) ? [noNet] : []),
   ];
   if (first === undefined) {
-    throw new Error("The engine package offers no net minimax can use.");
+    throw new Error("The engine package offers no net for a search.");
   }
   return [first, ...rest];
 }
 
-export const ENGINE_NETS: readonly [EngineNet, ...EngineNet[]] = offeredNets();
+/** Each search's nets, strongest first, then no net. */
+export const SEARCH_NETS: Readonly<Record<Search, SearchNets>> = {
+  minimax: offeredNets(nets, "pattern-gain", NO_NET_CHOICES.minimax, supportedEvaluators),
+  mcts: offeredNets(mctsNets, "policy-value", NO_NET_CHOICES.mcts, supportedMctsEvaluators),
+};
 
-/** The strongest net, which minimax plays and analyzes with until another is chosen. */
-export const DEFAULT_NET: string = ENGINE_NETS[0].name;
+/** Minimax's nets. */
+export const ENGINE_NETS: SearchNets = SEARCH_NETS.minimax;
 
-export function isEngineNet(value: unknown): value is string {
-  return ENGINE_NETS.some((net) => net.name === value);
+/** Minimax's strongest net, which it plays and analyzes with until another is chosen. */
+export const DEFAULT_NET: string = SEARCH_NETS.minimax[0].name;
+
+/** MCTS's strongest net, which it plays and analyzes with until another is chosen. */
+export const DEFAULT_MCTS_NET: string = SEARCH_NETS.mcts[0].name;
+
+/** The strongest net of `search`, its default. */
+export function defaultNet(search: Search): string {
+  return SEARCH_NETS[search][0].name;
 }
 
-/** The net called `name`, or the strongest for a name not offered, or none given. */
-export function engineNet(name: string | undefined): EngineNet {
-  return ENGINE_NETS.find((net) => net.name === name) ?? ENGINE_NETS[0];
+export function isEngineNet(value: unknown, search: Search = "minimax"): value is string {
+  return SEARCH_NETS[search].some((net) => net.name === value);
+}
+
+/** The net of `search` called `name`, or its strongest for a name not offered, or none given. */
+export function engineNet(name: string | undefined, search: Search = "minimax"): EngineNet {
+  const offered = SEARCH_NETS[search];
+  return offered.find((net) => net.name === name) ?? offered[0];
 }

@@ -7,7 +7,13 @@ import {
   type PointerEvent,
 } from "react";
 
-import { formatSquare, type Game, type Player, type Square } from "@poe2/rules";
+import {
+  formatSquare,
+  PLAYER_TWO_HANDICAP_HALF_POINTS,
+  type Game,
+  type Player,
+  type Square,
+} from "@poe2/rules";
 
 import {
   engineEvaluationToneClass,
@@ -16,6 +22,7 @@ import {
   formatShare,
   winDrawLoss,
 } from "../../board/engine-evaluation.ts";
+import { formatHalfPoints } from "../../board/half-points.ts";
 import { NOTE } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
 import { EngineAnalysisCard, type EngineAnalysisCardControls } from "./engine-analysis-card.tsx";
@@ -161,6 +168,7 @@ export function EngineReport({
   }, [hovered]);
 
   const previewable = rootGame !== undefined;
+  const learnedHandicap = rootGame === undefined ? null : learnedHandicapNote(report, rootGame);
   const show = (rank: number, index: number, anchor: HTMLElement): void => {
     setHovered({ rank, index, anchor });
   };
@@ -203,7 +211,7 @@ export function EngineReport({
             <Chip>
               depth <span className="num ml-1">{report.completedDepth}</span>
               {report.selectiveDepth === undefined ? null : (
-                // MCTS's depth is its playouts' average; the deepest follows it.
+                // MCTS's depth is its simulations' average; the deepest follows it.
                 <span className="num text-ink-3">
                   <span aria-hidden="true">/</span>
                   <span className="sr-only">, deepest </span>
@@ -213,7 +221,7 @@ export function EngineReport({
             </Chip>
             <Chip>
               <span className="num">{formatNodes(report.nodes)}</span>&nbsp;
-              {mcts ? "playouts" : "nodes"}
+              {mcts ? "sims" : "nodes"}
             </Chip>
           </>
         )}
@@ -222,10 +230,14 @@ export function EngineReport({
             <span className="num">
               {nodesPerSecond === null ? "—" : formatNodesPerSecond(nodesPerSecond)}
             </span>
-            &nbsp;{mcts ? "playouts/s" : "nodes/s"}
+            &nbsp;{mcts ? "sims/s" : "nodes/s"}
           </Chip>
         )}
       </div>
+
+      {learnedHandicap === null ? null : (
+        <p className="mt-3 text-xs leading-relaxed text-ink-3">{learnedHandicap}</p>
+      )}
 
       <div className="mt-4 border-t border-line pt-3">
         <div className="grid gap-2">
@@ -234,8 +246,8 @@ export function EngineReport({
             const loss = candidateLoss(report, line, rootPlayer);
             const lineStanding = valueOf(line);
             const standing = formatEngineValue(lineStanding, unit, viewer);
-            const playouts =
-              line.visits === undefined ? null : `${formatCompact(line.visits)} playouts`;
+            const simulations =
+              line.visits === undefined ? null : `${formatCompact(line.visits)} simulations`;
             const cost =
               line.rank === 1
                 ? "best line"
@@ -252,7 +264,7 @@ export function EngineReport({
                 <button
                   type="button"
                   aria-pressed={selectedLine}
-                  aria-label={`${label}, ${mcts ? "win rate" : "evaluation"} ${standing} for Player ${String(viewer)}${playouts === null ? "" : `, ${playouts}`}, principal variation ${principalVariationLabel}, ${cost}`}
+                  aria-label={`${label}, ${mcts ? "win rate" : "evaluation"} ${standing} for Player ${String(viewer)}${simulations === null ? "" : `, ${simulations}`}, principal variation ${principalVariationLabel}, ${cost}`}
                   onClick={() => {
                     onSelectLine?.(line.rank);
                   }}
@@ -405,7 +417,7 @@ function moveFocusWithArrows(event: KeyboardEvent<HTMLButtonElement>): void {
 /** A line with no reported continuation still has its first move. */
 /**
  * The viewer's wins, draws and losses, under the chance to win when a
- * whole-point handicap lets playouts draw; that chance counts a draw half.
+ * whole-point handicap lets simulations draw; that chance counts a draw half.
  */
 function DrawShares({
   winRate,
@@ -437,4 +449,20 @@ const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumFracti
 /** "12K", "1.2M". */
 function formatCompact(count: number): string {
   return COMPACT.format(count);
+}
+
+/**
+ * MCTS's net learned from games with the usual handicap, so under another its
+ * win rates are rough early in the game and right only late in it. A report
+ * from the net has win rates and no margin.
+ */
+function learnedHandicapNote(report: EngineAnalysisReport, game: Game): string | null {
+  if (
+    report.winRate === undefined ||
+    report.evaluationHalfPoints !== null ||
+    game.variant.handicapHalfPoints === PLAYER_TWO_HANDICAP_HALF_POINTS
+  ) {
+    return null;
+  }
+  return `MCTS's net learned with a ${formatHalfPoints(PLAYER_TWO_HANDICAP_HALF_POINTS)}-point handicap, so its win rates under this one are rough until late in the game.`;
 }

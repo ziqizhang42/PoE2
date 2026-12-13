@@ -20,7 +20,7 @@ describe("engine search rate", () => {
     const minimax = engineSuccess("d4", 3, { nodes: 10_000 });
     expect(rateOrigin(minimax, 250)).toStrictEqual({ nodes: 0, elapsedMs: 0 });
 
-    // An MCTS search carrying 500,000 playouts over from the search before.
+    // An MCTS search carrying 500,000 simulations over from the search before.
     const mcts = engineSuccess("d4", 3, { nodes: 500_001 });
     const reused = { ...mcts, lines: [{ ...mcts.lines[0]!, winRate: 0.6, visits: 400_000 }] };
     const origin = rateOrigin(reused, 2);

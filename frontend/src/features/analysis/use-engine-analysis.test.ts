@@ -20,7 +20,7 @@ function square(notation: string): Square {
 describe("useEngineAnalysis", () => {
   afterEach(clearEngineAnalysisCache);
 
-  it("counts an MCTS search's rate without the playouts it carried over", () => {
+  it("counts an MCTS search's rate without the simulations it carried over", () => {
     const client = new FakeEngineClient();
     const { result } = renderHook(() =>
       useEngineAnalysis(STANDARD_VARIANT, [square("d4")], client),
@@ -33,7 +33,7 @@ describe("useEngineAnalysis", () => {
     act(() => {
       result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 5_000 } });
       client.searches[0]?.callbacks.onStarted();
-      // The tree of the search before already held 400,000 playouts.
+      // The tree of the search before already held 400,000 simulations.
       client.searches[0]?.callbacks.onProgress(mcts(400_001), 1);
     });
     expect(result.current.state).toMatchObject({ status: "analyzing", nodesPerSecond: null });
@@ -317,7 +317,7 @@ describe("useEngineAnalysis", () => {
 });
 
 function evaluationsOf(
-  reports: readonly ({ readonly evaluationHalfPoints: number } | null)[],
+  reports: readonly ({ readonly evaluationHalfPoints: number | null } | null)[],
 ): readonly (number | null)[] {
   return reports.map((report) => report?.evaluationHalfPoints ?? null);
 }

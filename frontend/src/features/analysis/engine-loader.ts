@@ -82,11 +82,10 @@ export async function loadEngine(
     return { engine, loaded: describe(engine, null) };
   }
 
-  // Minimax is the package's default, so only MCTS is named; it reads no net.
-  const mcts = options.search === "mcts";
-  const net = mcts ? null : engineNet(options.net);
-  const netFile =
-    net === null || net.url === null ? null : await downloadNet(net.name, net.url, fetchNet);
+  // Minimax is the package's default, so only MCTS is named.
+  const search = options.search ?? "minimax";
+  const net = engineNet(options.net, search);
+  const netFile = net.url === null ? null : await downloadNet(net.name, net.url, fetchNet);
   const sevenBySeven = async (threads: number, hashMb: HashMb) => {
     const engine = await create({
       wasmUrl: files.wasmUrl,
@@ -94,10 +93,10 @@ export async function loadEngine(
       boardSizes: [7],
       threads,
       hashMb,
-      ...(mcts ? { search: "mcts" as const } : {}),
+      ...(search === "mcts" ? { search } : {}),
       ...(netFile === null ? {} : { net: netFile }),
-      // The net's evaluator is the default, and MCTS takes none.
-      ...(net === null || net.evaluator === "pattern-gain" ? {} : { evaluator: net.evaluator }),
+      // A net judges by its search's default evaluator; no net names the one without.
+      ...(net.sha256 === null ? { evaluator: net.evaluator } : {}),
     });
     return checkedNet(engine, net);
   };
@@ -129,10 +128,7 @@ async function downloadNet(name: string, url: string, fetchNet: FetchNet): Promi
  * names its built-in net, though it reads none, so only the evaluator is
  * checked then.
  */
-function checkedNet(engine: Engine, net: EngineNet | null): Engine {
-  if (net === null) {
-    return engine;
-  }
+function checkedNet(engine: Engine, net: EngineNet): Engine {
   const refusal =
     engine.info.evaluator !== net.evaluator
       ? "wrong_evaluator"

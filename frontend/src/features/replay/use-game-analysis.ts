@@ -47,7 +47,7 @@ export interface GameAnalysisInput {
    * analysis again, because its values do not compare with the last one's.
    */
   readonly search?: Search;
-  /** Minimax's net, which the engine is set up with too: another starts it again as well. */
+  /** The search's net, which the engine is set up with too: another starts it again as well. */
   readonly net?: string;
   readonly moves: readonly Square[];
   /** Exact terminal margin for a full board; null for resignation or timeout. */

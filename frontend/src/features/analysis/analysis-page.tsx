@@ -45,6 +45,7 @@ import {
   analysisLimit,
   engineUnit,
   positionAnalysisSettings,
+  searchNet,
   viewerAtPly,
   viewerOf,
 } from "./analysis-settings.ts";
@@ -114,6 +115,8 @@ function AnalysisRoom(props: {
   const analyzePosition = engine.analyze;
   const cancelAnalysis = engine.cancel;
   const { settings, saveSettings } = useEngineSettings();
+  // The net of the search in use; the other search's choice waits for it.
+  const activeNet = searchNet(settings);
   const livePositionSettings = useMemo(
     () =>
       positionAnalysisSettings(
@@ -122,12 +125,16 @@ function AnalysisRoom(props: {
           settings.liveAnalysisTimeMs,
           settings.liveAnalysisNodes,
         ),
-        { candidateCount: settings.candidateCount, search: settings.search, net: settings.net },
+        {
+          candidateCount: settings.candidateCount,
+          search: settings.search,
+          net: activeNet,
+        },
       ),
     [
       settings.candidateCount,
       settings.search,
-      settings.net,
+      activeNet,
       settings.liveAnalysisBy,
       settings.liveAnalysisTimeMs,
       settings.liveAnalysisNodes,

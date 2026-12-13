@@ -11,7 +11,7 @@ import tableUrl from "@poe2/engine-wasm/poe2-table-5x5.bin?url";
 
 import { engineIdentity } from "./analysis-settings.ts";
 import { loadEngine, NetUnavailableError } from "./engine-loader.ts";
-import { engineNet } from "./engine-nets.ts";
+import { engineNet, type EngineNet } from "./engine-nets.ts";
 import type { EngineWorkerCommand, EngineWorkerEvent } from "./engine-worker-protocol.ts";
 
 interface EngineWorkerScope {
@@ -54,7 +54,7 @@ async function analyze(command: EngineWorkerCommand): Promise<void> {
     workerScope.postMessage({
       type: "failure",
       requestId: command.requestId,
-      message: errorMessage(error, boardSize, engineNet(command.engine.net).name),
+      message: errorMessage(error, boardSize, engineNet(command.engine.net, command.engine.search)),
     });
   }
 }
@@ -98,7 +98,7 @@ function engineFor(boardSize: BoardSize, command: EngineWorkerCommand): Promise<
   return engine;
 }
 
-function errorMessage(error: unknown, boardSize: BoardSize, net: string): string {
+function errorMessage(error: unknown, boardSize: BoardSize, net: EngineNet): string {
   if (error instanceof EngineLoadError) {
     switch (error.code) {
       case "unsupported_browser":
@@ -118,11 +118,11 @@ function errorMessage(error: unknown, boardSize: BoardSize, net: string): string
       case "wrong_net":
         return `The file of the net ${error.net} holds another net, so the engine will not use it.`;
       case "wrong_evaluator":
-        return `The analysis engine would not judge positions as ${engineNet(error.net).label} asks. Choose another net in the engine settings.`;
+        return `The analysis engine would not judge positions as ${net.label} asks. Choose another net in the engine settings.`;
     }
   }
   if (error instanceof NetLoadError) {
-    return `The analysis engine cannot use the net ${net}: ${error.reason}.`;
+    return `The analysis engine cannot use the net ${net.name}: ${error.reason}.`;
   }
   if (error instanceof TableLoadError) {
     return error.code === "table_unavailable"

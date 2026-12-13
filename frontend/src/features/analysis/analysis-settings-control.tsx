@@ -31,6 +31,7 @@ import {
   HASH_SIZES_MB,
   isCandidateCount,
   MAX_ANALYSIS_TIME_MS,
+  searchNet,
   type AnalysisLimitKind,
   type AnalysisNodes,
   type AnalysisTimeMs,
@@ -99,7 +100,11 @@ export function AnalysisSettingsDialog({
         onSubmit={(event) => {
           event.preventDefault();
           // A net no longer offered is saved as the strongest, which the engine loads for it.
-          onSave({ ...draft, net: engineNet(draft.net).name });
+          onSave({
+            ...draft,
+            net: engineNet(draft.net, "minimax").name,
+            mctsNet: engineNet(draft.mctsNet, "mcts").name,
+          });
         }}
       >
         <p className="mb-1 text-xs font-medium tracking-wide text-pen-2-text uppercase">
@@ -138,27 +143,27 @@ export function AnalysisSettingsDialog({
               ))}
             </div>
           </section>
-          {/* MCTS reads no net. */}
-          {draft.search === "minimax" ? (
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
-              <div className="min-w-[12rem] flex-1 basis-0">
-                <h3 id={netTitleId} className="font-display text-sm font-semibold text-ink">
-                  Net
-                </h3>
-                <p id={netNoteId} className="mt-1 text-xs leading-relaxed text-ink-3">
-                  {engineNet(draft.net).strength}
-                </p>
-              </div>
-              <NetSelect
-                net={draft.net}
-                labelledBy={netTitleId}
-                describedBy={netNoteId}
-                onChange={(net) => {
-                  setDraft({ ...draft, net });
-                }}
-              />
-            </section>
-          ) : null}
+          {/* Each search has nets of its own, so the choice follows it. */}
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
+            <div className="min-w-[12rem] flex-1 basis-0">
+              <h3 id={netTitleId} className="font-display text-sm font-semibold text-ink">
+                Net
+              </h3>
+              <p id={netNoteId} className="mt-1 text-xs leading-relaxed text-ink-3">
+                {engineNet(searchNet(draft), draft.search).strength}
+              </p>
+            </div>
+            <NetSelect
+              key={draft.search}
+              search={draft.search}
+              net={searchNet(draft)}
+              labelledBy={netTitleId}
+              describedBy={netNoteId}
+              onChange={(net) => {
+                setDraft(draft.search === "mcts" ? { ...draft, mctsNet: net } : { ...draft, net });
+              }}
+            />
+          </section>
           <section className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
             <div>
               <h3 className="font-display text-sm font-semibold text-ink">Values for</h3>
@@ -322,7 +327,7 @@ const SEARCH_LABELS: Record<Search, string> = { minimax: "Minimax", mcts: "MCTS"
 const SEARCH_NOTES: Record<Search, string> = {
   minimax:
     "Looks ahead through every reply, judges where each line ends with a net, and values a move by the points it wins.",
-  mcts: "Plays random games on from each move and values it by how often they win.",
+  mcts: "Looks deepest at the likeliest moves and values a move by how often it wins.",
 };
 
 const PERSPECTIVE_LABELS: Record<ValuePerspective, string> = {
@@ -384,7 +389,7 @@ function AnalysisLimitSlider({
               type="radio"
               size="sm"
               name={kindName}
-              label={choice === "time" ? "Time" : search === "mcts" ? "Playouts" : "Nodes"}
+              label={choice === "time" ? "Time" : search === "mcts" ? "Simulations" : "Nodes"}
               checked={kind === choice}
               onChange={() => {
                 onKindChange(choice);

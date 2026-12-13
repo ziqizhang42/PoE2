@@ -5,7 +5,7 @@ import { UNTIMED } from "@poe2/protocol";
 import { parseSquare, STANDARD_VARIANT, type Variant } from "@poe2/rules";
 
 import type { EngineSearchCallbacks } from "../analysis/browser-engine-client.ts";
-import { DEFAULT_NET } from "../analysis/engine-nets.ts";
+import { DEFAULT_MCTS_NET, DEFAULT_NET } from "../analysis/engine-nets.ts";
 import { engineSuccess, TEST_ENGINE_API_VERSION, TEST_ENGINE_VERSION } from "../../test/engine.ts";
 import { playBotGameMove, startBotGame, type BotGame } from "./bot-game.ts";
 import { botMoveRequest, requestBotMove, type BotEngineClient } from "./bot-engine.ts";
@@ -89,7 +89,13 @@ describe("asking the engine for the bot's move", () => {
       onFailure: vi.fn(),
     });
 
-    expect(engine.configure).toHaveBeenCalledWith({ threads: 1, hashMb: 64, search: "mcts" });
+    // A game saved before MCTS had nets plays its strongest.
+    expect(engine.configure).toHaveBeenCalledWith({
+      threads: 1,
+      hashMb: 64,
+      search: "mcts",
+      net: DEFAULT_MCTS_NET,
+    });
   });
 
   it("gives minimax its net, and a game saved before nets could be chosen the strongest", () => {

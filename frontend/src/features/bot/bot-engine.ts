@@ -2,7 +2,7 @@
  * The bot's moves come from its own engine, apart from the analysis engine, so
  * the analysis settings never change how it plays. It searches on one thread
  * with the default table, and keeps what it searched from one move to the
- * next: minimax its table, and MCTS its tree, whose playouts below the new
+ * next: minimax its table, and MCTS its tree, whose simulations below the new
  * position count towards the node limit.
  */
 
@@ -25,8 +25,7 @@ const SOLVED_SEARCH_TIME_MS = 1;
 export type BotEngineClient = Pick<BrowserEngineClient, "analyze" | "configure" | "dispose">;
 
 export function botEngineOptions(opponent: BotOpponent): EngineOptions {
-  const net = opponentNet(opponent);
-  return { threads: 1, hashMb: 64, search: opponent.search, ...(net === null ? {} : { net }) };
+  return { threads: 1, hashMb: 64, search: opponent.search, net: opponentNet(opponent) };
 }
 
 /** The search for the bot's next move in `game`. */
