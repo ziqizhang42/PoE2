@@ -139,6 +139,21 @@ describe("playing the bot", () => {
     expect(screen.queryByRole("radiogroup", { name: "Net" })).not.toBeInTheDocument();
   });
 
+  it("writes the handicap's half again when the settings change how, though the page reads no settings", async () => {
+    await openSetup(runtime());
+    const handicap = screen.getByRole("slider", { name: "Player 2's handicap" });
+    expect(screen.getByText("5½ points")).toBeVisible();
+
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await userEvent.click(screen.getByRole("radio", { name: "5.5" }));
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    expect(screen.getByText("5.5 points")).toBeVisible();
+    expect(handicap).toHaveAttribute("aria-valuetext", "5.5 points, the usual handicap");
+    // The same slider, so the page was written again rather than built anew.
+    expect(screen.getByRole("slider", { name: "Player 2's handicap" })).toBe(handicap);
+  });
+
   it("answers your move with the engine's, searched to the node limit alone", async () => {
     const app = runtime();
     await openSetup(app);

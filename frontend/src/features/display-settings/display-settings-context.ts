@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 
+import type { HalfPointStyle } from "../../board/half-points.ts";
 import type { DisplaySettings } from "./display-settings.ts";
 
 export interface DisplaySettingsControl {
@@ -19,4 +20,13 @@ export function useDisplaySettings(): DisplaySettingsControl {
   }
 
   return control;
+}
+
+/**
+ * How half points are written. Points are written by plain functions rather
+ * than hooks, so a component that reads this renders everything below it
+ * again when the style changes; `App` does, for the whole app.
+ */
+export function useHalfPointStyle(): HalfPointStyle {
+  return useDisplaySettings().settings.halfPoints;
 }

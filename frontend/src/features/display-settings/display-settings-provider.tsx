@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 
+import { setHalfPointStyle } from "../../board/half-points.ts";
 import { DisplaySettingsContext, type DisplaySettingsControl } from "./display-settings-context.ts";
 import {
   browserDisplaySettingsStorage,
@@ -30,6 +31,10 @@ export function DisplaySettingsProvider({ children, storage }: DisplaySettingsPr
     }),
     [settings, settingsStorage],
   );
+
+  // Set as each render begins, before anything below writes a point; `App`
+  // reads the style too, so every page renders again when it changes.
+  setHalfPointStyle(settings.halfPoints);
 
   return <DisplaySettingsContext value={value}>{children}</DisplaySettingsContext>;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatGain, formatHalfPoints, formatPoints } from "./half-points.ts";
+import { formatGain, formatHalfPoints, formatPoints, setHalfPointStyle } from "./half-points.ts";
 
 describe("formatHalfPoints", () => {
   it("keeps the fraction rather than rounding it away", () => {
@@ -14,6 +14,23 @@ describe("formatHalfPoints", () => {
   it("writes a margin that is no whole number of half points to two places", () => {
     expect(formatHalfPoints(4.5)).toBe("2.25");
     expect(formatHalfPoints(-0.5)).toBe("0.25");
+  });
+
+  it("writes a half as a decimal once that style is chosen, and whole points as ever", () => {
+    setHalfPointStyle("decimal");
+
+    expect(formatHalfPoints(1)).toBe("0.5");
+    expect(formatHalfPoints(7)).toBe("3.5");
+    expect(formatHalfPoints(-7)).toBe("3.5");
+    expect(formatHalfPoints(2)).toBe("1");
+    expect(formatHalfPoints(0)).toBe("0");
+    expect(formatHalfPoints(4.5)).toBe("2.25");
+    expect(formatPoints(5.5)).toBe("5.5");
+    expect(formatGain(1.5)).toBe("1.5");
+    expect(formatGain(-0.5)).toBe("−0.5");
+
+    setHalfPointStyle("fraction");
+    expect(formatHalfPoints(7)).toBe("3½");
   });
 });
 

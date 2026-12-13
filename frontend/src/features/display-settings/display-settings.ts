@@ -4,6 +4,11 @@ import {
   type CandidateMarks,
 } from "../../board/engine-candidate.ts";
 import {
+  DEFAULT_HALF_POINT_STYLE,
+  HALF_POINT_STYLES,
+  type HalfPointStyle,
+} from "../../board/half-points.ts";
+import {
   DEFAULT_TIMELINE_LOOK,
   TIMELINE_CHARTS,
   type TimelineChart,
@@ -29,6 +34,8 @@ export interface DisplaySettings {
   readonly candidateMarks: CandidateMarks;
   /** Whether a ghost piece shows its line's evaluation instead of its rank. */
   readonly candidateEvaluations: boolean;
+  /** Whether half a point is written "5½" or "5.5". */
+  readonly halfPoints: HalfPointStyle;
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
@@ -39,6 +46,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   timelineGridlines: DEFAULT_TIMELINE_LOOK.gridlines,
   candidateMarks: DEFAULT_CANDIDATE_MARKS,
   candidateEvaluations: false,
+  halfPoints: DEFAULT_HALF_POINT_STYLE,
 };
 
 /** How the strips under the board draw, from these settings. */
@@ -67,6 +75,7 @@ function readSettings(value: unknown): DisplaySettings | null {
   const stored = value as Record<string, unknown>;
   const timelineChart = TIMELINE_CHARTS.find((chart) => chart === stored["timelineChart"]);
   const candidateMarks = CANDIDATE_MARKS.find((marks) => marks === stored["candidateMarks"]);
+  const halfPoints = HALF_POINT_STYLES.find((style) => style === stored["halfPoints"]);
   const switchAt = (key: keyof Switches): boolean => {
     const chosen = stored[key];
     return typeof chosen === "boolean" ? chosen : DEFAULT_DISPLAY_SETTINGS[key];
@@ -79,6 +88,7 @@ function readSettings(value: unknown): DisplaySettings | null {
     timelineGridlines: switchAt("timelineGridlines"),
     candidateMarks: candidateMarks ?? DEFAULT_DISPLAY_SETTINGS.candidateMarks,
     candidateEvaluations: switchAt("candidateEvaluations"),
+    halfPoints: halfPoints ?? DEFAULT_DISPLAY_SETTINGS.halfPoints,
   };
 }
 

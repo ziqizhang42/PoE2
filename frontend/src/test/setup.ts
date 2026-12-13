@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
+import { DEFAULT_HALF_POINT_STYLE, setHalfPointStyle } from "../board/half-points.ts";
 import { ENGINE_SETTINGS_STORAGE_KEY } from "../features/analysis/analysis-settings.ts";
 import { BOARD_MARKS_STORAGE_KEY } from "../features/board-marks/board-marks.ts";
 import { BOT_GAMES_STORAGE_KEY, BOT_SETUP_STORAGE_KEY } from "../features/bot/bot-game-storage.ts";
@@ -24,4 +25,5 @@ afterEach(() => {
   window.localStorage?.removeItem(BOT_GAMES_STORAGE_KEY);
   window.localStorage?.removeItem(BOT_SETUP_STORAGE_KEY);
   document.title = INITIAL_TITLE;
+  setHalfPointStyle(DEFAULT_HALF_POINT_STYLE);
 });

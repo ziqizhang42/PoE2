@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router";
 
 import { AuthPage } from "../features/auth/auth-page.tsx";
+import { useHalfPointStyle } from "../features/display-settings/display-settings-context.ts";
 import { LandingPage } from "../features/landing/landing-page.tsx";
 import { AppShell } from "../shell/app-shell.tsx";
 import { RequireSession } from "../shell/require-session.tsx";
@@ -29,6 +30,9 @@ import {
 
 /** Keep the landing and sign-in routes eager; defer the larger application screens. */
 export function App() {
+  // Every page renders again when half points change how they are written.
+  useHalfPointStyle();
+
   return (
     <Routes>
       <Route element={<AppShell />}>

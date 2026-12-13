@@ -1,3 +1,21 @@
+/** How a half point is written: "5½" as a fraction, or "5.5" as a decimal. */
+export type HalfPointStyle = "fraction" | "decimal";
+
+export const HALF_POINT_STYLES: readonly HalfPointStyle[] = ["fraction", "decimal"];
+
+export const DEFAULT_HALF_POINT_STYLE: HalfPointStyle = "fraction";
+
+let halfPointStyle: HalfPointStyle = DEFAULT_HALF_POINT_STYLE;
+
+/**
+ * Sets how every point written from now on shows a half. The display settings
+ * set it, and the app renders again from its root when it changes, so the
+ * points already on screen follow.
+ */
+export function setHalfPointStyle(style: HalfPointStyle): void {
+  halfPointStyle = style;
+}
+
 /**
  * Half points keep the handicap exact, so under the standard base a margin is
  * never a fraction of one. Under another base it can be any fraction, which is
@@ -10,15 +28,17 @@ export function formatHalfPoints(halfPoints: number): string {
   const whole = Math.floor(Math.abs(halfPoints) / 2);
   const half = Math.abs(halfPoints) % 2 === 1;
 
-  if (whole === 0) {
-    return half ? "½" : "0";
+  if (!half) {
+    return String(whole);
   }
-
-  return half ? `${whole}½` : String(whole);
+  if (halfPointStyle === "decimal") {
+    return `${String(whole)}.5`;
+  }
+  return whole === 0 ? "½" : `${String(whole)}½`;
 }
 
 /**
- * A score or lead in points, unsigned: "8" and "5½" as ever, and "7.39" or
+ * A score or lead in points, unsigned: "8" and "5½" (or "5.5") as ever, and "7.39" or
  * "2.25" under a base that makes fractions. One too small for two places,
  * but not nothing, is "<0.01".
  */

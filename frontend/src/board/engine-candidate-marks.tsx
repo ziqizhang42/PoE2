@@ -21,7 +21,7 @@ const CORNER =
 const GHOST =
   "engine-candidate-ghost num flex aspect-square w-[66%] items-center justify-center rounded-full leading-none font-bold";
 
-/** A rank is one digit; an evaluation, such as −12½, needs room for four. */
+/** A rank is one digit; an evaluation, such as −12½ or −12.5, needs room for four or five. */
 const GHOST_RANK = "text-sm text-ink sm:text-xl";
 const GHOST_EVALUATION = "text-[11px] tracking-tight sm:text-base";
 /** A win rate's two digits, with the playouts small beneath them. */

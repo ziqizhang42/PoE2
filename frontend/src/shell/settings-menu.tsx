@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { CANDIDATE_MARKS, type CandidateMarks } from "../board/engine-candidate.ts";
+import { HALF_POINT_STYLES, type HalfPointStyle } from "../board/half-points.ts";
 import { TIMELINE_CHARTS, type TimelineChart } from "../board/timeline-chart.ts";
 import { useBoardMarks } from "../features/board-marks/board-marks-context.ts";
 import { useDisplaySettings } from "../features/display-settings/display-settings-context.ts";
@@ -62,6 +63,11 @@ const CANDIDATE_MARK_LABELS: Record<CandidateMarks, string> = {
   ghost: "Ghost piece",
 };
 
+const HALF_POINT_LABELS: Record<HalfPointStyle, string> = {
+  fraction: "5½",
+  decimal: "5.5",
+};
+
 /** Each change takes effect at once and is kept in this browser. */
 function SettingsDialog({
   dialogId,
@@ -73,6 +79,7 @@ function SettingsDialog({
   const titleId = useId();
   const chartName = useId();
   const candidateName = useId();
+  const halfPointsName = useId();
   const { chosen: marks, setRunValues, setSquareGains } = useBoardMarks();
   const { settings, change } = useDisplaySettings();
 
@@ -103,6 +110,28 @@ function SettingsDialog({
               change({ largeBoard });
             }}
           />
+        </SettingsSection>
+
+        <SettingsSection title="Half points" note="How scores, leads and handicaps write a half.">
+          <div
+            role="radiogroup"
+            aria-label="Half points"
+            className="inline-flex gap-1 rounded-full border border-line bg-surface p-1"
+          >
+            {HALF_POINT_STYLES.map((halfPoints) => (
+              <ToggleChip
+                key={halfPoints}
+                type="radio"
+                size="sm"
+                name={halfPointsName}
+                label={HALF_POINT_LABELS[halfPoints]}
+                checked={settings.halfPoints === halfPoints}
+                onChange={() => {
+                  change({ halfPoints });
+                }}
+              />
+            ))}
+          </div>
         </SettingsSection>
 
         <SettingsSection title="Evaluation chart">
