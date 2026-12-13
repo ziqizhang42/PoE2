@@ -60,7 +60,7 @@ const NET_FILES: Readonly<Record<string, string>> = {
 
 /** What a gate was won against, when it was no net: the engine before nets, or random playouts. */
 const NETLESS: Readonly<Record<string, string>> = {
-  "v0.1": "the v0.1 engine, which had no net,",
+  "v0.1": "the netless v0.1 engine",
   playouts: "random playouts",
 };
 
@@ -76,7 +76,7 @@ function gateLine(manifest: readonly PackagedNet[], { gate }: PackagedNet): stri
   const against = manifest.some((net) => net.name === gate.against)
     ? gate.against
     : (NETLESS[gate.against] ?? `the ${gate.against} engine`);
-  return `Scored ${String(gate.scorePercent)}% against ${against} over ${String(gate.games)} games, from the ${gate.book} openings.`;
+  return `Scored ${String(gate.scorePercent)}% vs ${against} over ${String(gate.games)} ${gate.book} games.`;
 }
 
 function strengthOf(
@@ -86,11 +86,11 @@ function strengthOf(
 ): string {
   const standing =
     strongest && net.builtIn
-      ? "The strongest net, built into the engine."
+      ? "Strongest, built in."
       : strongest
-        ? "The strongest net."
+        ? "Strongest."
         : net.builtIn
-          ? "Built into the engine."
+          ? "Built in."
           : null;
   return [standing, gateLine(manifest, net)].filter((line) => line !== null).join(" ");
 }
@@ -106,8 +106,7 @@ const NO_NET_CHOICES: Readonly<Record<Search, EngineNet>> = {
     evaluator: "two-ply-closure",
     sha256: null,
     url: null,
-    strength:
-      "Judges each line's end by the next two placements, scored by the board alone, as the engine did before nets. Weaker than every net.",
+    strength: "Scores two placements past each line by the board alone, as before nets. Weakest.",
   },
   // MCTS as it was through the engine's 0.16.0.
   mcts: {
@@ -116,8 +115,7 @@ const NO_NET_CHOICES: Readonly<Record<Search, EngineNet>> = {
     evaluator: "random-playouts",
     sha256: null,
     url: null,
-    strength:
-      "Plays each line out as a game of random moves instead, as MCTS did before its nets. Weaker than every net.",
+    strength: "Plays each line out with random moves, as before nets. Weakest.",
   },
 };
 

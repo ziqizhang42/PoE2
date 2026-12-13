@@ -60,7 +60,7 @@ describe("ReplayAnalysisControls", () => {
     );
 
     expect(screen.getByText("1 of 3 positions analyzed.")).toBeInTheDocument();
-    expect(screen.getByRole("slider", { name: "Game analysis per move" })).toHaveValue("0");
+    expect(screen.getByRole("slider", { name: "Game analysis" })).toHaveValue("0");
     await userEvent.click(screen.getByRole("button", { name: "Cancel game analysis" }));
     expect(onCancel).toHaveBeenCalledOnce();
   });

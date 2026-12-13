@@ -23,23 +23,11 @@ describe("minimax's nets", () => {
       [
         "run2/g000",
         true,
-        "The strongest net, built into the engine. Scored 56.6% against run1/g002 over 334 games, from the holdout-v2 openings.",
+        "Strongest, built in. Scored 56.6% vs run1/g002 over 334 holdout-v2 games.",
       ],
-      [
-        "run1/g002",
-        false,
-        "Scored 52.8% against run1/g001 over 386 games, from the holdout openings.",
-      ],
-      [
-        "run1/g001",
-        false,
-        "Scored 66.2% against run1/g000 over 136 games, from the holdout openings.",
-      ],
-      [
-        "run1/g000",
-        false,
-        "Scored 91.7% against the v0.1 engine, which had no net, over 84 games, from the holdout openings.",
-      ],
+      ["run1/g002", false, "Scored 52.8% vs run1/g001 over 386 holdout games."],
+      ["run1/g001", false, "Scored 66.2% vs run1/g000 over 136 holdout games."],
+      ["run1/g000", false, "Scored 91.7% vs the netless v0.1 engine over 84 holdout games."],
     ]);
   });
 
@@ -59,8 +47,7 @@ describe("minimax's nets", () => {
       evaluator: "two-ply-closure",
       sha256: null,
       url: null,
-      strength:
-        "Judges each line's end by the next two placements, scored by the board alone, as the engine did before nets. Weaker than every net.",
+      strength: "Scores two placements past each line by the board alone, as before nets. Weakest.",
     });
     expect(engineNet(NO_NET).label).toBe("No net");
   });

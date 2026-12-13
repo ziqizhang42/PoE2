@@ -34,7 +34,7 @@ describe("AnalysisSettingsDialog", () => {
     const dialog = screen.getByRole("dialog", { name: "Engine settings" });
     const candidates = screen.getByRole("combobox", { name: "Candidate lines" });
     const live = screen.getByRole("slider", { name: "Live analysis" });
-    const game = screen.getByRole("slider", { name: "Game analysis per move" });
+    const game = screen.getByRole("slider", { name: "Game analysis" });
 
     expect(dialog.parentElement).toHaveClass("fixed", "place-items-center");
     expect(candidates).toHaveTextContent("1 line");
@@ -58,7 +58,7 @@ describe("AnalysisSettingsDialog", () => {
     );
 
     const live = screen.getByRole("slider", { name: "Live analysis" });
-    const game = screen.getByRole("slider", { name: "Game analysis per move" });
+    const game = screen.getByRole("slider", { name: "Game analysis" });
     await chooseOption(screen.getByRole("combobox", { name: "Candidate lines" }), "5 lines");
     fireEvent.change(live, { target: { value: String(ANALYSIS_TIME_CHOICES.length - 1) } });
     fireEvent.change(game, { target: { value: "4" } });
@@ -87,7 +87,7 @@ describe("AnalysisSettingsDialog", () => {
     );
 
     const liveLimit = screen.getByRole("radiogroup", { name: "Live analysis limit" });
-    expect(screen.getByRole("radiogroup", { name: "Game analysis per move limit" })).toBeVisible();
+    expect(screen.getByRole("radiogroup", { name: "Game analysis limit" })).toBeVisible();
     expect(screen.getAllByRole("radio", { name: "Time" })[0]).toBeChecked();
     expect(screen.queryByText("Searches on one thread.")).not.toBeInTheDocument();
 
@@ -106,7 +106,7 @@ describe("AnalysisSettingsDialog", () => {
     expect(live).toHaveAttribute("aria-valuetext", "30 million nodes");
 
     await userEvent.click(screen.getAllByRole("radio", { name: "Nodes" })[1]!);
-    expect(screen.getByRole("slider", { name: "Game analysis per move" })).toHaveAttribute(
+    expect(screen.getByRole("slider", { name: "Game analysis" })).toHaveAttribute(
       "aria-valuetext",
       "1 million nodes per move",
     );
@@ -148,7 +148,7 @@ describe("AnalysisSettingsDialog", () => {
       "1 million simulations",
     );
     // MCTS searches on the threads too, and sets aside a little more for its tree.
-    expect(screen.getByText(/More threads search 7×7 faster/u)).toBeInTheDocument();
+    expect(screen.getByText("Speeds up 7×7.")).toBeInTheDocument();
     expect(screen.getByText(/81 MB in total/u)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -171,19 +171,19 @@ describe("AnalysisSettingsDialog", () => {
     );
 
     expect(screen.getByRole("radiogroup", { name: "Search" })).toHaveAccessibleDescription(
-      /^Looks ahead through every reply/u,
+      "Reads every reply. Values moves in points.",
     );
     const nets = screen.getByRole("combobox", { name: "Net" });
     // A saved net no longer offered shows as the strongest, which the engine loads for it.
     expect(nets).toHaveTextContent(DEFAULT_NET);
-    expect(nets).toHaveAccessibleDescription(/^The strongest net, built into the engine\./u);
+    expect(nets).toHaveAccessibleDescription(/^Strongest, built in\./u);
     await chooseOption(nets, "run1/g000");
     expect(nets).toHaveAccessibleDescription(
-      "Scored 91.7% against the v0.1 engine, which had no net, over 84 games, from the holdout openings.",
+      "Scored 91.7% vs the netless v0.1 engine over 84 holdout games.",
     );
     // Last, the weakest: no net at all.
     await chooseOption(nets, "No net");
-    expect(nets).toHaveAccessibleDescription(/^Judges each line's end by the next two placements/u);
+    expect(nets).toHaveAccessibleDescription(/^Scores two placements past each line/u);
     await chooseOption(nets, DEFAULT_NET);
 
     await chooseOption(nets, "run1/g001");
@@ -191,16 +191,16 @@ describe("AnalysisSettingsDialog", () => {
     // MCTS has nets of its own: its strongest, built in, and no net, its random playouts.
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
     expect(screen.getByRole("radiogroup", { name: "Search" })).toHaveAccessibleDescription(
-      /^Looks deepest at the likeliest moves/u,
+      "Reads the likeliest moves deepest. Values moves by wins.",
     );
     const mctsNets = screen.getByRole("combobox", { name: "Net" });
     expect(mctsNets).toHaveTextContent(DEFAULT_MCTS_NET);
     expect(optionNames(mctsNets)).toEqual([DEFAULT_MCTS_NET, "No net"]);
     expect(mctsNets).toHaveAccessibleDescription(
-      "The strongest net, built into the engine. Scored 75% against random playouts over 108 games, from the holdout-v2 openings.",
+      "Strongest, built in. Scored 75% vs random playouts over 108 holdout-v2 games.",
     );
     await chooseOption(mctsNets, "No net");
-    expect(mctsNets).toHaveAccessibleDescription(/^Plays each line out as a game of random moves/u);
+    expect(mctsNets).toHaveAccessibleDescription(/^Plays each line out with random moves/u);
 
     // Back on minimax its own choice is still there.
     await userEvent.click(screen.getByRole("radio", { name: "Minimax" }));
@@ -226,13 +226,10 @@ describe("AnalysisSettingsDialog", () => {
 
     const values = screen.getByRole("radiogroup", { name: "Values for" });
     expect(within(values).getByRole("radio", { name: "Player 1" })).toBeChecked();
-    expect(values).toHaveAccessibleDescription("Numbers are Player 1's lead or chance to win.");
 
     await userEvent.click(within(values).getByRole("radio", { name: "Side to move" }));
 
-    expect(values).toHaveAccessibleDescription(
-      "Numbers are the lead or chance to win of the player about to move.",
-    );
+    expect(within(values).getByRole("radio", { name: "Side to move" })).toBeChecked();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({ ...DEFAULT_ENGINE_SETTINGS, perspective: "sideToMove" });
   });
@@ -272,7 +269,7 @@ describe("AnalysisSettingsDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(onSave).toHaveBeenCalledWith({ ...DEFAULT_ENGINE_SETTINGS, threads: 4, hashMb: 256 });
-    expect(screen.queryByText(/The engine is running/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Running on/u)).not.toBeInTheDocument();
   });
 
   it("shows saved threads beyond what this page allows as its most", () => {
@@ -345,9 +342,7 @@ describe("AnalysisSettingsDialog", () => {
         engine={engineThatGot({ threads: 4, hashMb: 64, maxThreads: 8, fallback: null })}
       />,
     );
-    expect(
-      screen.getByText("The engine is running on 4 threads with a 64 MB table."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Running on 4 threads with a 64 MB table.")).toBeInTheDocument();
 
     rerender(
       <AnalysisSettingsDialog
@@ -365,7 +360,7 @@ describe("AnalysisSettingsDialog", () => {
     );
     expect(
       screen.getByText(
-        "The browser wouldn't start more threads, so the engine is running on 1 thread with a 64 MB table.",
+        "The browser wouldn't start more threads. Running on 1 thread with a 64 MB table.",
       ),
     ).toBeInTheDocument();
   });

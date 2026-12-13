@@ -3,8 +3,8 @@ import { useId, type CSSProperties, type ReactNode } from "react";
 /**
  * A labelled slider over a fixed list of stops, showing the chosen one beside
  * its label. `control`, such as a choice of what the slider counts, sits
- * under the label, and `footer` under the slider. `accent` colours the fill
- * and thumb, and `halo` rings the thumb in it.
+ * beside the chosen stop, and `footer` under the slider. `accent` colours the
+ * fill and thumb, and `halo` rings the thumb in it.
  */
 export function StepSlider({
   label,
@@ -43,18 +43,21 @@ export function StepSlider({
 
   return (
     <section className="rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
-      <div className="flex items-baseline justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <label htmlFor={inputId} className="font-display text-sm font-semibold text-ink">
           {label}
         </label>
-        <output
-          htmlFor={inputId}
-          className="num shrink-0 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink"
-        >
-          {visibleValue}
-        </output>
+        {/* The control and the value wrap under the label together. */}
+        <div className="flex shrink-0 items-center gap-2">
+          {control}
+          <output
+            htmlFor={inputId}
+            className="num shrink-0 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink"
+          >
+            {visibleValue}
+          </output>
+        </div>
       </div>
-      {control === undefined ? null : <div className="mt-2">{control}</div>}
       {note === undefined ? null : (
         <p id={noteId} className="mt-1 text-xs leading-relaxed text-ink-3">
           {note}

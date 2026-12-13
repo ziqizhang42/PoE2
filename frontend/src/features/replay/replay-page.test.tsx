@@ -431,9 +431,7 @@ describe("replay screen", () => {
       expect(candidates).toHaveTextContent("1 line");
       expect(optionNames(candidates)).toHaveLength(5);
       expect(within(dialog).getByRole("slider", { name: "Live analysis" })).toHaveValue("0");
-      expect(within(dialog).getByRole("slider", { name: "Game analysis per move" })).toHaveValue(
-        "0",
-      );
+      expect(within(dialog).getByRole("slider", { name: "Game analysis" })).toHaveValue("0");
     } finally {
       restoreWorker();
     }
@@ -446,7 +444,7 @@ describe("replay screen", () => {
     try {
       await openReplay();
       await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
-      fireEvent.change(screen.getByRole("slider", { name: "Game analysis per move" }), {
+      fireEvent.change(screen.getByRole("slider", { name: "Game analysis" }), {
         target: { value: "4" },
       });
       await userEvent.click(screen.getByRole("button", { name: "Save" }));

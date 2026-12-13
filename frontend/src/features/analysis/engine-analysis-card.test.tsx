@@ -64,6 +64,6 @@ describe("EngineAnalysisCard", () => {
     );
     expect(within(card).getByRole("dialog", { name: "Engine settings" })).toBeInTheDocument();
     expect(within(card).getByRole("slider", { name: "Live analysis" })).toHaveValue("0");
-    expect(within(card).getByRole("slider", { name: "Game analysis per move" })).toHaveValue("0");
+    expect(within(card).getByRole("slider", { name: "Game analysis" })).toHaveValue("0");
   });
 });

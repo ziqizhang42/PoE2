@@ -4,10 +4,16 @@ import {
   type Search,
   type ThreadSupport,
 } from "@poe2/engine-wasm";
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { Button } from "../../ui/button.tsx";
-import { ICON_BUTTON, ICON_BUTTON_IDLE } from "../../ui/classes.ts";
+import {
+  DIALOG_SECTION,
+  DIALOG_SECTION_NOTE,
+  DIALOG_SECTION_TITLE,
+  ICON_BUTTON,
+  ICON_BUTTON_IDLE,
+} from "../../ui/classes.ts";
 import { RestartIcon } from "../../ui/icons.tsx";
 import { Modal } from "../../ui/modal.tsx";
 import { Select } from "../../ui/select.tsx";
@@ -78,9 +84,7 @@ export function AnalysisSettingsDialog({
   const netTitleId = useId();
   const netNoteId = useId();
   const perspectiveName = useId();
-  const perspectiveNoteId = useId();
   const candidateId = useId();
-  const candidateDescriptionId = useId();
   const [draft, setDraft] = useState(settings);
   const [support] = useState(() => threadSupport ?? browserThreadSupport());
   const loaded = useSyncExternalStore(engine.subscribe, engine.loadedEngine);
@@ -90,7 +94,7 @@ export function AnalysisSettingsDialog({
   return (
     <Modal
       labelledBy={titleId}
-      width="medium"
+      width="wide"
       panelClassName="max-h-[calc(100dvh-2rem)] overflow-y-auto"
       onDismiss={onDismiss}
       {...(dialogId === undefined ? {} : { panelId: dialogId })}
@@ -114,140 +118,120 @@ export function AnalysisSettingsDialog({
           Engine settings
         </h2>
 
-        <div className="mt-6 grid gap-3">
-          <section className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
-            <div>
-              <h3 className="font-display text-sm font-semibold text-ink">Search</h3>
-              <p id={searchNoteId} className="mt-1 text-xs leading-relaxed text-ink-3">
-                {SEARCH_NOTES[draft.search]}
-              </p>
-            </div>
-            <div
-              role="radiogroup"
-              aria-label="Search"
-              aria-describedby={searchNoteId}
-              className="inline-flex shrink-0 gap-1 rounded-full border border-line bg-surface p-1"
+        {/* What is searched and shown beside how long it searches, and under
+            both what it runs on; one column on a narrow screen. */}
+        <div className="mt-5 grid gap-3 md:grid-cols-2">
+          <div className={`${DIALOG_SECTION} divide-y divide-line py-1 sm:py-1`}>
+            <SettingRow title="Search" noteId={searchNoteId} note={SEARCH_NOTES[draft.search]}>
+              <div
+                role="radiogroup"
+                aria-label="Search"
+                aria-describedby={searchNoteId}
+                className={CHIP_PILL}
+              >
+                {ANALYSIS_SEARCHES.map((search) => (
+                  <ToggleChip
+                    key={search}
+                    type="radio"
+                    size="sm"
+                    name={searchName}
+                    label={SEARCH_LABELS[search]}
+                    checked={draft.search === search}
+                    onChange={() => {
+                      setDraft({ ...draft, search });
+                    }}
+                  />
+                ))}
+              </div>
+            </SettingRow>
+            {/* Each search has nets of its own, so the choice follows it. */}
+            <SettingRow
+              title="Net"
+              titleId={netTitleId}
+              noteId={netNoteId}
+              note={engineNet(searchNet(draft), draft.search).strength}
             >
-              {ANALYSIS_SEARCHES.map((search) => (
-                <ToggleChip
-                  key={search}
-                  type="radio"
-                  size="sm"
-                  name={searchName}
-                  label={SEARCH_LABELS[search]}
-                  checked={draft.search === search}
-                  onChange={() => {
-                    setDraft({ ...draft, search });
-                  }}
-                />
-              ))}
-            </div>
-          </section>
-          {/* Each search has nets of its own, so the choice follows it. */}
-          <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
-            <div className="min-w-[12rem] flex-1 basis-0">
-              <h3 id={netTitleId} className="font-display text-sm font-semibold text-ink">
-                Net
-              </h3>
-              <p id={netNoteId} className="mt-1 text-xs leading-relaxed text-ink-3">
-                {engineNet(searchNet(draft), draft.search).strength}
-              </p>
-            </div>
-            <NetSelect
-              key={draft.search}
+              <NetSelect
+                key={draft.search}
+                search={draft.search}
+                net={searchNet(draft)}
+                labelledBy={netTitleId}
+                describedBy={netNoteId}
+                onChange={(net) => {
+                  setDraft(
+                    draft.search === "mcts" ? { ...draft, mctsNet: net } : { ...draft, net },
+                  );
+                }}
+              />
+            </SettingRow>
+            <SettingRow title="Values for">
+              <div role="radiogroup" aria-label="Values for" className={CHIP_PILL}>
+                {VALUE_PERSPECTIVES.map((perspective) => (
+                  <ToggleChip
+                    key={perspective}
+                    type="radio"
+                    size="sm"
+                    name={perspectiveName}
+                    label={PERSPECTIVE_LABELS[perspective]}
+                    checked={draft.perspective === perspective}
+                    onChange={() => {
+                      setDraft({ ...draft, perspective });
+                    }}
+                  />
+                ))}
+              </div>
+            </SettingRow>
+            <SettingRow title="Candidate lines" titleId={candidateId}>
+              <Select
+                value={String(draft.candidateCount)}
+                options={CANDIDATE_OPTIONS}
+                labelledBy={candidateId}
+                align="end"
+                onChange={(value) => {
+                  const candidateCount = Number(value);
+                  if (isCandidateCount(candidateCount)) {
+                    setDraft({ ...draft, candidateCount });
+                  }
+                }}
+              />
+            </SettingRow>
+          </div>
+          {/* The two limits share the search card's height, each centred in its half. */}
+          <div className="grid gap-3 md:grid-rows-2 [&>section]:flex [&>section]:flex-col [&>section]:justify-center">
+            <AnalysisLimitSlider
+              label="Live analysis"
               search={draft.search}
-              net={searchNet(draft)}
-              labelledBy={netTitleId}
-              describedBy={netNoteId}
-              onChange={(net) => {
-                setDraft(draft.search === "mcts" ? { ...draft, mctsNet: net } : { ...draft, net });
+              kind={draft.liveAnalysisBy}
+              timeMs={draft.liveAnalysisTimeMs}
+              nodes={draft.liveAnalysisNodes}
+              onKindChange={(liveAnalysisBy) => {
+                setDraft({ ...draft, liveAnalysisBy });
+              }}
+              onTimeChange={(liveAnalysisTimeMs) => {
+                setDraft({ ...draft, liveAnalysisTimeMs });
+              }}
+              onNodesChange={(liveAnalysisNodes) => {
+                setDraft({ ...draft, liveAnalysisNodes });
               }}
             />
-          </section>
-          <section className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
-            <div>
-              <h3 className="font-display text-sm font-semibold text-ink">Values for</h3>
-              <p id={perspectiveNoteId} className="mt-1 text-xs leading-relaxed text-ink-3">
-                {PERSPECTIVE_NOTES[draft.perspective]}
-              </p>
-            </div>
-            <div
-              role="radiogroup"
-              aria-label="Values for"
-              aria-describedby={perspectiveNoteId}
-              className="inline-flex shrink-0 gap-1 rounded-full border border-line bg-surface p-1"
-            >
-              {VALUE_PERSPECTIVES.map((perspective) => (
-                <ToggleChip
-                  key={perspective}
-                  type="radio"
-                  size="sm"
-                  name={perspectiveName}
-                  label={PERSPECTIVE_LABELS[perspective]}
-                  checked={draft.perspective === perspective}
-                  onChange={() => {
-                    setDraft({ ...draft, perspective });
-                  }}
-                />
-              ))}
-            </div>
-          </section>
-          <section className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
-            <div>
-              <h3 id={candidateId} className="font-display text-sm font-semibold text-ink">
-                Candidate lines
-              </h3>
-              <p id={candidateDescriptionId} className="mt-1 text-xs leading-relaxed text-ink-3">
-                How many top moves to show.
-              </p>
-            </div>
-            <Select
-              value={String(draft.candidateCount)}
-              options={CANDIDATE_OPTIONS}
-              labelledBy={candidateId}
-              describedBy={candidateDescriptionId}
-              align="end"
-              onChange={(value) => {
-                const candidateCount = Number(value);
-                if (isCandidateCount(candidateCount)) {
-                  setDraft({ ...draft, candidateCount });
-                }
+            <AnalysisLimitSlider
+              label="Game analysis"
+              search={draft.search}
+              kind={draft.gameAnalysisBy}
+              timeMs={draft.gameAnalysisTimeMs}
+              nodes={draft.gameAnalysisNodes}
+              perMove
+              onKindChange={(gameAnalysisBy) => {
+                setDraft({ ...draft, gameAnalysisBy });
+              }}
+              onTimeChange={(gameAnalysisTimeMs) => {
+                setDraft({ ...draft, gameAnalysisTimeMs });
+              }}
+              onNodesChange={(gameAnalysisNodes) => {
+                setDraft({ ...draft, gameAnalysisNodes });
               }}
             />
-          </section>
-          <AnalysisLimitSlider
-            label="Live analysis"
-            search={draft.search}
-            kind={draft.liveAnalysisBy}
-            timeMs={draft.liveAnalysisTimeMs}
-            nodes={draft.liveAnalysisNodes}
-            onKindChange={(liveAnalysisBy) => {
-              setDraft({ ...draft, liveAnalysisBy });
-            }}
-            onTimeChange={(liveAnalysisTimeMs) => {
-              setDraft({ ...draft, liveAnalysisTimeMs });
-            }}
-            onNodesChange={(liveAnalysisNodes) => {
-              setDraft({ ...draft, liveAnalysisNodes });
-            }}
-          />
-          <AnalysisLimitSlider
-            label="Game analysis per move"
-            search={draft.search}
-            kind={draft.gameAnalysisBy}
-            timeMs={draft.gameAnalysisTimeMs}
-            nodes={draft.gameAnalysisNodes}
-            perMove
-            onKindChange={(gameAnalysisBy) => {
-              setDraft({ ...draft, gameAnalysisBy });
-            }}
-            onTimeChange={(gameAnalysisTimeMs) => {
-              setDraft({ ...draft, gameAnalysisTimeMs });
-            }}
-            onNodesChange={(gameAnalysisNodes) => {
-              setDraft({ ...draft, gameAnalysisNodes });
-            }}
-          />
+          </div>
           <ThreadsSlider
             value={threads}
             support={support}
@@ -257,7 +241,7 @@ export function AnalysisSettingsDialog({
           />
           <StepSlider
             label="Search table"
-            note={`Bigger helps long searches. ${formatMegabytes(engineMemoryMb(threads, draft.hashMb, draft.search))} in total.`}
+            note={`${formatMegabytes(engineMemoryMb(threads, draft.hashMb, draft.search))} in total.`}
             index={HASH_SIZES_MB.indexOf(draft.hashMb)}
             maximum={HASH_SIZES_MB.length - 1}
             visibleValue={formatMegabytes(draft.hashMb)}
@@ -267,23 +251,59 @@ export function AnalysisSettingsDialog({
               setDraft({ ...draft, hashMb: hashMbAt(index) });
             }}
           />
-          {loaded === null ? null : <LoadedEngineNote loaded={loaded} />}
         </div>
 
         {/* Drawn in the corner, but after the settings in tab order, so the
             dialog does not open with focus on it. */}
         <RestartEngineButton onRestart={onRestart} />
 
-        <div className="mt-6 flex items-center justify-end gap-2 border-t border-line pt-4">
-          <Button variant="quiet" onClick={onDismiss}>
-            Cancel
-          </Button>
-          <Button variant="primary" type="submit">
-            Save
-          </Button>
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-x-4 gap-y-3 border-t border-line pt-4">
+          {loaded === null ? null : <LoadedEngineNote loaded={loaded} />}
+          <div className="flex gap-2">
+            <Button variant="quiet" onClick={onDismiss}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit">
+              Save
+            </Button>
+          </div>
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** The pill a row's chips sit in. */
+const CHIP_PILL = "inline-flex shrink-0 gap-1 rounded-full border border-line bg-surface p-1";
+
+/** One choice in a card of several: its heading and a note, with the control beside them. */
+function SettingRow({
+  title,
+  titleId,
+  note,
+  noteId,
+  children,
+}: {
+  readonly title: string;
+  readonly titleId?: string;
+  readonly note?: string;
+  readonly noteId?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+      <div className="min-w-[10rem] flex-1 basis-0">
+        <h3 id={titleId} className={DIALOG_SECTION_TITLE}>
+          {title}
+        </h3>
+        {note === undefined ? null : (
+          <p id={noteId} className={DIALOG_SECTION_NOTE}>
+            {note}
+          </p>
+        )}
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -325,19 +345,13 @@ function RestartEngineButton({ onRestart }: { readonly onRestart: () => void }) 
 const SEARCH_LABELS: Record<Search, string> = { minimax: "Minimax", mcts: "MCTS" };
 
 const SEARCH_NOTES: Record<Search, string> = {
-  minimax:
-    "Looks ahead through every reply, judges where each line ends with a net, and values a move by the points it wins.",
-  mcts: "Looks deepest at the likeliest moves and values a move by how often it wins.",
+  minimax: "Reads every reply. Values moves in points.",
+  mcts: "Reads the likeliest moves deepest. Values moves by wins.",
 };
 
 const PERSPECTIVE_LABELS: Record<ValuePerspective, string> = {
   playerOne: "Player 1",
   sideToMove: "Side to move",
-};
-
-const PERSPECTIVE_NOTES: Record<ValuePerspective, string> = {
-  playerOne: "Numbers are Player 1's lead or chance to win.",
-  sideToMove: "Numbers are the lead or chance to win of the player about to move.",
 };
 
 const FIRST_NODES: AnalysisNodes = ANALYSIS_NODE_CHOICES[0];
@@ -460,7 +474,7 @@ function ThreadsSlider({
   return (
     <StepSlider
       label={label}
-      note="More threads search 7×7 faster. 3×3 and 5×5 always use one."
+      note="Speeds up 7×7."
       index={value - 1}
       maximum={max - 1}
       visibleValue={formatThreads(value)}
@@ -475,20 +489,20 @@ function ThreadsSlider({
 
 /** What the 7×7 engine got for the saved settings, and why when it is less than they ask. */
 function LoadedEngineNote({ loaded }: { readonly loaded: LoadedEngine }) {
-  const running = `${formatThreads(loaded.threads)} with a ${formatMegabytes(loaded.hashMb)} table`;
+  const running = `Running on ${formatThreads(loaded.threads)} with a ${formatMegabytes(loaded.hashMb)} table.`;
   let text: string;
   switch (loaded.fallback) {
     case "threads_failed":
-      text = `The browser wouldn't start more threads, so the engine is running on ${running}.`;
+      text = `The browser wouldn't start more threads. ${running}`;
       break;
     case "out_of_memory":
-      text = `The browser wouldn't give it that much memory, so the engine is running on ${running}.`;
+      text = `The browser wouldn't give that much memory. ${running}`;
       break;
     case null:
-      text = `The engine is running on ${running}.`;
+      text = running;
       break;
   }
-  return <p className="px-1 text-xs leading-relaxed text-ink-3">{text}</p>;
+  return <p className="mr-auto text-xs leading-relaxed text-ink-3">{text}</p>;
 }
 
 const MAX_HASH_MB: HashMb = HASH_SIZES_MB[HASH_SIZES_MB.length - 1]!;
