@@ -28,6 +28,11 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), crossOriginIsolation()],
   // The engine's threads are module Workers, tested with ES-module bundles.
   worker: { format: "es" },
+  // The engine is plain ES modules with no dependencies, so it is served as
+  // installed rather than prebundled. A prebundle is only refreshed when the dev
+  // server starts, so after an upgrade it kept the old engine's API beside the
+  // new engine's files, which the Worker loads by URL.
+  optimizeDeps: { exclude: ["@poe2/engine-wasm"] },
   server: {
     port: 5173,
     proxy: {
