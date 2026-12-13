@@ -2,7 +2,13 @@
 
 import type { Search } from "@poe2/engine-wasm";
 
-import { DEFAULT_NET, ENGINE_NETS, engineNet, type EngineNet } from "../analysis/engine-nets.ts";
+import {
+  DEFAULT_NET,
+  ENGINE_NETS,
+  engineNet,
+  NO_NET,
+  type EngineNet,
+} from "../analysis/engine-nets.ts";
 
 export type BotSearch = Search;
 
@@ -140,8 +146,8 @@ export function searchName(search: BotSearch): string {
 /** What each search does to choose a move. How strong a net is, the net choice says. */
 export function describeSearch(search: BotSearch): string {
   return search === "minimax"
-    ? "Looks ahead through every reply to each move, judges where each line ends with a net, and plays the move that wins the most points."
-    : "Plays random games on from each move and plays the one that wins most often: it plays to win, not for the margin.";
+    ? "Looks ahead through every reply and plays for the most points."
+    : "Plays out random games and goes for the win.";
 }
 
 /** "10,000 positions", "1 playout", "0.5 seconds". */
@@ -202,6 +208,12 @@ const COUNTED_PER_SECOND: Readonly<Record<BotSearch, number>> = {
 const NET_DISCOUNT = 2;
 
 /**
+ * No net counts its nodes as this many times fewer, two steps down: the first
+ * net won 92% of its games against the engine before nets.
+ */
+const NO_NET_DISCOUNT = 100;
+
+/**
  * How hard the bot is to beat: a step up at each of `MENACE_STEPS` its search
  * reaches, counted in minimax positions, and a time limit as the nodes it
  * would reach. A weaker net counts for less, by its place in `nets`,
@@ -216,15 +228,13 @@ export function opponentMenace(
     limit.kind === "nodes"
       ? limit.nodes
       : (limit.timeMs * COUNTED_PER_SECOND[opponent.search]) / 1_000;
-  const net = opponentNet(opponent);
-  const rank =
-    net === null
-      ? 0
-      : Math.max(
-          0,
-          nets.findIndex((choice) => choice.name === net),
-        );
-  const positions = nodes / NODES_PER_POSITION[opponent.search] / NET_DISCOUNT ** rank;
+  const net = opponent.search === "minimax" ? opponent.net : undefined;
+  const rank = Math.max(
+    0,
+    nets.findIndex((choice) => choice.name === net),
+  );
+  const discount = nets[rank]?.sha256 === null ? NO_NET_DISCOUNT : NET_DISCOUNT ** rank;
+  const positions = nodes / NODES_PER_POSITION[opponent.search] / discount;
   return MENACE_STEPS.filter((start) => positions >= start).length as Menace;
 }
 
@@ -243,6 +253,10 @@ export function describeOpponent(opponent: BotOpponent, boardSize: number): stri
   }
   const net = opponentNet(opponent);
   const search =
-    net === null || net === DEFAULT_NET ? searchName(opponent.search) : `Minimax with ${net}`;
+    net === null || net === DEFAULT_NET
+      ? searchName(opponent.search)
+      : net === NO_NET
+        ? "Minimax with no net"
+        : `Minimax with ${net}`;
   return `${search}, ${formatLimit(opponent.search, opponent.limit)} per move`;
 }

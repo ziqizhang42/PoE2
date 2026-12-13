@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_NET, ENGINE_NETS, engineNet, isEngineNet } from "./engine-nets.ts";
+import {
+  DEFAULT_NET,
+  ENGINE_NETS,
+  engineNet,
+  isEngineNet,
+  NO_NET,
+  offeredNets,
+} from "./engine-nets.ts";
 
 describe("minimax's nets", () => {
   it("lists each net once, by name and file hash, with a line on its strength", () => {
     const names = ENGINE_NETS.map((net) => net.name);
     expect(new Set(names).size).toBe(names.length);
     for (const net of ENGINE_NETS) {
+      expect(net.label).toBe(net.name);
       expect(net.name).toMatch(/^[a-z0-9-]+\/g\d{3}$/u);
       expect(net.sha256).toMatch(/^[0-9a-f]{64}$/u);
       expect(net.strength).not.toBe("");
@@ -44,5 +52,20 @@ describe("minimax's nets", () => {
     expect(engineNet("run0/g999").name).toBe(DEFAULT_NET);
     expect(isEngineNet(DEFAULT_NET)).toBe(true);
     expect(isEngineNet("run0/g999")).toBe(false);
+  });
+
+  it("offers no net, last as the weakest, only once the engine can search without one", () => {
+    expect(isEngineNet(NO_NET)).toBe(false);
+    expect(engineNet(NO_NET).name).toBe(DEFAULT_NET);
+
+    const withNoNet = offeredNets(true);
+    expect(withNoNet.slice(0, -1)).toEqual(offeredNets(false));
+    expect(withNoNet.at(-1)).toEqual({
+      name: NO_NET,
+      label: "No net",
+      sha256: null,
+      url: null,
+      strength: expect.stringMatching(/score on the board alone/u),
+    });
   });
 });

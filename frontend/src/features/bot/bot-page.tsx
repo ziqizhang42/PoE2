@@ -1,4 +1,4 @@
-import { useId, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useNavigate } from "react-router";
 
 import type { TimeControl } from "@poe2/protocol";
@@ -31,7 +31,6 @@ import {
 import { TrashIcon } from "../../ui/icons.tsx";
 import { StepSlider } from "../../ui/step-slider.tsx";
 import { CHIP_GROUP, ToggleChip } from "../../ui/toggle-chip.tsx";
-import { engineNet } from "../analysis/engine-nets.ts";
 import { NetSelect } from "../analysis/net-select.tsx";
 import { TimeControlFieldset } from "../lobby/time-control-field.tsx";
 import {
@@ -230,7 +229,6 @@ function OpponentFields({
   readonly opponent: BotOpponent;
   readonly onChange: (opponent: BotOpponent) => void;
 }) {
-  const netNoteId = useId();
   const net = opponentNet(opponent);
   const menace = opponentMenace(opponent);
   const stops = limitStops(opponent.search, opponent.limit.kind);
@@ -265,7 +263,6 @@ function OpponentFields({
           {net === null ? null : (
             <NetSelect
               net={net}
-              describedBy={netNoteId}
               onChange={(chosen) => {
                 onChange({ ...opponent, net: chosen });
               }}
@@ -273,11 +270,6 @@ function OpponentFields({
           )}
         </div>
         <p className={HINT}>{describeSearch(opponent.search)}</p>
-        {net === null ? null : (
-          <p id={netNoteId} className="mt-1 text-xs leading-relaxed text-ink-3">
-            {engineNet(net).strength}
-          </p>
-        )}
       </div>
 
       <div>

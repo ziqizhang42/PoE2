@@ -1,56 +1,57 @@
 import { useId } from "react";
 
-import { ChevronDownIcon } from "../../ui/icons.tsx";
+import { Select } from "../../ui/select.tsx";
 import { CHIP_GROUP } from "../../ui/toggle-chip.tsx";
 import { ENGINE_NETS, engineNet } from "./engine-nets.ts";
 
+const NET_OPTIONS = ENGINE_NETS.map((net) => ({ value: net.name, label: net.label }));
+
 /**
- * Minimax's net as a drop-down, strongest first, in a pill like a chip group
- * and drawn as its chosen chip. Its label, "Net", shows inside the pill unless
- * a heading beside it already says so. How strong the chosen net is,
- * `engineNet(net).strength`, goes where `describedBy` points.
+ * Minimax's net, from a drop-down of those offered, strongest first. Among
+ * chips it sits in a pill of its own with its label, "Net", and is drawn as a
+ * chosen chip; given `labelledBy`, a heading beside it, it is a plain field.
  */
 export function NetSelect({
   net,
-  labelled = "inside",
+  labelledBy,
   describedBy,
   onChange,
 }: {
   readonly net: string;
-  readonly labelled?: "inside" | "hidden";
+  readonly labelledBy?: string;
   readonly describedBy?: string;
   readonly onChange: (net: string) => void;
 }) {
-  const selectId = useId();
+  const labelId = useId();
+  const chosen = engineNet(net).name;
+  const described = describedBy === undefined ? {} : { describedBy };
 
+  if (labelledBy !== undefined) {
+    return (
+      <Select
+        value={chosen}
+        options={NET_OPTIONS}
+        labelledBy={labelledBy}
+        align="end"
+        onChange={onChange}
+        {...described}
+      />
+    );
+  }
   return (
     <div className={`${CHIP_GROUP} shrink-0 items-center`}>
-      <label
-        htmlFor={selectId}
-        className={labelled === "inside" ? "pr-1 pl-3 text-xs font-medium text-ink-3" : "sr-only"}
-      >
+      <span id={labelId} className="pr-1 pl-3 text-xs font-medium text-ink-3">
         Net
-      </label>
-      <span className="relative inline-flex">
-        <select
-          id={selectId}
-          value={engineNet(net).name}
-          {...(describedBy === undefined ? {} : { "aria-describedby": describedBy })}
-          onChange={(event) => {
-            onChange(event.currentTarget.value);
-          }}
-          className="net-select cursor-pointer appearance-none rounded-full py-1.5 pr-8 pl-4 text-sm font-medium"
-        >
-          {ENGINE_NETS.map((choice) => (
-            <option key={choice.name} value={choice.name}>
-              {choice.name}
-            </option>
-          ))}
-        </select>
-        <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-pen-1-text">
-          <ChevronDownIcon className="size-3.5" />
-        </span>
       </span>
+      <Select
+        value={chosen}
+        options={NET_OPTIONS}
+        labelledBy={labelId}
+        look="chip"
+        align="end"
+        onChange={onChange}
+        {...described}
+      />
     </div>
   );
 }

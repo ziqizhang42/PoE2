@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+
 import { describe, expect, it, vi } from "vitest";
 
+import { chooseOption, optionNames } from "../../test/select.ts";
 import { AnalysisSettingsDialog, type LoadedEngineSource } from "./analysis-settings-control.tsx";
 import {
   ANALYSIS_NODE_CHOICES,
@@ -35,8 +37,8 @@ describe("AnalysisSettingsDialog", () => {
     const game = screen.getByRole("slider", { name: "Game analysis per move" });
 
     expect(dialog.parentElement).toHaveClass("fixed", "place-items-center");
-    expect(candidates).toHaveValue("1");
-    expect(within(candidates).getAllByRole("option")).toHaveLength(5);
+    expect(candidates).toHaveTextContent("1 line");
+    expect(optionNames(candidates)).toEqual(["1 line", "2 lines", "3 lines", "4 lines", "5 lines"]);
     expect(live).toHaveValue("0");
     expect(game).toHaveValue("0");
     expect(live).toHaveAttribute("max", String(ANALYSIS_TIME_CHOICES.length - 1));
@@ -57,7 +59,7 @@ describe("AnalysisSettingsDialog", () => {
 
     const live = screen.getByRole("slider", { name: "Live analysis" });
     const game = screen.getByRole("slider", { name: "Game analysis per move" });
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Candidate lines" }), "5");
+    await chooseOption(screen.getByRole("combobox", { name: "Candidate lines" }), "5 lines");
     fireEvent.change(live, { target: { value: String(ANALYSIS_TIME_CHOICES.length - 1) } });
     fireEvent.change(game, { target: { value: "4" } });
 
@@ -173,13 +175,13 @@ describe("AnalysisSettingsDialog", () => {
     );
     const nets = screen.getByRole("combobox", { name: "Net" });
     // A saved net no longer offered shows as the strongest, which the engine loads for it.
-    expect(nets).toHaveValue(DEFAULT_NET);
+    expect(nets).toHaveTextContent(DEFAULT_NET);
     expect(nets).toHaveAccessibleDescription(/^The strongest net, built into the engine\./u);
-    await userEvent.selectOptions(nets, "run1/g000");
+    await chooseOption(nets, "run1/g000");
     expect(nets).toHaveAccessibleDescription(
       "Scored 91.7% against the v0.1 engine, which had no net, over 84 games, from the holdout openings.",
     );
-    await userEvent.selectOptions(nets, DEFAULT_NET);
+    await chooseOption(nets, DEFAULT_NET);
 
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
     expect(screen.queryByRole("combobox", { name: "Net" })).not.toBeInTheDocument();
@@ -363,7 +365,7 @@ describe("AnalysisSettingsDialog", () => {
     fireEvent.change(screen.getByRole("slider", { name: "Live analysis" }), {
       target: { value: "8" },
     });
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Candidate lines" }), "3");
+    await chooseOption(screen.getByRole("combobox", { name: "Candidate lines" }), "3 lines");
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(onDismiss).toHaveBeenCalledOnce();

@@ -7,11 +7,24 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 import { loadEngine, NetUnavailableError, type CreateEngine } from "./engine-loader.ts";
-import { ENGINE_NETS } from "./engine-nets.ts";
+import { ENGINE_NETS, NO_NET } from "./engine-nets.ts";
+
+// The nets as they will be once the engine can search without one, so no net can be asked for.
+vi.mock(import("./engine-nets.ts"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const offered = actual.offeredNets(true);
+  return {
+    ...actual,
+    ENGINE_NETS: offered,
+    isEngineNet: (value: unknown): value is string => offered.some((net) => net.name === value),
+    engineNet: (name: string | undefined) => offered.find((net) => net.name === name) ?? offered[0],
+  };
+});
 
 const BUILT_IN = ENGINE_NETS[0];
 /** A net the package ships as a file of its own. */
 const OTHER = ENGINE_NETS.find((net) => net.url !== null) ?? BUILT_IN;
+const OTHER_SHA256 = OTHER.sha256 ?? "";
 const files = { wasmUrl: "/e.wasm", scriptUrl: "/e.mjs", tableUrl: "/t.bin" };
 const disposed = vi.fn();
 
@@ -20,11 +33,17 @@ function netFile(sha256: string): ArrayBuffer {
   return new TextEncoder().encode(sha256).buffer;
 }
 
-function fakeEngine(options: CreateEngineOptions): Engine {
+/**
+ * An engine created with `options`: one reporting the net it was given, and,
+ * unless it is `unaware` of the evaluator, judging without one when asked.
+ */
+function fakeEngine(options: CreateEngineOptions, unaware = false): Engine {
   const sevenBySeven = options.boardSizes?.includes(7) ?? true;
   const net = options.net as ArrayBuffer | undefined;
+  const { evaluator } = options as { readonly evaluator?: string };
   return {
     info: {
+      ...(evaluator === undefined || unaware ? {} : { evaluator }),
       threads: sevenBySeven ? Math.min(options.threads ?? 1, 8) : 1,
       hashMb: sevenBySeven ? (options.hashMb ?? 64) : 0,
       maxThreads: 8,
@@ -142,7 +161,7 @@ describe("loadEngine", () => {
 
   it("downloads another net's file and creates the engine with it, on a fallback too", async () => {
     const create = creating(loadError("threads_failed"));
-    const fetchNet = vi.fn(() => Promise.resolve(netFile(OTHER.sha256)));
+    const fetchNet = vi.fn(() => Promise.resolve(netFile(OTHER_SHA256)));
 
     await loadEngine(7, { threads: 4, hashMb: 64, net: OTHER.name }, files, create, fetchNet);
 
@@ -150,7 +169,7 @@ describe("loadEngine", () => {
     expect(fetchNet).toHaveBeenCalledExactlyOnceWith(OTHER.url);
     expect(create).toHaveBeenCalledTimes(2);
     expect(create).toHaveBeenLastCalledWith(
-      expect.objectContaining({ threads: 1, net: netFile(OTHER.sha256) }),
+      expect.objectContaining({ threads: 1, net: netFile(OTHER_SHA256) }),
     );
   });
 
@@ -168,6 +187,34 @@ describe("loadEngine", () => {
 
     expect(fetchNet).not.toHaveBeenCalled();
     expect(create.mock.calls[0]?.[0]).not.toHaveProperty("net");
+  });
+
+  it("asks the engine to judge without a net when no net is chosen, and checks it does", async () => {
+    const create = creating();
+    const fetchNet = vi.fn();
+
+    await loadEngine(7, { threads: 1, hashMb: 64, net: NO_NET }, files, create, fetchNet);
+    await loadEngine(
+      7,
+      { threads: 1, hashMb: 64, search: "mcts", net: NO_NET },
+      files,
+      create,
+      fetchNet,
+    );
+
+    expect(fetchNet).not.toHaveBeenCalled();
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ evaluator: "static" });
+    expect(create.mock.calls[0]?.[0]).not.toHaveProperty("net");
+    expect(create.mock.calls[1]?.[0]).not.toHaveProperty("evaluator");
+
+    disposed.mockClear();
+    const unaware = vi.fn<CreateEngine>((options = {}) =>
+      Promise.resolve(fakeEngine(options, true)),
+    );
+    await expect(
+      loadEngine(7, { threads: 1, hashMb: 64, net: NO_NET }, files, unaware, fetchNet),
+    ).rejects.toEqual(new NetUnavailableError(NO_NET, "no_static_evaluator"));
+    expect(disposed).toHaveBeenCalledOnce();
   });
 
   it("refuses a net whose file does not download, or holds another net", async () => {

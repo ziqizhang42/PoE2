@@ -1,4 +1,9 @@
-import createEngine, { EngineLoadError, type BoardSize, type Engine } from "@poe2/engine-wasm";
+import createEngine, {
+  EngineLoadError,
+  type BoardSize,
+  type CreateEngineOptions,
+  type Engine,
+} from "@poe2/engine-wasm";
 
 import type { HashMb } from "./analysis-settings.ts";
 import { engineNet, type EngineNet } from "./engine-nets.ts";
@@ -23,14 +28,19 @@ export class NetUnavailableError extends Error {
   override readonly name = "NetUnavailableError";
   /** The net asked for. */
   readonly net: string;
-  /** Whether its file did not download, or the engine loaded another net from it. */
-  readonly code: "download_failed" | "wrong_net";
+  /**
+   * Whether its file did not download, the engine loaded another net from it,
+   * or, for no net, the engine judged with a net all the same.
+   */
+  readonly code: "download_failed" | "wrong_net" | "no_static_evaluator";
 
   constructor(net: string, code: NetUnavailableError["code"]) {
     super(
       code === "download_failed"
         ? `The net ${net} could not be downloaded.`
-        : `The file of the net ${net} holds another net.`,
+        : code === "wrong_net"
+          ? `The file of the net ${net} holds another net.`
+          : "The engine cannot search without a net.",
     );
     this.net = net;
     this.code = code;
@@ -81,19 +91,19 @@ export async function loadEngine(
   const net = mcts ? null : engineNet(options.net);
   const netFile =
     net === null || net.url === null ? null : await downloadNet(net.name, net.url, fetchNet);
-  const sevenBySeven = async (threads: number, hashMb: HashMb) =>
-    checkedNet(
-      await create({
-        wasmUrl: files.wasmUrl,
-        scriptUrl: files.scriptUrl,
-        boardSizes: [7],
-        threads,
-        hashMb,
-        ...(mcts ? { search: "mcts" as const } : {}),
-        ...(netFile === null ? {} : { net: netFile }),
-      }),
-      net,
-    );
+  const sevenBySeven = async (threads: number, hashMb: HashMb) => {
+    const engineOptions: WithEvaluator = {
+      wasmUrl: files.wasmUrl,
+      scriptUrl: files.scriptUrl,
+      boardSizes: [7],
+      threads,
+      hashMb,
+      ...(mcts ? { search: "mcts" as const } : {}),
+      ...(netFile === null ? {} : { net: netFile }),
+      ...(net?.sha256 === null ? { evaluator: "static" as const } : {}),
+    };
+    return checkedNet(await create(engineOptions), net);
+  };
   try {
     const engine = await sevenBySeven(options.threads, options.hashMb);
     return { engine, loaded: describe(engine, null) };
@@ -116,14 +126,32 @@ async function downloadNet(name: string, url: string, fetchNet: FetchNet): Promi
 }
 
 /**
+ * The engine's options with the evaluator, `"static"` for no net, which the
+ * contract asked of the package; until its types have it, it is added here.
+ */
+type WithEvaluator = CreateEngineOptions & { readonly evaluator?: "static" };
+
+/**
  * The engine, once it reports the net asked for: a file that holds another
  * net, or a built-in net other than the one listed, would put the wrong name
- * on its play.
+ * on its play, and so would a net where none was asked for.
  */
 function checkedNet(engine: Engine, net: EngineNet | null): Engine {
-  if (net !== null && engine.info.net.sha256 !== net.sha256) {
+  if (net === null) {
+    return engine;
+  }
+  const { evaluator } = engine.info as { readonly evaluator?: string };
+  const refusal =
+    net.sha256 === null
+      ? evaluator === "static"
+        ? null
+        : "no_static_evaluator"
+      : engine.info.net.sha256 === net.sha256
+        ? null
+        : "wrong_net";
+  if (refusal !== null) {
     engine.dispose();
-    throw new NetUnavailableError(net.name, "wrong_net");
+    throw new NetUnavailableError(net.name, refusal);
   }
   return engine;
 }

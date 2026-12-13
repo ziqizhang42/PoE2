@@ -13,6 +13,7 @@ import {
 import type { RatingPercentile, RatingPoint } from "@poe2/protocol";
 
 import { CARD, CARD_TITLE, NOTE } from "../ui/classes.ts";
+import { Select } from "../ui/select.tsx";
 import {
   formatPointDate,
   indexAtFraction,
@@ -22,6 +23,11 @@ import {
 } from "./rating-chart-model.ts";
 import { describeRatingHistory, ratingHistoryShape } from "./rating-history.ts";
 import { describeRatingPercentile, percentileAt, ratingColor, ratingScale } from "./rating-tier.ts";
+
+const RANGE_OPTIONS = RATING_RANGES.map((candidate) => ({
+  value: candidate.id,
+  label: candidate.label,
+}));
 
 const VIEWBOX_WIDTH = 300;
 const VIEWBOX_HEIGHT = 90;
@@ -49,7 +55,6 @@ export function RatingChart({
   const rangeId = selection.id;
   const [cursor, setCursor] = useState<number | null>(null);
   const plot = useRef<SVGSVGElement>(null);
-  const selectId = useId();
 
   const range = RATING_RANGES.find((candidate) => candidate.id === rangeId) ?? RATING_RANGES[3];
   const windowed = useMemo(
@@ -72,24 +77,17 @@ export function RatingChart({
       <h2 id="rating-chart-title" className={CARD_TITLE}>
         Rating
         <span className="flex items-center gap-2 font-sans text-xs font-normal text-ink-3">
-          <label htmlFor={selectId} className="sr-only">
-            Range shown
-          </label>
-          <select
-            id={selectId}
+          <Select
             value={rangeId}
-            onChange={(event) => {
+            options={RANGE_OPTIONS}
+            label="Range shown"
+            look="quiet"
+            align="end"
+            onChange={(id) => {
               setCursor(null);
-              setSelection({ id: event.target.value as RatingRangeId, at: Date.now() });
+              setSelection({ id, at: Date.now() });
             }}
-            className="rounded-sm border border-line bg-sunken px-2 py-1 text-xs text-ink-2"
-          >
-            {RATING_RANGES.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>
-                {candidate.label}
-              </option>
-            ))}
-          </select>
+          />
         </span>
       </h2>
 

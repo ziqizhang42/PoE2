@@ -112,9 +112,14 @@ function errorMessage(error: unknown, boardSize: BoardSize, net: string): string
     }
   }
   if (error instanceof NetUnavailableError) {
-    return error.code === "download_failed"
-      ? `The analysis engine could not download the net ${error.net}. Check the connection and try again.`
-      : `The file of the net ${error.net} holds another net, so the engine will not use it.`;
+    switch (error.code) {
+      case "download_failed":
+        return `The analysis engine could not download the net ${error.net}. Check the connection and try again.`;
+      case "wrong_net":
+        return `The file of the net ${error.net} holds another net, so the engine will not use it.`;
+      case "no_static_evaluator":
+        return "This analysis engine cannot search without a net. Choose a net in the engine settings.";
+    }
   }
   if (error instanceof NetLoadError) {
     return `The analysis engine cannot use the net ${net}: ${error.reason}.`;

@@ -12,6 +12,7 @@ import {
 } from "../../test/fakes.ts";
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
+import { chooseOption } from "../../test/select.ts";
 import { DEFAULT_DISPLAY_SETTINGS } from "../display-settings/display-settings.ts";
 import { ANALYSIS_TIME_CHOICES, DEFAULT_ENGINE_SETTINGS } from "./analysis-settings.ts";
 
@@ -136,7 +137,7 @@ describe("analysis page", () => {
     const game = within(dialog).getByRole("slider", { name: "Game analysis per move" });
 
     expect(dialog).toBeInTheDocument();
-    await userEvent.selectOptions(candidates, "5");
+    await chooseOption(candidates, "5 lines");
     fireEvent.change(live, { target: { value: String(ANALYSIS_TIME_CHOICES.length - 1) } });
     fireEvent.change(game, { target: { value: "4" } });
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_NET, ENGINE_NETS } from "../analysis/engine-nets.ts";
+import { DEFAULT_NET, ENGINE_NETS, NO_NET, offeredNets } from "../analysis/engine-nets.ts";
 import {
   DEFAULT_BOT_OPPONENT,
   describeOpponent,
@@ -52,7 +52,7 @@ describe("the bot's opponent", () => {
   });
 
   it("says what each search does, not how strong it is", () => {
-    expect(describeSearch("minimax")).toMatch(/looks ahead through every reply.*net/iu);
+    expect(describeSearch("minimax")).toMatch(/looks ahead through every reply/iu);
     expect(describeSearch("mcts")).toMatch(/random games/u);
     for (const search of ["minimax", "mcts"] as const) {
       expect(describeSearch(search)).not.toMatch(/strong|weak/iu);
@@ -120,5 +120,12 @@ describe("the bot's opponent", () => {
     expect(opponentMenace(DEFAULT_BOT_OPPONENT)).toBe(3);
     // The second net, a gate below the strongest.
     expect(opponentMenace({ ...DEFAULT_BOT_OPPONENT, net: ENGINE_NETS[1]?.name ?? "" })).toBe(2);
+  });
+
+  it("is least menacing with no net, two steps below the strongest", () => {
+    const withNoNet = offeredNets(true);
+    const noNet = { ...DEFAULT_BOT_OPPONENT, net: NO_NET };
+    expect(opponentMenace(noNet, withNoNet)).toBe(1);
+    expect(opponentMenace(withLimit(noNet, { kind: "nodes", nodes: 100 }), withNoNet)).toBe(0);
   });
 });

@@ -10,6 +10,7 @@ import { Button } from "../../ui/button.tsx";
 import { ICON_BUTTON, ICON_BUTTON_IDLE } from "../../ui/classes.ts";
 import { RestartIcon } from "../../ui/icons.tsx";
 import { Modal } from "../../ui/modal.tsx";
+import { Select } from "../../ui/select.tsx";
 import { StepSlider } from "../../ui/step-slider.tsx";
 import { ToggleChip } from "../../ui/toggle-chip.tsx";
 import { browserEngineClient, type BrowserEngineClient } from "./browser-engine-client.ts";
@@ -42,6 +43,11 @@ import { engineNet } from "./engine-nets.ts";
 import type { LoadedEngine } from "./engine-worker-protocol.ts";
 import { NetSelect } from "./net-select.tsx";
 
+const CANDIDATE_OPTIONS = CANDIDATE_COUNTS.map((count) => ({
+  value: String(count),
+  label: `${String(count)} ${count === 1 ? "line" : "lines"}`,
+}));
+
 /** Where the dialog learns what the running engine really has. */
 export type LoadedEngineSource = Pick<BrowserEngineClient, "loadedEngine" | "subscribe">;
 
@@ -68,6 +74,7 @@ export function AnalysisSettingsDialog({
   const titleId = useId();
   const searchName = useId();
   const searchNoteId = useId();
+  const netTitleId = useId();
   const netNoteId = useId();
   const perspectiveName = useId();
   const perspectiveNoteId = useId();
@@ -135,14 +142,16 @@ export function AnalysisSettingsDialog({
           {draft.search === "minimax" ? (
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
               <div className="min-w-[12rem] flex-1 basis-0">
-                <h3 className="font-display text-sm font-semibold text-ink">Net</h3>
+                <h3 id={netTitleId} className="font-display text-sm font-semibold text-ink">
+                  Net
+                </h3>
                 <p id={netNoteId} className="mt-1 text-xs leading-relaxed text-ink-3">
                   {engineNet(draft.net).strength}
                 </p>
               </div>
               <NetSelect
                 net={draft.net}
-                labelled="hidden"
+                labelledBy={netTitleId}
                 describedBy={netNoteId}
                 onChange={(net) => {
                   setDraft({ ...draft, net });
@@ -180,31 +189,26 @@ export function AnalysisSettingsDialog({
           </section>
           <section className="flex items-center justify-between gap-4 rounded-md border border-line bg-sunken px-4 py-4 sm:px-5">
             <div>
-              <label htmlFor={candidateId} className="font-display text-sm font-semibold text-ink">
+              <h3 id={candidateId} className="font-display text-sm font-semibold text-ink">
                 Candidate lines
-              </label>
+              </h3>
               <p id={candidateDescriptionId} className="mt-1 text-xs leading-relaxed text-ink-3">
                 How many top moves to show.
               </p>
             </div>
-            <select
-              id={candidateId}
-              value={draft.candidateCount}
-              aria-describedby={candidateDescriptionId}
-              onChange={(event) => {
-                const candidateCount = Number(event.currentTarget.value);
+            <Select
+              value={String(draft.candidateCount)}
+              options={CANDIDATE_OPTIONS}
+              labelledBy={candidateId}
+              describedBy={candidateDescriptionId}
+              align="end"
+              onChange={(value) => {
+                const candidateCount = Number(value);
                 if (isCandidateCount(candidateCount)) {
                   setDraft({ ...draft, candidateCount });
                 }
               }}
-              className="shrink-0 rounded-sm border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink"
-            >
-              {CANDIDATE_COUNTS.map((count) => (
-                <option key={count} value={count}>
-                  {count} {count === 1 ? "line" : "lines"}
-                </option>
-              ))}
-            </select>
+            />
           </section>
           <AnalysisLimitSlider
             label="Live analysis"

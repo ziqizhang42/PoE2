@@ -13,6 +13,7 @@ import {
 } from "../../test/fakes.ts";
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
+import { chooseOption, optionNames } from "../../test/select.ts";
 import { DEFAULT_NET } from "../analysis/engine-nets.ts";
 import { playBotGameMove, resignBotGame, startBotGame, type BotGame } from "./bot-game.ts";
 import { BOT_SETUP_STORAGE_KEY, botGameStore } from "./bot-game-storage.ts";
@@ -125,24 +126,19 @@ describe("playing the bot", () => {
     });
   });
 
-  it("says what each search does, and offers minimax's nets with how strong each is", async () => {
+  it("says what each search does, and offers minimax's nets in a drop-down", async () => {
     await openSetup(runtime());
 
     expect(screen.getByText(/^Looks ahead through every reply/u)).toBeVisible();
     const nets = screen.getByRole("combobox", { name: "Net" });
-    expect(nets).toHaveValue(DEFAULT_NET);
-    expect(
-      within(nets)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["run2/g000", "run1/g002", "run1/g001", "run1/g000"]);
-    expect(nets).toHaveAccessibleDescription(
-      /^The strongest net, built into the engine\. Scored 56\.6% against run1\/g002/u,
-    );
+    expect(nets).toHaveTextContent(DEFAULT_NET);
+    expect(optionNames(nets)).toEqual(["run2/g000", "run1/g002", "run1/g001", "run1/g000"]);
+    // How strong each net is goes unsaid here.
+    expect(screen.queryByText(/^Scored/u)).not.toBeInTheDocument();
 
-    // Another net says how it did in its own gate, and the bot plays with it.
-    await userEvent.selectOptions(nets, "run1/g001");
-    expect(nets).toHaveAccessibleDescription(/^Scored 66\.2% against run1\/g000 over 136 games/u);
+    // The bot plays with the net chosen.
+    await chooseOption(nets, "run1/g001");
+    expect(nets).toHaveTextContent("run1/g001");
     // A weaker net makes the same limit less menacing.
     expect(screen.getByText("Sharp")).toBeVisible();
     await startGame();
@@ -153,7 +149,7 @@ describe("playing the bot", () => {
     await openSetup(runtime());
 
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
-    expect(screen.getByText(/^Plays random games/u)).toBeVisible();
+    expect(screen.getByText(/^Plays out random games/u)).toBeVisible();
     // MCTS reads no net.
     expect(screen.queryByRole("combobox", { name: "Net" })).not.toBeInTheDocument();
   });

@@ -9,7 +9,7 @@ import {
   liveAnalysisLimit,
   type EngineSettings,
 } from "./analysis-settings.ts";
-import { DEFAULT_NET } from "./engine-nets.ts";
+import { DEFAULT_NET, engineNet } from "./engine-nets.ts";
 
 export interface EngineAnalysisCardControls {
   readonly settings: EngineSettings;
@@ -92,6 +92,6 @@ function settingsSummary(settings: EngineSettings): string {
       ? "MCTS · "
       : settings.net === DEFAULT_NET
         ? ""
-        : `${settings.net} · `;
+        : `${engineNet(settings.net).label} · `;
   return `${search}${String(settings.candidateCount)} ${settings.candidateCount === 1 ? "line" : "lines"} · Live ${live} · Game ${game}/move`;
 }

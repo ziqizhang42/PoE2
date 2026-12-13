@@ -15,6 +15,7 @@ import {
   type TestRuntime,
 } from "../../test/fakes.ts";
 import { renderApp } from "../../test/render.tsx";
+import { chooseOption } from "../../test/select.ts";
 
 let runtime: TestRuntime;
 
@@ -110,7 +111,7 @@ describe("public player page", () => {
 
     const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-08-20T12:00:00.000Z"));
     try {
-      await userEvent.selectOptions(screen.getByLabelText("Range shown"), "1w");
+      await chooseOption(screen.getByRole("combobox", { name: "Range shown" }), "1 week");
     } finally {
       now.mockRestore();
     }
