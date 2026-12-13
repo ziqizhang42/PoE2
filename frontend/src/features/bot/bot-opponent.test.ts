@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_NET } from "../analysis/engine-nets.ts";
+import { SECOND_NET } from "../../test/nets.ts";
+import { DEFAULT_NET, ENGINE_NETS } from "../analysis/engine-nets.ts";
 import {
   DEFAULT_BOT_OPPONENT,
   describeOpponent,
@@ -8,7 +9,9 @@ import {
   isBotOpponent,
   nearestStop,
   NODE_STOPS,
+  opponentMenace,
   opponentNet,
+  TIME_STOPS,
   withLimit,
   withLimitKind,
   withSearch,
@@ -84,5 +87,40 @@ describe("the bot's opponent", () => {
     expect(describeOpponent(opponent, 5)).toBe("Perfect play");
     // Only a net other than the strongest is named.
     expect(describeOpponent(DEFAULT_BOT_OPPONENT, 7)).toBe("Minimax, 10,000 positions per move");
+  });
+
+  it("grows more menacing the further minimax searches, from gentle to merciless", () => {
+    const menaces = NODE_STOPS.minimax.map((nodes) =>
+      opponentMenace(withLimit(DEFAULT_BOT_OPPONENT, { kind: "nodes", nodes })),
+    );
+    expect(menaces).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4]);
+    expect(opponentMenace(DEFAULT_BOT_OPPONENT)).toBe(2);
+  });
+
+  it("keeps MCTS a step short of merciless", () => {
+    const mcts = withSearch(DEFAULT_BOT_OPPONENT, "mcts");
+    const menaces = NODE_STOPS.mcts.map((nodes) =>
+      opponentMenace(withLimit(mcts, { kind: "nodes", nodes })),
+    );
+    expect(menaces).toEqual([0, 0, 0, 1, 1, 2, 2, 3, 3]);
+  });
+
+  it("counts a time limit as the nodes a slower device would reach in it", () => {
+    const minimax = TIME_STOPS.map((timeMs) =>
+      opponentMenace(withLimit(DEFAULT_BOT_OPPONENT, { kind: "time", timeMs })),
+    );
+    // A tenth of a second is about 100,000 positions.
+    expect(minimax).toEqual([3, 3, 3, 4, 4, 4, 4, 4]);
+    const mcts = withSearch(DEFAULT_BOT_OPPONENT, "mcts");
+    expect(
+      TIME_STOPS.map((timeMs) => opponentMenace(withLimit(mcts, { kind: "time", timeMs }))),
+    ).toEqual([1, 2, 2, 2, 3, 3, 3, 3]);
+  });
+
+  it("is less menacing with a weaker net", () => {
+    const strongest = withLimit(DEFAULT_BOT_OPPONENT, { kind: "nodes", nodes: 1_000_000 });
+    expect(opponentMenace(strongest)).toBe(4);
+    // The same net, listed second, behind a stronger one.
+    expect(opponentMenace(strongest, [SECOND_NET, ...ENGINE_NETS])).toBe(3);
   });
 });

@@ -209,6 +209,24 @@
 
 .button-control[aria-pressed="true"],
 .selected-control,
+/* A drop-down that sits among chips, drawn as the chip it has chosen. */
+.net-select {
+  color: var(--pen-1-text);
+  background-color: var(--pen-1-soft);
+  box-shadow:
+    inset 0 0 0 1px var(--pen-1),
+    var(--lift);
+}
+
+.net-select:hover {
+  background-color: color-mix(in srgb, var(--pen-1) 20%, var(--surface));
+}
+
+.net-select:focus-visible {
+  outline: 2px solid var(--pen-1);
+  outline-offset: 1px;
+}
+
 .toggle-chip:has(> input:checked) {
   color: var(--pen-1-text);
   background-color: var(--pen-1-soft);
@@ -235,7 +253,7 @@
   border-radius: 9999px;
   background: linear-gradient(
     to right,
-    var(--pen-1) 0 var(--slider-position),
+    var(--slider-fill, var(--pen-1)) 0 var(--slider-position),
     var(--line) var(--slider-position) 100%
   );
 }
@@ -246,9 +264,11 @@
   height: 1.125rem;
   border: 3px solid var(--slider-thumb-ring, var(--surface));
   border-radius: 9999px;
-  background: var(--pen-1);
+  background: var(--slider-fill, var(--pen-1));
   box-shadow:
-    0 0 0 1px var(--pen-1),
+    0 0 0 1px var(--slider-fill, var(--pen-1)),
+    0 0 0 var(--slider-halo, 0px)
+      color-mix(in srgb, var(--slider-fill, var(--pen-1)) 25%, transparent),
     var(--lift);
 }
 
@@ -257,10 +277,39 @@
   height: 0.75rem;
   border: 3px solid var(--slider-thumb-ring, var(--surface));
   border-radius: 9999px;
-  background: var(--pen-1);
+  background: var(--slider-fill, var(--pen-1));
   box-shadow:
-    0 0 0 1px var(--pen-1),
+    0 0 0 1px var(--slider-fill, var(--pen-1)),
+    0 0 0 var(--slider-halo, 0px)
+      color-mix(in srgb, var(--slider-fill, var(--pen-1)) 25%, transparent),
     var(--lift);
+}
+
+/* A ring around the thumb, in the fill's colour, that slowly breathes. */
+@property --slider-halo {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.slider-halo {
+  --slider-halo: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .slider-halo {
+    animation: slider-halo 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes slider-halo {
+  0%,
+  100% {
+    --slider-halo: 4px;
+  }
+  50% {
+    --slider-halo: 8px;
+  }
 }
 
 .settings-slider:focus-visible {

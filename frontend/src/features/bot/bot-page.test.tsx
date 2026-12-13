@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -16,7 +16,7 @@ import { renderApp } from "../../test/render.tsx";
 import { DEFAULT_NET } from "../analysis/engine-nets.ts";
 import { playBotGameMove, resignBotGame, startBotGame, type BotGame } from "./bot-game.ts";
 import { BOT_SETUP_STORAGE_KEY, botGameStore } from "./bot-game-storage.ts";
-import { DEFAULT_BOT_OPPONENT } from "./bot-opponent.ts";
+import { DEFAULT_BOT_OPPONENT, NODE_STOPS } from "./bot-opponent.ts";
 import { MIN_BOT_REPLY_MS } from "./use-bot-game.ts";
 
 let restoreWorker: () => void;
@@ -129,14 +129,46 @@ describe("playing the bot", () => {
     await openSetup(runtime());
 
     expect(screen.getByText(/^Looks ahead through every reply/u)).toBeVisible();
-    const nets = screen.getByRole("radiogroup", { name: "Net" });
-    expect(within(nets).getByRole("radio", { name: DEFAULT_NET })).toBeChecked();
+    const nets = screen.getByRole("combobox", { name: "Net" });
+    expect(nets).toHaveValue(DEFAULT_NET);
+    expect(
+      within(nets)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([DEFAULT_NET]);
     expect(nets).toHaveAccessibleDescription("The strongest net, built into the engine.");
 
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
     expect(screen.getByText(/^Plays random games/u)).toBeVisible();
     // MCTS reads no net.
-    expect(screen.queryByRole("radiogroup", { name: "Net" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Net" })).not.toBeInTheDocument();
+  });
+
+  it("says how hard the bot is to beat, more so as the limit climbs", async () => {
+    await openSetup(runtime());
+    const limit = screen.getByRole("slider", { name: "Positions per move" });
+
+    expect(screen.getByText("Sharp")).toBeVisible();
+    expect(screen.getByText("Few mistakes go unpunished.")).toBeVisible();
+    expect(limit).toHaveAttribute(
+      "aria-valuetext",
+      "10,000 positions. Sharp: Few mistakes go unpunished.",
+    );
+    expect(limit).not.toHaveClass("slider-halo");
+
+    fireEvent.change(limit, { target: { value: "0" } });
+    expect(screen.getByText("Gentle")).toBeVisible();
+
+    fireEvent.change(limit, { target: { value: String(NODE_STOPS.minimax.length - 1) } });
+    expect(screen.getByText("Merciless")).toBeVisible();
+    expect(screen.getByText("You will very likely lose.")).toBeVisible();
+    expect(limit).toHaveClass("slider-halo");
+
+    // MCTS, weaker at any limit, stops a step short.
+    await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
+    const playouts = screen.getByRole("slider", { name: "Playouts per move" });
+    fireEvent.change(playouts, { target: { value: String(NODE_STOPS.mcts.length - 1) } });
+    expect(screen.getByText("Ruthless")).toBeVisible();
   });
 
   it("writes the handicap's half again when the settings change how, though the page reads no settings", async () => {

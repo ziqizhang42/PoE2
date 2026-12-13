@@ -46,22 +46,13 @@ export function VariantPicker({
 }: VariantPickerProps) {
   return (
     <div className="grid gap-3">
-      <div className={`${CHIP_GROUP} justify-self-start`} role="radiogroup" aria-label="Board size">
-        {sizes.map((size) => (
-          <ToggleChip
-            key={size}
-            type="radio"
-            name={`${idPrefix}-size`}
-            size="sm"
-            label={formatBoardSize(size)}
-            checked={variant.boardSize === size}
-            disabled={disabled}
-            onChange={() => {
-              onChange(variantOfSize(size, variantBase(variant)));
-            }}
-          />
-        ))}
-      </div>
+      <BoardSizeChips
+        idPrefix={idPrefix}
+        variant={variant}
+        sizes={sizes}
+        disabled={disabled}
+        onChange={onChange}
+      />
       <HandicapSlider
         variant={variant}
         disabled={disabled}
@@ -79,6 +70,34 @@ export function VariantPicker({
           }}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** A chip for each board size; a new size starts at its own handicap, keeping the base. */
+export function BoardSizeChips({
+  idPrefix,
+  variant,
+  sizes = OFFERED_BOARD_SIZES,
+  disabled = false,
+  onChange,
+}: Omit<VariantPickerProps, "withBase">) {
+  return (
+    <div className={`${CHIP_GROUP} justify-self-start`} role="radiogroup" aria-label="Board size">
+      {sizes.map((size) => (
+        <ToggleChip
+          key={size}
+          type="radio"
+          name={`${idPrefix}-size`}
+          size="sm"
+          label={formatBoardSize(size)}
+          checked={variant.boardSize === size}
+          disabled={disabled}
+          onChange={() => {
+            onChange(variantOfSize(size, variantBase(variant)));
+          }}
+        />
+      ))}
     </div>
   );
 }

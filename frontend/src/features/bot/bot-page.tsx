@@ -1,4 +1,4 @@
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useNavigate } from "react-router";
 
 import type { TimeControl } from "@poe2/protocol";
@@ -32,7 +32,7 @@ import { TrashIcon } from "../../ui/icons.tsx";
 import { StepSlider } from "../../ui/step-slider.tsx";
 import { CHIP_GROUP, ToggleChip } from "../../ui/toggle-chip.tsx";
 import { engineNet } from "../analysis/engine-nets.ts";
-import { NetChoice } from "../analysis/net-choice.tsx";
+import { NetSelect } from "../analysis/net-choice.tsx";
 import { TimeControlFieldset } from "../lobby/time-control-field.tsx";
 import {
   DEFAULT_TIME_CONTROL_FIELDS,
@@ -42,7 +42,7 @@ import {
 } from "../lobby/time-control-form.ts";
 import { describeMargin, resultFor } from "../outcome.ts";
 import { formatTimeControl } from "../time-control.ts";
-import { VariantPicker } from "../variant-fields.tsx";
+import { BoardSizeChips, HandicapSlider } from "../variant-fields.tsx";
 import { formatBoardSize, startingHandicap } from "../variant.ts";
 import { botGameOutcome, botGamePosition, startBotGame, type BotGame } from "./bot-game.ts";
 import {
@@ -61,6 +61,8 @@ import {
   limitOf,
   limitStops,
   limitValue,
+  MENACES,
+  opponentMenace,
   opponentNet,
   playsPerfectly,
   searchName,
@@ -68,6 +70,7 @@ import {
   withLimitKind,
   withSearch,
   type BotOpponent,
+  type Menace,
 } from "./bot-opponent.ts";
 
 type SeatChoice = Player | "random";
@@ -150,29 +153,40 @@ export function BotPage({
             New game
           </h2>
 
-          <fieldset className="border-0 p-0">
-            <legend className="mb-2 text-sm font-medium text-ink">You play as</legend>
-            <div className={CHIP_GROUP}>
-              {SEAT_CHOICES.map((choice) => (
-                <ToggleChip
-                  key={choice.label}
-                  type="radio"
-                  name="bot-seat"
-                  label={choice.label}
-                  checked={seat === choice.seat}
-                  onChange={() => {
-                    setSeat(choice.seat);
-                  }}
-                />
-              ))}
-            </div>
-          </fieldset>
+          <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-5">
+            <fieldset className="border-0 p-0">
+              <legend className="mb-2 text-sm font-medium text-ink">You play as</legend>
+              <div className={CHIP_GROUP}>
+                {SEAT_CHOICES.map((choice) => (
+                  <ToggleChip
+                    key={choice.label}
+                    type="radio"
+                    name="bot-seat"
+                    label={choice.label}
+                    checked={seat === choice.seat}
+                    onChange={() => {
+                      setSeat(choice.seat);
+                    }}
+                  />
+                ))}
+              </div>
+            </fieldset>
 
-          <fieldset className="mt-5 border-0 p-0">
-            <legend className="mb-2 text-sm font-medium text-ink">Board</legend>
-            <VariantPicker idPrefix="bot" variant={variant} onChange={setVariant} />
+            <fieldset className="border-0 p-0">
+              <legend className="mb-2 text-sm font-medium text-ink">Board</legend>
+              <BoardSizeChips idPrefix="bot" variant={variant} onChange={setVariant} />
+            </fieldset>
+          </div>
+
+          <div className="mt-4">
+            <HandicapSlider
+              variant={variant}
+              onChange={(handicapHalfPoints) => {
+                setVariant({ ...variant, handicapHalfPoints });
+              }}
+            />
             {handicap === null ? null : <p className={HINT}>{handicap}</p>}
-          </fieldset>
+          </div>
 
           <fieldset className="mt-5 border-0 p-0">
             <legend className="mb-2 text-sm font-medium text-ink">Bot settings</legend>
@@ -218,6 +232,7 @@ function OpponentFields({
 }) {
   const netNoteId = useId();
   const net = opponentNet(opponent);
+  const menace = opponentMenace(opponent);
   const stops = limitStops(opponent.search, opponent.limit.kind);
   const index = Math.max(0, stops.indexOf(limitValue(opponent.limit)));
   const lowest = stops[0] ?? 0;
@@ -232,40 +247,38 @@ function OpponentFields({
   return (
     <div className="grid gap-4">
       <div>
-        <div className={CHIP_GROUP} role="radiogroup" aria-label="Search">
-          {BOT_SEARCHES.map((search) => (
-            <ToggleChip
-              key={search}
-              type="radio"
-              name="bot-search"
-              label={searchName(search)}
-              checked={opponent.search === search}
-              onChange={() => {
-                onChange(withSearch(opponent, search));
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className={CHIP_GROUP} role="radiogroup" aria-label="Search">
+            {BOT_SEARCHES.map((search) => (
+              <ToggleChip
+                key={search}
+                type="radio"
+                name="bot-search"
+                label={searchName(search)}
+                checked={opponent.search === search}
+                onChange={() => {
+                  onChange(withSearch(opponent, search));
+                }}
+              />
+            ))}
+          </div>
+          {net === null ? null : (
+            <NetSelect
+              net={net}
+              describedBy={netNoteId}
+              onChange={(chosen) => {
+                onChange({ ...opponent, net: chosen });
               }}
             />
-          ))}
+          )}
         </div>
         <p className={HINT}>{describeSearch(opponent.search)}</p>
-      </div>
-
-      {net === null ? null : (
-        <div>
-          <NetChoice
-            name="bot-net"
-            net={net}
-            size="sm"
-            describedBy={netNoteId}
-            className={CHIP_GROUP}
-            onChange={(chosen) => {
-              onChange({ ...opponent, net: chosen });
-            }}
-          />
-          <p id={netNoteId} className={HINT}>
+        {net === null ? null : (
+          <p id={netNoteId} className="mt-1 text-xs leading-relaxed text-ink-3">
             {engineNet(net).strength}
           </p>
-        </div>
-      )}
+        )}
+      </div>
 
       <div>
         <div className={CHIP_GROUP} role="radiogroup" aria-label="Limit">
@@ -295,7 +308,10 @@ function OpponentFields({
         index={index}
         maximum={stops.length - 1}
         visibleValue={formatLimit(opponent.search, opponent.limit)}
-        accessibleValue={formatLimit(opponent.search, opponent.limit)}
+        accessibleValue={`${formatLimit(opponent.search, opponent.limit)}. ${MENACES[menace].name}: ${MENACES[menace].line}`}
+        accent={MENACE_COLORS[menace]}
+        halo={menace === MENACES.length - 1}
+        footer={<MenaceReadout menace={menace} />}
         ends={[
           formatLimit(opponent.search, limitOf(opponent.limit.kind, lowest)),
           formatLimit(opponent.search, limitOf(opponent.limit.kind, highest)),
@@ -308,6 +324,44 @@ function OpponentFields({
         }}
       />
     </div>
+  );
+}
+
+/** Calm to alarming, as the bot gets harder to beat. */
+const MENACE_COLORS: Readonly<Record<Menace, string>> = {
+  0: "var(--tier-2)",
+  1: "var(--tier-3)",
+  2: "var(--tier-4)",
+  3: "var(--tier-5)",
+  4: "var(--tier-5)",
+};
+
+/** How hard the bot is to beat: bars that fill and redden, a name and a line. */
+function MenaceReadout({ menace }: { readonly menace: Menace }) {
+  const named = MENACES[menace];
+  const style = { "--menace": MENACE_COLORS[menace] } as CSSProperties;
+
+  return (
+    <p
+      data-menace={menace}
+      style={style}
+      className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line pt-3 text-xs"
+    >
+      <span aria-hidden="true" className="flex h-3.5 items-end gap-[3px]">
+        {MENACES.map((_, step) => (
+          <span
+            key={step}
+            className={`w-1 rounded-full ${step <= menace ? "bg-(--menace)" : "bg-line"}`}
+            style={{ height: `${String(40 + step * 15)}%` }}
+          />
+        ))}
+      </span>
+      {/* Mixed toward the ink, so the name reads in either theme. */}
+      <span className="font-semibold text-[color-mix(in_srgb,var(--menace)_80%,var(--ink))]">
+        {named.name}
+      </span>
+      <span className="text-ink-2">{named.line}</span>
+    </p>
   );
 }
 

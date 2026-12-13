@@ -2,7 +2,7 @@
 
 import type { Search } from "@poe2/engine-wasm";
 
-import { DEFAULT_NET, engineNet } from "../analysis/engine-nets.ts";
+import { DEFAULT_NET, ENGINE_NETS, engineNet, type EngineNet } from "../analysis/engine-nets.ts";
 
 export type BotSearch = Search;
 
@@ -152,6 +152,77 @@ export function formatLimit(search: BotSearch, limit: BotLimit): string {
   }
   const unit = search === "minimax" ? "position" : "playout";
   return `${WHOLE_NUMBER.format(limit.nodes)} ${unit}${limit.nodes === 1 ? "" : "s"}`;
+}
+
+/** How hard the bot is to beat, a step on the scale `MENACES` names. */
+export type Menace = 0 | 1 | 2 | 3 | 4;
+
+interface MenaceName {
+  readonly name: string;
+  readonly line: string;
+}
+
+export const MENACES: readonly [MenaceName, MenaceName, MenaceName, MenaceName, MenaceName] = [
+  { name: "Gentle", line: "Leaves you plenty of chances." },
+  { name: "Steady", line: "Punishes careless moves." },
+  { name: "Sharp", line: "Few mistakes go unpunished." },
+  { name: "Ruthless", line: "Winning takes your very best." },
+  { name: "Merciless", line: "You will very likely lose." },
+];
+
+/** Where each search's scale starts: so few nodes that it barely looks ahead. */
+const MENACE_FLOOR = 100;
+
+/**
+ * Where each search's scale ends, and how far up it climbs by then. MCTS,
+ * weaker than minimax at any limit, tops out a step lower.
+ */
+const MENACE_TOP: Readonly<Record<BotSearch, { readonly nodes: number; readonly reach: number }>> =
+  {
+    minimax: { nodes: 10_000_000, reach: 1 },
+    mcts: { nodes: 1_000_000, reach: 0.75 },
+  };
+
+/**
+ * Positions or playouts a second counted for a time limit: a quarter of a
+ * desktop's, so a slower device still earns the name.
+ */
+const COUNTED_PER_SECOND: Readonly<Record<BotSearch, number>> = {
+  minimax: 1_000_000,
+  mcts: 125_000,
+};
+
+/** How much less each net down the list, weaker than the one before it, makes the bot. */
+const NET_STEP = 0.1;
+
+/**
+ * How hard the bot is to beat: further up the more it searches, on a log
+ * scale, a time limit counted as the nodes it would reach. A weaker net
+ * takes some off, by its place in `nets`, strongest first.
+ */
+export function opponentMenace(
+  opponent: BotOpponent,
+  nets: readonly EngineNet[] = ENGINE_NETS,
+): Menace {
+  const top = MENACE_TOP[opponent.search];
+  const { limit } = opponent;
+  const nodes =
+    limit.kind === "nodes"
+      ? limit.nodes
+      : (limit.timeMs / 1_000) * COUNTED_PER_SECOND[opponent.search];
+  const climbed =
+    Math.log(Math.max(nodes, MENACE_FLOOR) / MENACE_FLOOR) / Math.log(top.nodes / MENACE_FLOOR);
+  const net = opponentNet(opponent);
+  const rank =
+    net === null
+      ? 0
+      : Math.max(
+          0,
+          nets.findIndex((choice) => choice.name === net),
+        );
+  const strength = Math.min(1, climbed) * top.reach * Math.max(0.5, 1 - NET_STEP * rank);
+  // A hair over, so a stop that lands on a step's edge counts as reaching it.
+  return Math.min(4, Math.floor(strength * MENACES.length + 1e-9)) as Menace;
 }
 
 /** Whether the board is one the engine has solved, where the bot always plays perfectly. */

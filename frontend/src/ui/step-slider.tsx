@@ -3,7 +3,8 @@ import { useId, type CSSProperties, type ReactNode } from "react";
 /**
  * A labelled slider over a fixed list of stops, showing the chosen one beside
  * its label. `control`, such as a choice of what the slider counts, sits
- * under the label.
+ * under the label, and `footer` under the slider. `accent` colours the fill
+ * and thumb, and `halo` rings the thumb in it.
  */
 export function StepSlider({
   label,
@@ -14,6 +15,9 @@ export function StepSlider({
   visibleValue,
   accessibleValue,
   ends,
+  footer,
+  accent,
+  halo = false,
   onChange,
 }: {
   readonly label: string;
@@ -24,12 +28,17 @@ export function StepSlider({
   readonly visibleValue: string;
   readonly accessibleValue: string;
   readonly ends: readonly [string, string];
+  readonly footer?: ReactNode;
+  /** A CSS colour, such as `var(--tier-5)`. */
+  readonly accent?: string;
+  readonly halo?: boolean;
   readonly onChange: (index: number) => void;
 }) {
   const inputId = useId();
   const noteId = useId();
   const sliderStyle = {
     "--slider-position": `${String((index / maximum) * 100)}%`,
+    ...(accent === undefined ? {} : { "--slider-fill": accent }),
   } as CSSProperties;
 
   return (
@@ -64,12 +73,13 @@ export function StepSlider({
         onChange={(event) => {
           onChange(event.currentTarget.valueAsNumber);
         }}
-        className="settings-slider mt-4 w-full"
+        className={`settings-slider mt-4 w-full${halo ? " slider-halo" : ""}`}
       />
       <div aria-hidden="true" className="mt-2 flex justify-between text-xs text-ink-3">
         <span>{ends[0]}</span>
         <span>{ends[1]}</span>
       </div>
+      {footer}
     </section>
   );
 }
