@@ -13,7 +13,10 @@ import {
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
 import { chooseOption } from "../../test/select.ts";
-import { DEFAULT_DISPLAY_SETTINGS } from "../display-settings/display-settings.ts";
+import {
+  DEFAULT_DISPLAY_SETTINGS,
+  DISPLAY_SETTINGS_STORAGE_KEY,
+} from "../display-settings/display-settings.ts";
 import { ANALYSIS_TIME_CHOICES, DEFAULT_ENGINE_SETTINGS } from "./analysis-settings.ts";
 
 function runtime() {
@@ -224,6 +227,68 @@ describe("analysis page", () => {
     }
   });
 
+  it("shows the search running as a line, or as the edge or a ring once the settings ask", async () => {
+    const restoreWorker = installEngineWorkerProbe();
+
+    try {
+      await openAnalysis("/analysis?moves=d4,a1");
+      await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(1);
+      });
+      const worker = EngineWorkerProbe.instances[0];
+      const command = worker?.posted[0];
+      if (worker === undefined || command === undefined) {
+        throw new Error("The engine Worker did not receive an analysis request.");
+      }
+      const engineCard = screen.getByRole("region", { name: "Engine" });
+
+      act(() => {
+        worker.emit({ type: "started", requestId: command.requestId });
+        worker.emit({
+          type: "progress",
+          requestId: command.requestId,
+          update: engineSuccess("e4", 2, { completedDepth: 6 }),
+          elapsedMs: 300,
+        });
+      });
+      const line = within(engineCard).getByTestId("search-progress");
+      expect(line).toHaveAttribute("data-style", "line");
+      expect(line).toHaveAttribute("data-search", "searching");
+      expect(within(engineCard).getByText("depth")).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+      const styles = within(screen.getByRole("radiogroup", { name: "Search progress" }));
+      expect(styles.getByRole("radio", { name: "Line" })).toBeChecked();
+      await userEvent.click(styles.getByRole("radio", { name: "Edge" }));
+      expect(within(engineCard).getByTestId("search-progress")).toHaveAttribute(
+        "data-style",
+        "edge",
+      );
+
+      // The ring holds the depth, so the depth chip goes.
+      await userEvent.click(styles.getByRole("radio", { name: "Ring" }));
+      expect(screen.getByTestId("search-progress-preview")).toBeInTheDocument();
+      expect(within(engineCard).queryByTestId("search-progress")).not.toBeInTheDocument();
+      expect(within(engineCard).getByRole("img", { name: "Depth 6" })).toHaveAttribute(
+        "data-search",
+        "searching",
+      );
+      expect(within(engineCard).queryByText("depth")).not.toBeInTheDocument();
+
+      await userEvent.click(styles.getByRole("radio", { name: "Off" }));
+      expect(screen.queryByTestId("search-progress-preview")).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Done" }));
+      expect(within(engineCard).queryByTestId("search-progress")).not.toBeInTheDocument();
+      expect(within(engineCard).queryByTestId("search-ring")).not.toBeInTheDocument();
+      expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toContain(
+        '"searchProgress":"off"',
+      );
+    } finally {
+      restoreWorker();
+    }
+  });
+
   it("searches by MCTS once chosen, and shows its win rate as the position's value", async () => {
     window.localStorage.setItem(
       "poe2-engine-settings",
@@ -254,6 +319,7 @@ describe("analysis page", () => {
             ...success,
             lines: [{ ...success.lines[0]!, winRate: 0.62, visits: 50_000 }],
           },
+          elapsedMs: 1_000,
         });
       });
 
@@ -298,19 +364,20 @@ describe("analysis page", () => {
           type: "result",
           requestId: command.requestId,
           response: engineSuccess("e4", 9),
+          elapsedMs: 1_000,
         });
       });
 
-      // Player 1 leads by 4½, so Player 2 is 4½ behind, still in Player 1's colour.
+      // Player 1 leads by 4.5, so Player 2 is 4.5 behind, still in Player 1's colour.
       expect(await screen.findByText("for Player 2")).toBeInTheDocument();
-      const values = screen.getAllByText("−4½");
+      const values = screen.getAllByText("−4.5");
       expect(values.length).toBeGreaterThanOrEqual(3);
       for (const value of values) {
         expect(value).toHaveClass("text-pen-1-text");
       }
       expect(
         screen.getByRole("img", { name: /Engine evaluation after each move/u }),
-      ).toHaveAccessibleName(/engine evaluation −4½ for orange, advantage blue/u);
+      ).toHaveAccessibleName(/engine evaluation −4.5 for orange, advantage blue/u);
     } finally {
       restoreWorker();
     }
@@ -627,6 +694,7 @@ describe("analysis page", () => {
           type: "result",
           requestId: command?.requestId ?? 0,
           response: engineSuccess("b1", 0, { exact: true, nodes: 0, completedDepth: 8 }),
+          elapsedMs: 1_000,
         });
       });
 
@@ -742,13 +810,13 @@ describe("analysis page", () => {
     fireEvent.change(screen.getByRole("slider", { name: "Player 2's handicap" }), {
       target: { value: "11" },
     });
-    expect(screen.getByText("5½ points")).toBeInTheDocument();
+    expect(screen.getByText("5.5 points")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => {
       expect(window.location.search).toBe("?size=5&handicap=5.5&moves=c3");
     });
     expect(square("c3")).toHaveAccessibleName(/c3, Player 1/u);
-    expect(screen.getByText("0 + 5½")).toBeInTheDocument();
+    expect(screen.getByText("0 + 5.5")).toBeInTheDocument();
 
     // Each size keeps its own lines: back on 7×7, the earlier line is still there.
     await openBoardSettings(user);
@@ -816,6 +884,7 @@ describe("analysis page", () => {
           type: "result",
           requestId: fiveByFive.posted[0]?.requestId ?? 0,
           response: engineSuccess("c3", 0, { exact: true }),
+          elapsedMs: 1_000,
         });
       });
       await waitFor(() => {

@@ -492,6 +492,387 @@
   }
 }
 
+/*
+ * A search's progress, drawn one of three ways: a line under the Engine
+ * card's header, the card's top edge, or a ring around the depth. Each reads
+ * --search-p, the share done from 0 to 1, which script writes every frame,
+ * and --search-pen, the colour of the side to move. `data-search` says what
+ * the search is doing, and `data-indeterminate` that there is no telling how
+ * far it has come.
+ */
+.search-progress {
+  --search-p: 0;
+  pointer-events: none;
+  transition: opacity 500ms ease 300ms;
+}
+
+.search-progress:is([data-search="finished"], [data-search="stopped"], [data-search="solved"]) {
+  opacity: 0;
+}
+
+/* A solved position flashes first, then the bar goes. */
+.search-progress[data-search="solved"] {
+  transition-delay: 800ms;
+}
+
+.search-progress[data-search="instant"] {
+  opacity: 0;
+  transition: none;
+}
+
+/* A short wait draws nothing; a long one, as while the engine loads, a sweep. */
+.search-progress[data-search="waiting"] {
+  animation: search-appear 300ms ease 350ms both;
+}
+
+.search-line {
+  position: absolute;
+  inset-inline: 0;
+  bottom: -7px;
+  height: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 75%, transparent);
+}
+
+.search-line-fill,
+.search-edge-fill {
+  position: absolute;
+  left: 0;
+  width: calc(var(--search-p) * 100%);
+  overflow: hidden;
+}
+
+.search-line-fill {
+  inset-block: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--search-pen) 12%, transparent),
+    var(--search-pen)
+  );
+}
+
+/* Done, it closes the last stretch rather than jumping to it. */
+.search-progress:not([data-search="searching"]) :is(.search-line-fill, .search-edge-fill) {
+  transition: width 260ms cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+
+/* A glint runs along what is done, so even a long search is seen to move. */
+.search-line-fill::after,
+.search-edge-fill::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: -40%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.7), transparent);
+  animation: search-glint 1.8s ease-in-out infinite;
+}
+
+/* The light at the tip, which breathes while the search runs. */
+.search-head {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--search-p) * 100%);
+  width: 28px;
+  height: 8px;
+  translate: -100% -50%;
+  border-radius: 999px;
+  background: var(--search-pen);
+  filter: blur(5px);
+  opacity: clamp(0, calc(var(--search-p) * 12), 0.85);
+  transform-origin: right center;
+  animation: search-breathe 1.4s ease-in-out infinite;
+}
+
+/* A pulse at the tip for each completed depth. */
+.search-tick {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--search-p) * 100%);
+  width: 10px;
+  height: 10px;
+  translate: -50% -50%;
+  border-radius: 999px;
+  background: var(--search-pen);
+  animation: search-tick 700ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.search-edge {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.search-edge-fill {
+  top: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--search-pen) 60%, transparent) 55%,
+    var(--search-pen)
+  );
+}
+
+/* A faint light falls from the lit edge into the card. */
+.search-edge-wash {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--search-p) * 100%);
+  height: 56px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--search-pen) 10%, transparent),
+    transparent
+  );
+  /* Soft at both ends, brightest just behind the light at the tip. */
+  mask: linear-gradient(90deg, transparent, #000 65%, #000 85%, transparent);
+}
+
+.search-edge-glow {
+  position: absolute;
+  top: -9px;
+  left: calc(var(--search-p) * 100%);
+  width: 150px;
+  height: 20px;
+  translate: -100% 0;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--search-pen) 75%, transparent),
+    transparent
+  );
+  filter: blur(3px);
+  opacity: clamp(0, calc(var(--search-p) * 12), 1);
+}
+
+.search-edge .search-tick {
+  top: 1px;
+}
+
+/* With no telling how far it has come, a stretch sweeps to and fro. */
+.search-progress[data-indeterminate] :is(.search-line-fill, .search-edge-fill) {
+  width: 35%;
+  background: linear-gradient(90deg, transparent, var(--search-pen), transparent);
+  animation: search-sweep 1.3s ease-in-out infinite alternate;
+}
+
+.search-progress[data-indeterminate] :is(.search-line-fill, .search-edge-fill)::after,
+.search-progress[data-indeterminate]
+  :is(.search-head, .search-tick, .search-edge-glow, .search-edge-wash) {
+  display: none;
+}
+
+/* Solved: the bar flashes and its light bursts. */
+.search-progress[data-search="solved"]
+  :is(.search-line-fill, .search-edge-fill, .search-edge-wash) {
+  animation: search-flash 900ms ease-out both;
+}
+
+.search-progress[data-search="solved"] :is(.search-head, .search-edge-glow) {
+  animation: search-burst 900ms ease-out both;
+}
+
+.search-ring {
+  --search-p: 0;
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+.search-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: filter 300ms;
+}
+
+.search-ring-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+}
+
+.search-ring-arc {
+  fill: none;
+  stroke: var(--search-pen);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: calc(100 - var(--search-p) * 100);
+}
+
+.search-ring[data-search="searching"] .search-ring-svg {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--search-pen) 60%, transparent));
+}
+
+/* Done, stopped or never run, the ring closes and dims: a badge for the depth. */
+.search-ring:not([data-search="searching"]) .search-ring-arc {
+  stroke-dashoffset: 0;
+  opacity: 0.4;
+  transition:
+    stroke-dashoffset 300ms cubic-bezier(0.22, 0.9, 0.3, 1),
+    opacity 700ms ease 400ms;
+}
+
+.search-ring[data-search="solved"] .search-ring-arc {
+  animation: search-flash 900ms ease-out both;
+}
+
+/* A light rides the arc's end. */
+.search-ring-comet {
+  position: absolute;
+  inset: 0;
+  rotate: calc(var(--search-p) * 360deg);
+  opacity: 0;
+  transition: opacity 300ms;
+}
+
+.search-ring-comet::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  translate: -50% -50%;
+  border-radius: 999px;
+  background: var(--search-pen);
+  box-shadow: 0 0 8px 2px var(--search-pen);
+}
+
+.search-ring[data-search="searching"]:not([data-indeterminate]) .search-ring-comet {
+  opacity: 1;
+}
+
+/* A search with no limit to measure by spins a stretch of the ring. */
+.search-ring[data-search="searching"][data-indeterminate] .search-ring-arc {
+  stroke-dashoffset: 72;
+}
+
+.search-ring[data-search="searching"][data-indeterminate] .search-ring-svg {
+  animation: search-spin 1.1s linear infinite;
+}
+
+.search-ring-label {
+  position: relative;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-2);
+  animation: search-pop 360ms cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+
+.search-ring[data-search="searching"] .search-ring-label {
+  color: var(--ink);
+}
+
+.search-ring-check {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--search-pen);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.search-ring-check path {
+  stroke-dasharray: 20;
+}
+
+.search-ring[data-search="solved"] .search-ring-check path {
+  animation: search-check 450ms ease-out 150ms both;
+}
+
+@keyframes search-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes search-glint {
+  to {
+    left: 100%;
+  }
+}
+
+@keyframes search-breathe {
+  0%,
+  100% {
+    scale: 0.7 1;
+  }
+  50% {
+    scale: 1.25 1;
+  }
+}
+
+@keyframes search-tick {
+  from {
+    scale: 0.3;
+    opacity: 0.9;
+  }
+  to {
+    scale: 2.8;
+    opacity: 0;
+  }
+}
+
+@keyframes search-sweep {
+  from {
+    left: 0;
+  }
+  to {
+    left: 65%;
+  }
+}
+
+@keyframes search-flash {
+  from {
+    filter: brightness(2.2) saturate(1.4);
+  }
+  to {
+    filter: none;
+  }
+}
+
+@keyframes search-burst {
+  from {
+    width: 28px;
+    opacity: 1;
+  }
+  to {
+    width: 220px;
+    opacity: 0;
+  }
+}
+
+@keyframes search-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes search-pop {
+  from {
+    scale: 1.3;
+    opacity: 0.4;
+  }
+}
+
+@keyframes search-check {
+  from {
+    stroke-dashoffset: 20;
+  }
+}
+
 @utility num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

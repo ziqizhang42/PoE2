@@ -58,8 +58,8 @@ describe("describeStanding", () => {
   it("states the result from the viewer's own side", () => {
     const game = finishedGame();
 
-    expect(describeStanding(game, 1).title).toBe("You won by 34½");
-    expect(describeStanding(game, 2).title).toBe("You lost by 34½");
+    expect(describeStanding(game, 1).title).toBe("You won by 34.5");
+    expect(describeStanding(game, 2).title).toBe("You lost by 34.5");
   });
 
   it("calls a full board left level a draw, for both seats", () => {
@@ -101,7 +101,7 @@ describe("marginReadout", () => {
     );
 
     expect(readout.leader).toBe(2);
-    expect(readout.lead).toBe("5½");
+    expect(readout.lead).toBe("5.5");
   });
 
   it("gives Player 1 the lead only past six raw points", () => {
@@ -113,6 +113,6 @@ describe("marginReadout", () => {
     ).toBe(2);
     expect(
       marginReadout({ playerOne: 16, playerTwo: 10 }, PLAYER_TWO_HANDICAP_HALF_POINTS).lead,
-    ).toBe("½");
+    ).toBe("0.5");
   });
 });

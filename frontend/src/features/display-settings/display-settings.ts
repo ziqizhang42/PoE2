@@ -15,6 +15,11 @@ import {
   type TimelineLook,
 } from "../../board/timeline-chart.ts";
 import { localKeyValueStore, type KeyValueStore } from "../../theme/theme.ts";
+import {
+  DEFAULT_SEARCH_PROGRESS_STYLE,
+  SEARCH_PROGRESS_STYLES,
+  type SearchProgressStyle,
+} from "../analysis/search-motion.ts";
 
 export const DISPLAY_SETTINGS_STORAGE_KEY = "poe2-display-settings";
 
@@ -36,6 +41,8 @@ export interface DisplaySettings {
   readonly candidateEvaluations: boolean;
   /** Whether half a point is written "5½" or "5.5". */
   readonly halfPoints: HalfPointStyle;
+  /** How the Engine card shows a search under way. */
+  readonly searchProgress: SearchProgressStyle;
 }
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
@@ -47,6 +54,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   candidateMarks: DEFAULT_CANDIDATE_MARKS,
   candidateEvaluations: false,
   halfPoints: DEFAULT_HALF_POINT_STYLE,
+  searchProgress: DEFAULT_SEARCH_PROGRESS_STYLE,
 };
 
 /** How the strips under the board draw, from these settings. */
@@ -76,6 +84,7 @@ function readSettings(value: unknown): DisplaySettings | null {
   const timelineChart = TIMELINE_CHARTS.find((chart) => chart === stored["timelineChart"]);
   const candidateMarks = CANDIDATE_MARKS.find((marks) => marks === stored["candidateMarks"]);
   const halfPoints = HALF_POINT_STYLES.find((style) => style === stored["halfPoints"]);
+  const searchProgress = SEARCH_PROGRESS_STYLES.find((style) => style === stored["searchProgress"]);
   const switchAt = (key: keyof Switches): boolean => {
     const chosen = stored[key];
     return typeof chosen === "boolean" ? chosen : DEFAULT_DISPLAY_SETTINGS[key];
@@ -89,6 +98,7 @@ function readSettings(value: unknown): DisplaySettings | null {
     candidateMarks: candidateMarks ?? DEFAULT_DISPLAY_SETTINGS.candidateMarks,
     candidateEvaluations: switchAt("candidateEvaluations"),
     halfPoints: halfPoints ?? DEFAULT_DISPLAY_SETTINGS.halfPoints,
+    searchProgress: searchProgress ?? DEFAULT_DISPLAY_SETTINGS.searchProgress,
   };
 }
 

@@ -438,10 +438,13 @@ export function ReplayView({
             onSelectLine={setSelectedRank}
             onPlayLine={explore.followLine}
             controls={engineControls}
+            motion={analysis.motion}
           />
         ) : (
           <AnalysisReadout
             state={branchState}
+            // A state put in the engine's place is no search of its.
+            motion={branchState === branchEngine.state ? branchEngine.motion : null}
             rootPlayer={rootPlayer}
             viewer={viewer}
             rootGame={position}

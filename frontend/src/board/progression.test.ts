@@ -150,7 +150,7 @@ describe("describeProgression", () => {
     const text = describeProgression(progression([], STANDARD_VARIANT), 0, false);
 
     expect(text).toContain("No moves played yet");
-    expect(text).toContain("Player 2 is ahead by 5½");
+    expect(text).toContain("Player 2 is ahead by 5.5");
   });
 
   it("names the leader, the margin and the move it is speaking about", () => {

@@ -21,7 +21,7 @@ function memoryStore(initial: Record<string, string> = {}): KeyValueStore & {
 }
 
 describe("browserDisplaySettingsStorage", () => {
-  it("starts with the board at its usual size, the ladder hidden, the timeline a line on a marked scale, engine moves as ghost pieces, and halves as fractions", () => {
+  it("starts with the board at its usual size, the ladder hidden, the timeline a line on a marked scale, engine moves as ghost pieces, halves as decimals, and searches as a line", () => {
     expect(DEFAULT_DISPLAY_SETTINGS).toEqual({
       largeBoard: false,
       exponentLadder: false,
@@ -30,7 +30,8 @@ describe("browserDisplaySettingsStorage", () => {
       timelineGridlines: true,
       candidateMarks: "ghost",
       candidateEvaluations: false,
-      halfPoints: "fraction",
+      halfPoints: "decimal",
+      searchProgress: "line",
     });
   });
 
@@ -46,13 +47,14 @@ describe("browserDisplaySettingsStorage", () => {
       timelineGridlines: false,
       candidateMarks: "corner",
       candidateEvaluations: true,
-      halfPoints: "decimal",
+      halfPoints: "fraction",
+      searchProgress: "ring",
     } as const;
     storage.write(chosen);
 
     expect(storage.read()).toEqual(chosen);
     expect(store.entries.get(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-      '{"largeBoard":true,"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"corner","candidateEvaluations":true,"halfPoints":"decimal"}',
+      '{"largeBoard":true,"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"corner","candidateEvaluations":true,"halfPoints":"fraction","searchProgress":"ring"}',
     );
   });
 
@@ -63,7 +65,7 @@ describe("browserDisplaySettingsStorage", () => {
   it("keeps the default for a setting that is missing or unreadable", () => {
     for (const stored of [
       "{}",
-      '{"largeBoard":"yes","exponentLadder":"no","timelineChart":"pie","timelineAxis":1,"timelineGridlines":null,"candidateMarks":"circle","candidateEvaluations":"yes","halfPoints":"0.5"}',
+      '{"largeBoard":"yes","exponentLadder":"no","timelineChart":"pie","timelineAxis":1,"timelineGridlines":null,"candidateMarks":"circle","candidateEvaluations":"yes","halfPoints":"0.5","searchProgress":"spinner"}',
     ]) {
       const storage = browserDisplaySettingsStorage(
         memoryStore({ [DISPLAY_SETTINGS_STORAGE_KEY]: stored }),

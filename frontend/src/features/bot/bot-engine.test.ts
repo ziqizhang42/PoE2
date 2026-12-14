@@ -119,7 +119,7 @@ describe("asking the engine for the bot's move", () => {
     const onMove = vi.fn();
 
     requestBotMove(engine, botToMove(), { onMove, onFailure: vi.fn() });
-    searches[0]?.callbacks.onResult(engineSuccess("e4"));
+    searches[0]?.callbacks.onResult(engineSuccess("e4"), 1_000);
 
     expect(onMove).toHaveBeenCalledWith(parseSquare("e4", 7));
   });
@@ -129,14 +129,14 @@ describe("asking the engine for the bot's move", () => {
     const onMove = vi.fn();
 
     requestBotMove(engine, botToMove(), { onMove, onFailure: vi.fn() });
-    searches[0]?.callbacks.onResult(failure("search_incomplete"));
+    searches[0]?.callbacks.onResult(failure("search_incomplete"), 1_000);
 
     expect(searches[1]?.request).toEqual({
       moves: ["b2"],
       maxNodes: Number.MAX_SAFE_INTEGER,
       maxDepth: 1,
     });
-    searches[1]?.callbacks.onResult(engineSuccess("d4"));
+    searches[1]?.callbacks.onResult(engineSuccess("d4"), 1_000);
     expect(onMove).toHaveBeenCalledOnce();
   });
 
@@ -145,7 +145,7 @@ describe("asking the engine for the bot's move", () => {
     const onFailure = vi.fn();
 
     requestBotMove(engine, botToMove(), { onMove: vi.fn(), onFailure });
-    searches[0]?.callbacks.onResult(failure("invalid_request"));
+    searches[0]?.callbacks.onResult(failure("invalid_request"), 1_000);
     requestBotMove(engine, botToMove(), { onMove: vi.fn(), onFailure });
     searches[1]?.callbacks.onFailure("The analysis Worker crashed.");
 
@@ -160,7 +160,7 @@ describe("asking the engine for the bot's move", () => {
     const onMove = vi.fn();
 
     requestBotMove(engine, botToMove(), { onMove, onFailure: vi.fn() }).cancel();
-    searches[0]?.callbacks.onResult(engineSuccess("e4"));
+    searches[0]?.callbacks.onResult(engineSuccess("e4"), 1_000);
 
     expect(cancel).toHaveBeenCalled();
     expect(onMove).not.toHaveBeenCalled();

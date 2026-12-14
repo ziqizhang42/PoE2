@@ -16,7 +16,7 @@ import type {
 export interface EngineSearchCallbacks {
   readonly onStarted: () => void;
   readonly onProgress: (update: AnalysisSuccess, elapsedMs: number) => void;
-  readonly onResult: (response: AnalysisResponse) => void;
+  readonly onResult: (response: AnalysisResponse, elapsedMs: number) => void;
   readonly onFailure: (message: string) => void;
 }
 
@@ -309,7 +309,7 @@ class EngineWorker {
           break;
         case "result":
           this.#active = null;
-          active.callbacks.onResult(event.response);
+          active.callbacks.onResult(event.response, event.elapsedMs);
           break;
         case "failure":
           this.#failActive(event.message);

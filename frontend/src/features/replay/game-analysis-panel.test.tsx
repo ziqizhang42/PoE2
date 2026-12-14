@@ -68,8 +68,8 @@ describe("GameAnalysisPanel", () => {
 
     expect(screen.queryByText(/^Move /u)).not.toBeInTheDocument();
     expect(screen.queryByText(/engine’s first choice/u)).not.toBeInTheDocument();
-    expect(screen.getAllByText("+½")).toHaveLength(2);
-    expect(screen.getAllByText("a1")).toHaveLength(2);
+    expect(screen.getAllByText("+0.5")).toHaveLength(2);
+    expect(screen.getAllByText("a1")).toHaveLength(1);
   });
 
   it("puts live throughput beside the streamed depth and node pills", () => {
@@ -127,7 +127,7 @@ describe("GameAnalysisPanel", () => {
       />,
     );
 
-    expect(screen.getByText("−3½")).toHaveClass("text-pen-2-text");
+    expect(screen.getByText("−3.5")).toHaveClass("text-pen-2-text");
     expect(screen.queryByText(/Exact final evaluation/u)).not.toBeInTheDocument();
     expect(screen.queryByText(/Best move/u)).not.toBeInTheDocument();
   });

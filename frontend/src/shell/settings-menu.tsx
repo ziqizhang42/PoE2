@@ -4,6 +4,11 @@ import { createPortal } from "react-dom";
 import { CANDIDATE_MARKS, type CandidateMarks } from "../board/engine-candidate.ts";
 import { HALF_POINT_STYLES, type HalfPointStyle } from "../board/half-points.ts";
 import { TIMELINE_CHARTS, type TimelineChart } from "../board/timeline-chart.ts";
+import {
+  SEARCH_PROGRESS_STYLES,
+  type SearchProgressStyle,
+} from "../features/analysis/search-motion.ts";
+import { SearchProgressPreview } from "../features/analysis/search-progress.tsx";
 import { useBoardMarks } from "../features/board-marks/board-marks-context.ts";
 import { useDisplaySettings } from "../features/display-settings/display-settings-context.ts";
 import { Button } from "../ui/button.tsx";
@@ -63,6 +68,13 @@ const CANDIDATE_MARK_LABELS: Record<CandidateMarks, string> = {
   ghost: "Ghost piece",
 };
 
+const SEARCH_PROGRESS_LABELS: Record<SearchProgressStyle, string> = {
+  line: "Line",
+  edge: "Edge",
+  ring: "Ring",
+  off: "Off",
+};
+
 const HALF_POINT_LABELS: Record<HalfPointStyle, string> = {
   fraction: "5½",
   decimal: "5.5",
@@ -80,6 +92,7 @@ function SettingsDialog({
   const chartName = useId();
   const candidateName = useId();
   const halfPointsName = useId();
+  const searchProgressName = useId();
   const { chosen: marks, setRunValues, setSquareGains } = useBoardMarks();
   const { settings, change } = useDisplaySettings();
 
@@ -203,6 +216,32 @@ function SettingsDialog({
               }}
             />
           ) : null}
+        </SettingsSection>
+
+        <SettingsSection title="Search progress" note="How the Engine card shows a search running.">
+          <div
+            role="radiogroup"
+            aria-label="Search progress"
+            className="inline-flex gap-1 self-end rounded-full border border-line bg-surface p-1"
+          >
+            {SEARCH_PROGRESS_STYLES.map((searchProgress) => (
+              <ToggleChip
+                key={searchProgress}
+                type="radio"
+                size="sm"
+                name={searchProgressName}
+                label={SEARCH_PROGRESS_LABELS[searchProgress]}
+                checked={settings.searchProgress === searchProgress}
+                onChange={() => {
+                  change({ searchProgress });
+                }}
+              />
+            ))}
+          </div>
+          {settings.searchProgress === "off" ? null : (
+            // Each style runs a pretend search over and over to show itself.
+            <SearchProgressPreview key={settings.searchProgress} style={settings.searchProgress} />
+          )}
         </SettingsSection>
 
         <SettingsSection title="Exponent ladder">

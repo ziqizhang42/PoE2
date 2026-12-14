@@ -3,6 +3,7 @@ import { PLAYER_ONE, PLAYER_TWO, type Player, type Square } from "@poe2/rules";
 import { terminalValue, type EngineUnit } from "../../board/engine-evaluation.ts";
 import type { PositionAnalysisSettings } from "../analysis/analysis-settings.ts";
 import { reportValue, type EngineAnalysisReport } from "../analysis/engine-analysis.ts";
+import type { SearchMotion } from "../analysis/search-motion.ts";
 
 /** One completed evaluation, indexed by the replay position it describes. */
 export type GameAnalysisPoint =
@@ -62,6 +63,8 @@ export interface GameAnalysisController {
   readonly analyzePosition: (ply: number, settings: PositionAnalysisSettings) => void;
   readonly analyzeGame: (settings: PositionAnalysisSettings) => void;
   readonly cancel: () => void;
+  /** The search under way, or how the last one ended, for the progress bar. */
+  readonly motion: SearchMotion | null;
 }
 
 export interface MoveAssessment {

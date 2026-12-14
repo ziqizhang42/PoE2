@@ -48,7 +48,12 @@ async function analyze(command: EngineWorkerCommand): Promise<void> {
       },
     });
 
-    workerScope.postMessage({ type: "result", requestId: command.requestId, response });
+    workerScope.postMessage({
+      type: "result",
+      requestId: command.requestId,
+      response,
+      elapsedMs: performance.now() - startedAt,
+    });
   } catch (error) {
     current = null;
     workerScope.postMessage({

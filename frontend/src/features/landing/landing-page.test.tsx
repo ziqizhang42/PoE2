@@ -142,8 +142,8 @@ describe("the landing page's demonstration", () => {
 
     const card = within(demo());
     expect(card.getByText("102")).toBeInTheDocument();
-    expect(card.getByText("101½")).toBeInTheDocument();
-    expect(card.getByText("96 + 5½")).toBeInTheDocument();
+    expect(card.getByText("101.5")).toBeInTheDocument();
+    expect(card.getByText("96 + 5.5")).toBeInTheDocument();
   });
 
   describe("under prefers-reduced-motion", () => {

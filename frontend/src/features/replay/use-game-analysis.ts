@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Search } from "@poe2/engine-wasm";
-import type { Square, Variant } from "@poe2/rules";
+import { BOARD_SIZE, type Square, type Variant } from "@poe2/rules";
 
 import {
   browserEngineClient,
@@ -27,17 +27,22 @@ import {
   rateOrigin,
   type RateOrigin,
 } from "../analysis/engine-search-rate.ts";
-import type {
-  GameAnalysisActivity,
-  GameAnalysisController,
-  GameAnalysisPoint,
-  GameAnalysisPoints,
-  GameAnalysisState,
+import { useSearchMotion } from "../analysis/use-search-motion.ts";
+import type { SearchSpan } from "../analysis/search-motion.ts";
+import {
+  completedPositionCount,
+  type GameAnalysisActivity,
+  type GameAnalysisController,
+  type GameAnalysisPoint,
+  type GameAnalysisPoints,
+  type GameAnalysisState,
 } from "./game-analysis.ts";
 
 interface ActiveGameAnalysis {
   readonly activity: GameAnalysisActivity;
   handle: EngineSearchHandle | null;
+  /** Its search's id for the progress bar; a whole game's searches share one. */
+  readonly motionId: number;
 }
 
 export interface GameAnalysisInput {
@@ -79,6 +84,7 @@ export function useGameAnalysis(
     stateRef.current = next;
     setState(next);
   }, []);
+  const { motion, begin, started, reported, ended, clear } = useSearchMotion();
 
   useEffect(() => {
     if (currentPositionKey.current === positionKey) {
@@ -88,7 +94,8 @@ export function useGameAnalysis(
     activeRef.current?.handle?.cancel();
     activeRef.current = null;
     publish({ status: "idle", points: initialPoints });
-  }, [initialPoints, positionKey, publish]);
+    clear();
+  }, [clear, initialPoints, positionKey, publish]);
 
   useEffect(
     () => () => {
@@ -116,6 +123,7 @@ export function useGameAnalysis(
         const points = stateRef.current.points;
         activeRef.current = null;
         publish({ status: "error", points, message });
+        ended(active.motionId, "stopped");
       };
       const convert = (success: Parameters<typeof engineAnalysisReport>[0]) => {
         try {
@@ -137,6 +145,12 @@ export function useGameAnalysis(
               progress: previous === null ? null : { ply, report: previous },
               nodesPerSecond: null,
             });
+            started(
+              active.motionId,
+              // The solved boards have no limit: they search until they know.
+              variant.boardSize === BOARD_SIZE ? settings.limit : null,
+              gameSpan(active.activity, stateRef.current.points),
+            );
           }
         },
         onProgress(update, elapsedMs) {
@@ -154,9 +168,14 @@ export function useGameAnalysis(
               progress: { ply, report },
               nodesPerSecond: nodesPerSecondSince(rateFrom, update.nodes, elapsedMs),
             });
+            reported(
+              active.motionId,
+              update.nodes,
+              nodesPerSecondSince(rateFrom, update.nodes, elapsedMs),
+            );
           }
         },
-        onResult(response) {
+        onResult(response, elapsedMs) {
           if (!isCurrent()) {
             return;
           }
@@ -167,13 +186,17 @@ export function useGameAnalysis(
           }
           const report = convert(response);
           if (report !== null && isCurrent()) {
+            // A whole game's bar runs on until its last position.
+            if (active.activity.kind === "position") {
+              ended(active.motionId, response.exact ? "solved" : "limit", elapsedMs);
+            }
             onSuccess(cacheEngineAnalysisResult(variant, searchMoves, settings, report));
           }
         },
         onFailure: fail,
       });
     },
-    [client, encodedMoves, publish, variant],
+    [client, encodedMoves, ended, publish, reported, started, variant],
   );
 
   const analyzePosition = useCallback(
@@ -191,6 +214,7 @@ export function useGameAnalysis(
       activeRef.current = null;
       if (stateRef.current.points[ply]?.kind === "terminal") {
         publish({ status: "ready", points: stateRef.current.points });
+        clear();
         return;
       }
 
@@ -202,11 +226,12 @@ export function useGameAnalysis(
           report: cached.report,
         });
         publish({ status: "ready", points });
+        clear();
         return;
       }
 
       const activity: GameAnalysisActivity = { kind: "position", ply };
-      const active: ActiveGameAnalysis = { activity, handle: null };
+      const active: ActiveGameAnalysis = { activity, handle: null, motionId: begin() };
       activeRef.current = active;
       publish({ status: "loading", points: stateRef.current.points, activity });
       startSearch(active, ply, settings, cached?.report ?? null, (report) => {
@@ -219,7 +244,7 @@ export function useGameAnalysis(
         publish({ status: "ready", points });
       });
     },
-    [encodedMoves, publish, startSearch, variant],
+    [begin, clear, encodedMoves, publish, startSearch, variant],
   );
 
   const analyzeGame = useCallback(
@@ -229,7 +254,12 @@ export function useGameAnalysis(
         kind: "game",
         totalPositions: encodedMoves.length + 1,
       };
-      const active: ActiveGameAnalysis = { activity, handle: null };
+      const missing = nextMissingPly(stateRef.current.points) !== null;
+      const active: ActiveGameAnalysis = {
+        activity,
+        handle: null,
+        motionId: missing ? begin(gameSpan(activity, stateRef.current.points)) : 0,
+      };
       activeRef.current = active;
 
       const searchNext = () => {
@@ -241,6 +271,7 @@ export function useGameAnalysis(
           const points = stateRef.current.points;
           activeRef.current = null;
           publish({ status: "ready", points });
+          ended(active.motionId, "limit");
           return;
         }
 
@@ -279,15 +310,16 @@ export function useGameAnalysis(
         });
       };
 
-      if (nextMissingPly(stateRef.current.points) === null) {
+      if (!missing) {
         activeRef.current = null;
         publish({ status: "ready", points: stateRef.current.points });
+        clear();
         return;
       }
       publish({ status: "loading", points: stateRef.current.points, activity });
       searchNext();
     },
-    [encodedMoves, publish, startSearch, variant],
+    [begin, clear, encodedMoves, ended, publish, startSearch, variant],
   );
 
   const cancel = useCallback(() => {
@@ -299,9 +331,20 @@ export function useGameAnalysis(
     activeRef.current = null;
     const points = stateRef.current.points;
     publish({ status: points.some((point) => point !== null) ? "ready" : "idle", points });
-  }, [publish]);
+    ended(active.motionId, "stopped");
+  }, [ended, publish]);
 
-  return { state, analyzePosition, analyzeGame, cancel };
+  return { state, analyzePosition, analyzeGame, cancel, motion };
+}
+
+/** A whole game's searches share one bar, each a slice of it; one position's has it all. */
+function gameSpan(
+  activity: GameAnalysisActivity,
+  points: GameAnalysisPoints,
+): SearchSpan | undefined {
+  return activity.kind === "game"
+    ? { before: completedPositionCount(points), of: activity.totalPositions }
+    : undefined;
 }
 
 function gameAnalysisPoints(

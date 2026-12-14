@@ -95,7 +95,7 @@ describe("replay screen", () => {
     const heading = screen.getByRole("heading", { level: 1 });
 
     expect(heading).toHaveTextContent("beat");
-    expect(heading).toHaveTextContent("by 34½");
+    expect(heading).toHaveTextContent("by 34.5");
     expect(screen.getByText("Board full")).toBeInTheDocument();
   });
 
@@ -206,8 +206,8 @@ describe("replay screen", () => {
     expect(within(playerOne as HTMLElement).getByText("0")).toBeInTheDocument();
     expect(within(playerOne as HTMLElement).getByText("no handicap")).toBeInTheDocument();
 
-    expect(within(readout).getByText("0 + 5½")).toBeInTheDocument();
-    expect(within(readout).getAllByText("5½")).toHaveLength(1);
+    expect(within(readout).getByText("0 + 5.5")).toBeInTheDocument();
+    expect(within(readout).getAllByText("5.5")).toHaveLength(1);
   });
 
   it("selects initial, post-move, and final authoritative clock records by ply", async () => {
@@ -417,7 +417,7 @@ describe("replay screen", () => {
       ).toHaveAccessibleName(/1 of 6 positions analyzed/u);
       expect(scrubber()).toHaveAttribute(
         "aria-valuetext",
-        expect.stringContaining("engine evaluation −1½") as never,
+        expect.stringContaining("engine evaluation −1.5") as never,
       );
       expect(
         screen.getByRole("gridcell", { name: /^g7, empty, .*engine candidate rank 1, selected/u }),

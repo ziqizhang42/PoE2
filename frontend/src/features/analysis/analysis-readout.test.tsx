@@ -122,7 +122,7 @@ describe("analysis readout", () => {
         { ...MCTS_REPORT.lines[1]!, evaluationHalfPoints: null },
       ],
     };
-    const note = /learned with a 5½-point handicap/u;
+    const note = /learned with a 5.5-point handicap/u;
     const { rerender } = render(
       <AnalysisReadout
         state={{ status: "ready", report: fromNet }}
@@ -132,7 +132,7 @@ describe("analysis readout", () => {
 
     expect(screen.getAllByText("38%")[0]).toBeInTheDocument();
     expect(screen.getByText(note)).toHaveTextContent(
-      "MCTS's net learned with a 5½-point handicap, so its win rates under this one are rough until late in the game.",
+      "MCTS's net learned with a 5.5-point handicap, so its win rates under this one are rough until late in the game.",
     );
 
     // Under the usual handicap, or from random playouts, which carry margins, nothing is said.
@@ -169,7 +169,7 @@ describe("analysis readout", () => {
       <AnalysisReadout state={{ status: "ready", report: REPORT }} rootPlayer={2} viewer={2} />,
     );
 
-    const evaluations = screen.getAllByText("+3½");
+    const evaluations = screen.getAllByText("+3.5");
     expect(evaluations).toHaveLength(2);
     for (const evaluation of evaluations) {
       expect(evaluation).toHaveClass("text-pen-2-text");
@@ -177,7 +177,7 @@ describe("analysis readout", () => {
     expect(screen.getByText("for Player 2")).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: /Line 2, evaluation \+1½ for Player 2, principal variation c4 b2, estimated cost 2/u,
+        name: /Line 2, evaluation \+1.5 for Player 2, principal variation c4 b2, estimated cost 2/u,
       }),
     ).toBeInTheDocument();
   });
@@ -191,12 +191,13 @@ describe("analysis readout", () => {
   it("renders a completed engine report as a signed, color-coded value", () => {
     render(<AnalysisReadout state={{ status: "ready", report: REPORT }} rootPlayer={2} />);
 
-    const evaluations = screen.getAllByText("−3½");
+    const evaluations = screen.getAllByText("−3.5");
     expect(evaluations).toHaveLength(2);
     for (const evaluation of evaluations) {
       expect(evaluation).toHaveClass("text-pen-2-text");
     }
-    expect(screen.getAllByText("d4").length).toBeGreaterThanOrEqual(2);
+    // The best move is the first line's first move, not a sentence of its own.
+    expect(screen.queryByText(/Best move/u)).not.toBeInTheDocument();
     expect(screen.getByText("18,420")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Line 1/u }).parentElement).toHaveTextContent("d4c3");
     expect(screen.getByRole("button", { name: /Line 2/u }).parentElement).toHaveTextContent("c4b2");
@@ -296,7 +297,7 @@ describe("analysis readout", () => {
     );
 
     expect(screen.getByText("—").parentElement).toHaveTextContent("— nodes/s");
-    expect(screen.getAllByText("−3½")).toHaveLength(2);
+    expect(screen.getAllByText("−3.5")).toHaveLength(2);
   });
 
   it("shows live search throughput with a streamed depth", () => {
@@ -317,7 +318,7 @@ describe("analysis readout", () => {
     expect(rate).toHaveClass("rounded-full");
   });
 
-  it("calls a solved position exact, with no depth or search rate, and lines that cost", () => {
+  it("calls a position solved from the table exact, with no depth or nodes, and lines that cost", () => {
     const solved = {
       ...REPORT,
       exact: true,
@@ -340,6 +341,28 @@ describe("analysis readout", () => {
     expect(screen.getByRole("button", { name: /Line 2, .*, costs 2$/u })).toBeInTheDocument();
   });
 
+  it("keeps the nodes and rate of a search that solved the position, but not its depth", () => {
+    const solved = { ...REPORT, exact: true, nodes: 2_400_000 } as const;
+    render(
+      <AnalysisReadout
+        state={{ status: "ready", report: solved, nodesPerSecond: 1_200_000 }}
+        rootPlayer={2}
+      />,
+    );
+
+    expect(screen.getByText("exact")).toBeInTheDocument();
+    expect(screen.getByText("2,400,000").parentElement).toHaveTextContent("2,400,000 nodes");
+    expect(screen.getByText("1.2M").parentElement).toHaveTextContent("1.2M nodes/s");
+    expect(screen.queryByText(/depth/u)).not.toBeInTheDocument();
+  });
+
+  it("shows no rate for a report that came from the cache", () => {
+    render(<AnalysisReadout state={{ status: "ready", report: REPORT }} rootPlayer={2} />);
+
+    expect(screen.getByText("18,420")).toBeInTheDocument();
+    expect(screen.queryByText(/nodes\/s/u)).not.toBeInTheDocument();
+  });
+
   it("selects a ranked line and computes cost in the root player's direction", async () => {
     const onSelectLine = vi.fn();
     const view = render(
@@ -353,7 +376,7 @@ describe("analysis readout", () => {
 
     expect(
       screen.getByRole("button", {
-        name: /Line 2, evaluation −1½ for Player 1, principal variation c4 b2, estimated cost 2/u,
+        name: /Line 2, evaluation −1.5 for Player 1, principal variation c4 b2, estimated cost 2/u,
       }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /Line 2/u })).toHaveClass(
@@ -370,7 +393,7 @@ describe("analysis readout", () => {
     );
     await userEvent.click(
       screen.getByRole("button", {
-        name: /Line 1, evaluation −3½ for Player 1, principal variation d4 c3, best line/u,
+        name: /Line 1, evaluation −3.5 for Player 1, principal variation d4 c3, best line/u,
       }),
     );
     expect(onSelectLine).toHaveBeenCalledWith(1);
@@ -389,7 +412,7 @@ describe("analysis readout", () => {
 
     expect(
       screen.getByRole("button", {
-        name: /Line 2, evaluation −1½ for Player 1, principal variation c4, estimated cost 2/u,
+        name: /Line 2, evaluation −1.5 for Player 1, principal variation c4, estimated cost 2/u,
       }).parentElement,
     ).toHaveTextContent("c4");
   });

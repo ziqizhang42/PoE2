@@ -722,7 +722,7 @@ describe("LobbyPage", () => {
       expect(screen.getByText("8 points")).toBeVisible();
 
       fireEvent.change(handicap, { target: { value: "15" } });
-      expect(screen.getByText("7½ points")).toBeVisible();
+      expect(screen.getByText("7.5 points")).toBeVisible();
       await userEvent.click(screen.getByRole("button", { name: "Create game" }));
       expect(runtime.live.createLobby).toHaveBeenCalledWith(
         false,

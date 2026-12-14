@@ -28,7 +28,7 @@ describe("variantOfSize", () => {
 
 describe("formatVariant", () => {
   it("leaves base 2 unsaid and names any other", () => {
-    expect(formatVariant(STANDARD_VARIANT)).toBe("7×7, 5½-point handicap");
+    expect(formatVariant(STANDARD_VARIANT)).toBe("7×7, 5.5-point handicap");
     expect(formatVariant({ boardSize: 9, handicapHalfPoints: 0, base: "e" })).toBe(
       "9×9, no handicap, base e",
     );
@@ -39,7 +39,7 @@ describe("VariantChip", () => {
   it("shows a base other than 2 after the handicap, named on hover", () => {
     render(<VariantChip variant={{ boardSize: 11, handicapHalfPoints: 11, base: "phi" }} />);
 
-    expect(screen.getByText("11×11, 5½-point handicap, base φ")).toHaveClass("sr-only");
+    expect(screen.getByText("11×11, 5.5-point handicap, base φ")).toHaveClass("sr-only");
     expect(screen.getByText("φ").parentElement).toHaveAttribute("title", "the golden ratio");
   });
 

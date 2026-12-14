@@ -24,12 +24,12 @@ describe("win rates", () => {
     expect(winChance(winRateLead(1), 2)).toBe(0);
     expect(winChance(0, 2)).toBe(50);
     expect(formatEngineLoss(3.6, "winRate")).toBe("4%");
-    expect(formatEngineLoss(3, "halfPoints")).toBe("1½");
+    expect(formatEngineLoss(3, "halfPoints")).toBe("1.5");
   });
 
   it("turns a margin round for Player 2", () => {
-    expect(formatEngineValue(3, "halfPoints")).toBe("+1½");
-    expect(formatEngineValue(3, "halfPoints", 2)).toBe("−1½");
+    expect(formatEngineValue(3, "halfPoints")).toBe("+1.5");
+    expect(formatEngineValue(3, "halfPoints", 2)).toBe("−1.5");
     expect(formatEngineValue(0, "halfPoints", 2)).toBe("0");
   });
 
@@ -105,7 +105,7 @@ describe("EngineEvaluationStrip", () => {
     );
 
     expect(screen.getByRole("img")).toHaveAccessibleName(
-      /engine evaluation \+1½ for orange, advantage orange/u,
+      /engine evaluation \+1.5 for orange, advantage orange/u,
     );
     const [blue, orange] = [...container.querySelectorAll(".lead-bar")];
     expect(blue).toHaveClass("bg-pen-1", "rounded-t-[1px]");
@@ -124,7 +124,7 @@ describe("EngineEvaluationStrip", () => {
     );
 
     const strip = screen.getByRole("img");
-    expect(strip).toHaveAccessibleName(/engine evaluation −1½, advantage orange/u);
+    expect(strip).toHaveAccessibleName(/engine evaluation −1.5, advantage orange/u);
     expect(strip).toHaveAccessibleName(/2 of 3 positions analyzed/u);
     expect(strip.querySelectorAll(".lead-bar")).toHaveLength(2);
   });
@@ -140,7 +140,7 @@ describe("EngineEvaluationStrip", () => {
     );
 
     const strip = screen.getByRole("img");
-    expect(strip).toHaveAccessibleName(/engine evaluation −1½, advantage orange/u);
+    expect(strip).toHaveAccessibleName(/engine evaluation −1.5, advantage orange/u);
     const points = [...container.querySelectorAll("[data-ply]")].map((point) =>
       point.getAttribute("data-ply"),
     );

@@ -42,7 +42,7 @@ describe("TimelineFrame", () => {
       </TimelineFrame>,
     );
 
-    expect(marks(screen.getByRole("img", { name: "A strip" }))).toEqual(["2½", "2", "1½", "1"]);
+    expect(marks(screen.getByRole("img", { name: "A strip" }))).toEqual(["2.5", "2", "1.5", "1"]);
     expect(container.querySelectorAll(".bg-line")).toHaveLength(0);
   });
 

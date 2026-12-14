@@ -95,8 +95,9 @@ describe("useEngineAnalysis", () => {
     });
 
     act(() => {
-      client.searches[0]?.callbacks.onResult(engineSuccess("a1", 5, { nodes: 40_000 }));
+      client.searches[0]?.callbacks.onResult(engineSuccess("a1", 5, { nodes: 40_000 }), 1_000);
     });
+    // The result's rate counts its whole search: 40,000 nodes in a second.
     expect(result.current.state).toMatchObject({
       status: "ready",
       report: {
@@ -104,6 +105,7 @@ describe("useEngineAnalysis", () => {
         evaluationHalfPoints: 5,
         engineVersion: TEST_ENGINE_VERSION,
       },
+      nodesPerSecond: 40_000,
     });
     expect(evaluationsOf(result.current.reports)).toEqual([null, 5]);
   });
@@ -123,6 +125,7 @@ describe("useEngineAnalysis", () => {
     expect(result.current.state).toMatchObject({
       status: "ready",
       report: { evaluationHalfPoints: -1 },
+      nodesPerSecond: 49_380,
     });
   });
 
@@ -139,7 +142,7 @@ describe("useEngineAnalysis", () => {
     expect(client.searches[0]?.request.searchTimeMs).toBe(43_200_000);
 
     act(() => {
-      client.searches[0]?.callbacks.onResult(engineSuccess("d4", 9));
+      client.searches[0]?.callbacks.onResult(engineSuccess("d4", 9), 1_000);
     });
 
     expect(result.current.state).toMatchObject({
@@ -156,6 +159,7 @@ describe("useEngineAnalysis", () => {
       result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
       client.searches[0]?.callbacks.onResult(
         engineSuccess("d4", 7, { completedDepth: 8, nodes: 50_000 }),
+        1_000,
       );
       result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 20_000 } });
       client.searches[1]?.callbacks.onStarted();
@@ -178,6 +182,89 @@ describe("useEngineAnalysis", () => {
       status: "ready",
       report: { evaluationHalfPoints: 7, completedDepth: 8, nodes: 50_000 },
     });
+    // That rate was the new search's, not the one that found the cached report.
+    expect(result.current.state).not.toHaveProperty("nodesPerSecond");
+  });
+
+  it("follows each search for the progress bar, from waiting to how it ended", () => {
+    const client = new FakeEngineClient();
+    const { result } = renderHook(() =>
+      useEngineAnalysis(STANDARD_VARIANT, [square("d4")], client),
+    );
+    expect(result.current.motion).toBeNull();
+
+    act(() => {
+      result.current.analyze({ candidateCount: 1, limit: { kind: "nodes", nodes: 100_000 } });
+    });
+    expect(result.current.motion).toMatchObject({ phase: "waiting" });
+    const id = result.current.motion?.id;
+
+    act(() => {
+      client.searches[0]?.callbacks.onStarted();
+    });
+    expect(result.current.motion).toMatchObject({
+      phase: "searching",
+      id,
+      limit: { kind: "nodes", nodes: 100_000 },
+      reports: 0,
+    });
+
+    act(() => {
+      client.searches[0]?.callbacks.onProgress(engineSuccess("a1", 3, { nodes: 20_000 }), 500);
+    });
+    expect(result.current.motion).toMatchObject({
+      phase: "searching",
+      nodes: 20_000,
+      reports: 1,
+      nodesPerSecond: 40_000,
+    });
+
+    act(() => {
+      client.searches[0]?.callbacks.onResult(
+        engineSuccess("a1", 3, { nodes: 100_000, exact: true }),
+        1_250,
+      );
+    });
+    expect(result.current.motion).toEqual({ phase: "ended", id, how: "solved", elapsedMs: 1_250 });
+
+    // The next search is another bar, and stopping it says so.
+    act(() => {
+      result.current.analyze({ candidateCount: 2, limit: { kind: "time", timeMs: 5_000 } });
+      client.searches[1]?.callbacks.onStarted();
+    });
+    expect(result.current.motion?.id).not.toBe(id);
+    act(() => {
+      result.current.cancel();
+    });
+    expect(result.current.motion).toMatchObject({ phase: "ended", how: "stopped" });
+  });
+
+  it("gives the solved boards' searches no limit to measure by", () => {
+    const client = new FakeEngineClient();
+    const { result } = renderHook(() =>
+      useEngineAnalysis({ boardSize: 5, handicapHalfPoints: 16 }, [], client),
+    );
+
+    act(() => {
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
+      client.searches[0]?.callbacks.onStarted();
+    });
+
+    expect(result.current.motion).toMatchObject({ phase: "searching", limit: null });
+  });
+
+  it("shows no bar for a result the cache already had", () => {
+    const client = new FakeEngineClient();
+    const { result } = renderHook(() => useEngineAnalysis(STANDARD_VARIANT, [], client));
+
+    act(() => {
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
+      client.searches[0]?.callbacks.onResult(engineSuccess("d4", 7), 1_000);
+      result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
+    });
+
+    expect(client.searches).toHaveLength(1);
+    expect(result.current.motion).toBeNull();
   });
 
   it("cancels and clears a stale result when the board line changes", () => {
@@ -206,7 +293,7 @@ describe("useEngineAnalysis", () => {
 
     act(() => {
       result.current.analyze({ candidateCount: 1, limit, search: "minimax" });
-      client.searches[0]?.callbacks.onResult(engineSuccess("a1", 6));
+      client.searches[0]?.callbacks.onResult(engineSuccess("a1", 6), 1_000);
     });
     expect(evaluationsOf(result.current.reports)).toEqual([null, 6]);
 
@@ -217,7 +304,7 @@ describe("useEngineAnalysis", () => {
     expect(result.current.state).toEqual({ status: "loading" });
     expect(evaluationsOf(result.current.reports)).toEqual([null, null]);
     act(() => {
-      client.searches[1]?.callbacks.onResult(engineSuccess("a1", 2));
+      client.searches[1]?.callbacks.onResult(engineSuccess("a1", 2), 1_000);
     });
     expect(evaluationsOf(result.current.reports)).toEqual([null, 2]);
 
@@ -239,7 +326,7 @@ describe("useEngineAnalysis", () => {
 
     act(() => {
       result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
-      client.searches[0]?.callbacks.onResult(engineSuccess("a1", 5));
+      client.searches[0]?.callbacks.onResult(engineSuccess("a1", 5), 1_000);
     });
     rerender({ moves: [square("d4"), square("a1")] });
     rerender({ moves: [square("d4")] });
@@ -266,12 +353,12 @@ describe("useEngineAnalysis", () => {
 
     act(() => {
       result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
-      client.searches[0]?.callbacks.onResult(engineSuccess("a1", 5));
+      client.searches[0]?.callbacks.onResult(engineSuccess("a1", 5), 1_000);
     });
     rerender({ moves: [square("d4"), square("a1")] });
     act(() => {
       result.current.analyze({ candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } });
-      client.searches[1]?.callbacks.onResult(engineSuccess("e4", -2));
+      client.searches[1]?.callbacks.onResult(engineSuccess("e4", -2), 1_000);
     });
 
     expect(evaluationsOf(result.current.reports)).toEqual([null, 5, -2]);
@@ -301,6 +388,7 @@ describe("useEngineAnalysis", () => {
     act(() => {
       client.searches[0]?.callbacks.onResult(
         engineSuccess("b2", 0, { exact: true, nodes: 0, principalVariation: ["b2", "d4", "e5"] }),
+        1_000,
       );
     });
     expect(result.current.state).toMatchObject({

@@ -311,6 +311,8 @@ function AnalysisRoom(props: {
       <div className={STACK}>
         <AnalysisReadout
           state={shownEngineState}
+          // A state put in the engine's place is no search of its.
+          motion={shownEngineState === engine.state ? engine.motion : null}
           rootPlayer={player}
           viewer={viewer}
           rootGame={game}

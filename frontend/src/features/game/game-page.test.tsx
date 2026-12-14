@@ -362,48 +362,48 @@ describe("GamePage", () => {
       holding(runtime, finishedGame());
       await openGame(runtime);
 
-      expect(screen.getByText("You won by 34½")).toBeInTheDocument();
-      expect(screen.queryByText("+34½")).not.toBeInTheDocument();
+      expect(screen.getByText("You won by 34.5")).toBeInTheDocument();
+      expect(screen.queryByText("+34.5")).not.toBeInTheDocument();
       expect(screen.getByText("208")).toBeInTheDocument();
-      expect(screen.getByText("173½")).toBeInTheDocument();
-      expect(screen.getByText("168 + 5½")).toBeInTheDocument();
+      expect(screen.getByText("173.5")).toBeInTheDocument();
+      expect(screen.getByText("168 + 5.5")).toBeInTheDocument();
       expect(screen.getByText("49 played")).toBeInTheDocument();
       expect(cell("a1")).toHaveAttribute("aria-disabled", "true");
     });
 
-    it("writes half points as decimals once the settings ask, and keeps the choice", async () => {
+    it("writes half points as fractions once the settings ask, and keeps the choice", async () => {
       holding(runtime, finishedGame());
       await openGame(runtime);
 
       await userEvent.click(screen.getByRole("button", { name: "Settings" }));
       const halves = within(screen.getByRole("radiogroup", { name: "Half points" }));
-      expect(halves.getByRole("radio", { name: "5½" })).toBeChecked();
-      await userEvent.click(halves.getByRole("radio", { name: "5.5" }));
+      expect(halves.getByRole("radio", { name: "5.5" })).toBeChecked();
+      await userEvent.click(halves.getByRole("radio", { name: "5½" }));
       await userEvent.click(screen.getByRole("button", { name: "Done" }));
 
       // What was already on the page is written again, not only what comes next.
-      expect(screen.getByText("You won by 34.5")).toBeInTheDocument();
-      expect(screen.getByText("173.5")).toBeInTheDocument();
-      expect(screen.getByText("168 + 5.5")).toBeInTheDocument();
-      expect(screen.getByRole("img", { name: /Who leads/ })).toHaveAccessibleName(/34\.5/u);
-      expect(screen.queryByText(/½/u)).not.toBeInTheDocument();
+      expect(screen.getByText("You won by 34½")).toBeInTheDocument();
+      expect(screen.getByText("173½")).toBeInTheDocument();
+      expect(screen.getByText("168 + 5½")).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: /Who leads/ })).toHaveAccessibleName(/34½/u);
+      expect(screen.queryByText(/\d\.5/u)).not.toBeInTheDocument();
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toContain(
-        '"halfPoints":"decimal"',
+        '"halfPoints":"fraction"',
       );
 
       await userEvent.click(screen.getByRole("button", { name: "Settings" }));
-      await userEvent.click(screen.getByRole("radio", { name: "5½" }));
+      await userEvent.click(screen.getByRole("radio", { name: "5.5" }));
       await userEvent.click(screen.getByRole("button", { name: "Done" }));
-      expect(screen.getByText("You won by 34½")).toBeInTheDocument();
+      expect(screen.getByText("You won by 34.5")).toBeInTheDocument();
     });
 
-    it("writes half points as decimals when this browser kept that choice", async () => {
-      window.localStorage.setItem(DISPLAY_SETTINGS_STORAGE_KEY, '{"halfPoints":"decimal"}');
+    it("writes half points as fractions when this browser kept that choice", async () => {
+      window.localStorage.setItem(DISPLAY_SETTINGS_STORAGE_KEY, '{"halfPoints":"fraction"}');
       holding(runtime, finishedGame());
       await openGame(runtime);
 
-      expect(screen.getByText("You won by 34.5")).toBeInTheDocument();
-      expect(screen.getByText("168 + 5.5")).toBeInTheDocument();
+      expect(screen.getByText("You won by 34½")).toBeInTheDocument();
+      expect(screen.getByText("168 + 5½")).toBeInTheDocument();
     });
 
     it("plays a 5×5 game on its own board, with its own handicap", async () => {
@@ -516,7 +516,7 @@ describe("GamePage", () => {
 
       expect(screen.getByRole("region", { name: /Exponent ladder/ })).toBeInTheDocument();
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"largeBoard":false,"exponentLadder":true,"timelineChart":"line","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false,"halfPoints":"fraction"}',
+        '{"largeBoard":false,"exponentLadder":true,"timelineChart":"line","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false,"halfPoints":"decimal","searchProgress":"line"}',
       );
     });
 
@@ -548,7 +548,7 @@ describe("GamePage", () => {
       expect(strip().querySelector("polyline")).toBeNull();
       expect(strip().querySelectorAll(".lead-bar").length).toBeGreaterThan(0);
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"largeBoard":false,"exponentLadder":false,"timelineChart":"bars","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false,"halfPoints":"fraction"}',
+        '{"largeBoard":false,"exponentLadder":false,"timelineChart":"bars","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false,"halfPoints":"decimal","searchProgress":"line"}',
       );
     });
 
@@ -558,7 +558,7 @@ describe("GamePage", () => {
       const strip = () => screen.getByRole("img", { name: /Who leads after each move/ });
 
       // The scale's numbers are the strip's only text.
-      expect(strip().textContent).toMatch(/^[\d½]+$/u);
+      expect(strip().textContent).toMatch(/^[\d0.5]+$/u);
       expect(strip().querySelectorAll(".border-dotted").length).toBeGreaterThan(0);
 
       await flipInSettings("Evaluation y-axis");
@@ -581,8 +581,8 @@ describe("GamePage", () => {
       await openGame(runtime);
 
       const readout = within(screen.getByRole("region", { name: "Score" }));
-      expect(readout.queryByText("+34½")).not.toBeInTheDocument();
-      expect(screen.getByRole("img", { name: /Who leads/ })).toHaveAccessibleName(/34½/);
+      expect(readout.queryByText("+34.5")).not.toBeInTheDocument();
+      expect(screen.getByRole("img", { name: /Who leads/ })).toHaveAccessibleName(/34.5/);
     });
 
     it("offers no lead strip before there is a game to have led in", async () => {
@@ -618,7 +618,7 @@ describe("GamePage", () => {
       await openGame(runtime);
 
       const result = within(screen.getByRole("dialog", { name: "You won" }));
-      expect(result.getByText("by 34\u00bd")).toBeInTheDocument();
+      expect(result.getByText("by 34.5")).toBeInTheDocument();
     });
 
     it("shows no rating after a casual game, and asks for none", async () => {
@@ -688,7 +688,7 @@ describe("GamePage", () => {
       await waitFor(() => {
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       });
-      expect(screen.getByText("You won by 34\u00bd")).toBeInTheDocument();
+      expect(screen.getByText("You won by 34.5")).toBeInTheDocument();
     });
   });
 

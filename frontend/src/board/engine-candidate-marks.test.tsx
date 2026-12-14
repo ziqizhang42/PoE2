@@ -69,7 +69,7 @@ describe("EngineCandidateMarks", () => {
 
     const best = view.container.querySelectorAll('[data-engine-rank="1"]');
     expect(best).toHaveLength(2);
-    expect(best[0]).toHaveTextContent("+2½");
+    expect(best[0]).toHaveTextContent("+2.5");
     expect(best[0]).toHaveClass("text-pen-1-text");
     expect(view.container.querySelector('[data-engine-rank="2"]')).toHaveTextContent("−1");
     expect(view.container.querySelector('[data-engine-rank="2"]')).toHaveClass("text-pen-2-text");
@@ -135,7 +135,7 @@ describe("EngineCandidateMarks", () => {
     );
 
     const margin = view.container.querySelector('[data-engine-rank="1"]');
-    expect(margin).toHaveTextContent("+1½");
+    expect(margin).toHaveTextContent("+1.5");
     expect(margin).toHaveClass("text-pen-2-text");
     const winRate = view.container.querySelector('[data-engine-rank="2"]');
     expect(winRate).toHaveTextContent("38850K");

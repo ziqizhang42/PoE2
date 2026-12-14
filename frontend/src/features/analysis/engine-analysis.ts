@@ -64,7 +64,15 @@ export type EngineAnalysisState =
       /** Average live search throughput through the latest completed depth. */
       readonly nodesPerSecond: number | null;
     }
-  | { readonly status: "ready"; readonly report: EngineAnalysisReport }
+  | {
+      readonly status: "ready";
+      readonly report: EngineAnalysisReport;
+      /**
+       * The average throughput of the search that found the report; absent
+       * when it came from the cache or was too short to measure.
+       */
+      readonly nodesPerSecond?: number;
+    }
   | {
       readonly status: "error";
       readonly message: string;

@@ -17,7 +17,7 @@ describe("board settings dialog", () => {
 
     expect(screen.getByRole("radio", { name: "7×7" })).toBeChecked();
     expect(slider()).toHaveValue("11");
-    expect(slider()).toHaveAttribute("aria-valuetext", "5½ points, the usual handicap");
+    expect(slider()).toHaveAttribute("aria-valuetext", "5.5 points, the usual handicap");
 
     await userEvent.click(screen.getByRole("radio", { name: "5×5" }));
     expect(slider()).toHaveValue("16");

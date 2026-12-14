@@ -67,7 +67,12 @@ async function botSearch(count = 1) {
 async function botReplies(app: TestRuntime, move: Parameters<typeof engineSuccess>[0], count = 1) {
   const { worker, command } = await botSearch(count);
   act(() => {
-    worker.emit({ type: "result", requestId: command.requestId, response: engineSuccess(move) });
+    worker.emit({
+      type: "result",
+      requestId: command.requestId,
+      response: engineSuccess(move),
+      elapsedMs: 1_000,
+    });
   });
   act(() => {
     app.clock.advance(MIN_BOT_REPLY_MS);
@@ -240,14 +245,14 @@ describe("playing the bot", () => {
   it("writes the handicap's half again when the settings change how, though the page reads no settings", async () => {
     await openSetup(runtime());
     const handicap = screen.getByRole("slider", { name: "Player 2's handicap" });
-    expect(screen.getByText("5½ points")).toBeVisible();
+    expect(screen.getByText("5.5 points")).toBeVisible();
 
     await userEvent.click(screen.getByRole("button", { name: "Settings" }));
-    await userEvent.click(screen.getByRole("radio", { name: "5.5" }));
+    await userEvent.click(screen.getByRole("radio", { name: "5½" }));
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
 
-    expect(screen.getByText("5.5 points")).toBeVisible();
-    expect(handicap).toHaveAttribute("aria-valuetext", "5.5 points, the usual handicap");
+    expect(screen.getByText("5½ points")).toBeVisible();
+    expect(handicap).toHaveAttribute("aria-valuetext", "5½ points, the usual handicap");
     // The same slider, so the page was written again rather than built anew.
     expect(screen.getByRole("slider", { name: "Player 2's handicap" })).toBe(handicap);
   });

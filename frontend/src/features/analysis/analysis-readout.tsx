@@ -5,6 +5,7 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 
 import {
@@ -38,6 +39,9 @@ import {
 import { formatNodesPerSecond } from "./engine-search-rate.ts";
 import { LinePreview } from "./line-preview.tsx";
 import { linePreviewPosition } from "./line-preview-model.ts";
+import type { SearchMotion } from "./search-motion.ts";
+import { useSearchProgress } from "./search-progress-context.ts";
+import { SearchRing } from "./search-progress.tsx";
 
 export function AnalysisReadout({
   state,
@@ -47,9 +51,12 @@ export function AnalysisReadout({
   onSelectLine,
   onPlayLine,
   controls,
+  motion = null,
   viewer = 1,
 }: {
   readonly state: EngineAnalysisState;
+  /** The search under way, or how the last one ended, for the progress bar. */
+  readonly motion?: SearchMotion | null;
   readonly rootPlayer?: Player;
   /** Whose side the values are written for. */
   readonly viewer?: Player;
@@ -64,7 +71,12 @@ export function AnalysisReadout({
   const report = visibleEngineReport(state);
 
   return (
-    <EngineAnalysisCard titleId="engine-analysis-title" controls={controls}>
+    <EngineAnalysisCard
+      titleId="engine-analysis-title"
+      controls={controls}
+      motion={motion}
+      tone={rootPlayer}
+    >
       <div aria-live="polite" aria-atomic="true">
         {state.status === "unavailable" ? (
           <p className={NOTE}>
@@ -79,7 +91,7 @@ export function AnalysisReadout({
         ) : state.status === "loading" ? (
           <p className={NOTE}>Loading engine…</p>
         ) : state.status === "analyzing" && report === null ? (
-          <p className={NOTE}>Searching…</p>
+          <SearchingNote live>Searching…</SearchingNote>
         ) : report === null ? (
           <p role="alert" className={NOTE}>
             {state.status === "error" ? state.message : "No analysis is available."}
@@ -99,7 +111,11 @@ export function AnalysisReadout({
               viewer={viewer}
               {...(rootGame === undefined ? {} : { rootGame })}
               selectedRank={selectedRank}
-              {...(state.status === "analyzing" ? { nodesPerSecond: state.nodesPerSecond } : {})}
+              live
+              {...(state.status === "analyzing" ||
+              (state.status === "ready" && state.nodesPerSecond !== undefined)
+                ? { nodesPerSecond: state.nodesPerSecond }
+                : {})}
               {...(onSelectLine === undefined ? {} : { onSelectLine })}
               {...(onPlayLine === undefined ? {} : { onPlayLine })}
             />
@@ -117,10 +133,13 @@ export function EngineReport({
   rootGame,
   selectedRank,
   nodesPerSecond,
+  live = false,
   onSelectLine,
   onPlayLine,
 }: {
   readonly report: EngineAnalysisReport;
+  /** The report is of the position being searched, so the ring follows that search. */
+  readonly live?: boolean;
   readonly rootPlayer: Player;
   /** Whose side the values are written for: their lead, or their chance to win. */
   readonly viewer?: Player;
@@ -167,7 +186,11 @@ export function EngineReport({
     };
   }, [hovered]);
 
+  const progress = useSearchProgress();
+  const ringed = progress.style === "ring";
   const previewable = rootGame !== undefined;
+  // The 3×3 board, and some 5×5 positions, are solved from a table, not searched.
+  const searched = !report.exact || report.nodes > 0;
   const learnedHandicap = rootGame === undefined ? null : learnedHandicapNote(report, rootGame);
   const show = (rank: number, index: number, anchor: HTMLElement): void => {
     setHovered({ rank, index, anchor });
@@ -184,7 +207,7 @@ export function EngineReport({
     setHovered(null);
   };
 
-  return (
+  const standing = (
     <>
       <p
         className={`num text-2xl leading-none font-medium tracking-tight ${engineEvaluationToneClass(
@@ -199,33 +222,56 @@ export function EngineReport({
       report.drawRate === 0 ? null : (
         <DrawShares winRate={report.winRate} drawRate={report.drawRate} viewer={viewer} />
       )}
-      <p className="mt-2 text-sm text-ink-2">
-        Best move <b className="num font-semibold text-ink">{formatSquare(report.bestMove)}</b>
-      </p>
+    </>
+  );
+
+  return (
+    <>
+      {ringed ? (
+        <div className="flex items-center gap-3">
+          <SearchRing
+            motion={live ? progress.motion : null}
+            solved={report.exact}
+            {...(report.exact ? {} : { label: depthLabel(report) })}
+          >
+            {report.selectiveDepth === undefined ? (
+              report.completedDepth
+            ) : (
+              <span className="flex flex-col items-center gap-0.5">
+                {report.completedDepth}
+                <span className="text-[9px] font-normal text-ink-3">{report.selectiveDepth}</span>
+              </span>
+            )}
+          </SearchRing>
+          <div className="min-w-0">{standing}</div>
+        </div>
+      ) : (
+        standing
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         {report.exact ? (
-          // A solved position has no depth or search rate worth reporting.
+          // Searched to the end of the game, so its depth is only the moves left.
           <Chip>exact</Chip>
-        ) : (
-          <>
-            <Chip>
-              depth <span className="num ml-1">{report.completedDepth}</span>
-              {report.selectiveDepth === undefined ? null : (
-                // MCTS's depth is its simulations' average; the deepest follows it.
-                <span className="num text-ink-3">
-                  <span aria-hidden="true">/</span>
-                  <span className="sr-only">, deepest </span>
-                  {report.selectiveDepth}
-                </span>
-              )}
-            </Chip>
-            <Chip>
-              <span className="num">{formatNodes(report.nodes)}</span>&nbsp;
-              {mcts ? "sims" : "nodes"}
-            </Chip>
-          </>
+        ) : ringed ? null : (
+          <Chip>
+            depth <span className="num ml-1">{report.completedDepth}</span>
+            {report.selectiveDepth === undefined ? null : (
+              // MCTS's depth is its simulations' average; the deepest follows it.
+              <span className="num text-ink-3">
+                <span aria-hidden="true">/</span>
+                <span className="sr-only">, deepest </span>
+                {report.selectiveDepth}
+              </span>
+            )}
+          </Chip>
         )}
-        {nodesPerSecond === undefined || report.exact ? null : (
+        {searched ? (
+          <Chip>
+            <span className="num">{formatNodes(report.nodes)}</span>&nbsp;
+            {mcts ? "sims" : "nodes"}
+          </Chip>
+        ) : null}
+        {nodesPerSecond === undefined || !searched ? null : (
           <Chip>
             <span className="num">
               {nodesPerSecond === null ? "—" : formatNodesPerSecond(nodesPerSecond)}
@@ -368,6 +414,34 @@ export function EngineReport({
         <LinePreview anchor={hovered.anchor} position={preview} />
       )}
     </>
+  );
+}
+
+/** "Depth 9", or with MCTS "Depth 9, deepest 14". */
+function depthLabel(report: EngineAnalysisReport): string {
+  return report.selectiveDepth === undefined
+    ? `Depth ${String(report.completedDepth)}`
+    : `Depth ${String(report.completedDepth)}, deepest ${String(report.selectiveDepth)}`;
+}
+
+/** A note while a search has nothing to show yet; with the ring style, beside a ring. */
+export function SearchingNote({
+  live = false,
+  children,
+}: {
+  /** The note is of the position being searched, so the ring follows that search. */
+  readonly live?: boolean;
+  readonly children: ReactNode;
+}) {
+  const progress = useSearchProgress();
+  if (progress.style !== "ring") {
+    return <p className={NOTE}>{children}</p>;
+  }
+  return (
+    <div className="flex items-center gap-3">
+      <SearchRing motion={live ? progress.motion : null}>…</SearchRing>
+      <p className={NOTE}>{children}</p>
+    </div>
   );
 }
 

@@ -65,7 +65,7 @@ describe("Scrubber", () => {
       const onSeek = renderScrubber();
 
       hover(50);
-      expect(note()).toHaveTextContent("Move 2 a1 · −1½");
+      expect(note()).toHaveTextContent("Move 2 a1 · −1.5");
       expect(screen.getByText("a1")).toHaveClass("text-pen-2-text");
 
       hover(30);
@@ -90,12 +90,12 @@ describe("Scrubber", () => {
       expect(note()).toHaveTextContent("Move 1 d4 · −1");
       // After two, Player 1 is to move, a point and a half behind.
       hover(50);
-      expect(note()).toHaveTextContent("Move 2 a1 · −1½");
+      expect(note()).toHaveTextContent("Move 2 a1 · −1.5");
       // The value still takes the leader's colour.
-      expect(screen.getByText("−1½")).toHaveClass("text-pen-2-text");
+      expect(screen.getByText("−1.5")).toHaveClass("text-pen-2-text");
       expect(screen.getByRole("slider", { name: "Position after ply" })).toHaveAttribute(
         "aria-valuetext",
-        "Ply 4 of 4, engine evaluation +2½, advantage blue",
+        "Ply 4 of 4, engine evaluation +2.5, advantage blue",
       );
     });
 
@@ -156,9 +156,9 @@ describe("Scrubber", () => {
       renderScrubber({ evaluations: null });
 
       hover(5);
-      expect(note()).toHaveTextContent(/^Start · (level|[+−][\d½]+)$/u);
+      expect(note()).toHaveTextContent(/^Start · (level|[+−][\d0.5]+)$/u);
       hover(90);
-      expect(note()).toHaveTextContent(/^Move 4 a2 · (level|[+−][\d½]+)$/u);
+      expect(note()).toHaveTextContent(/^Move 4 a2 · (level|[+−][\d0.5]+)$/u);
     });
   });
 
@@ -179,7 +179,7 @@ describe("Scrubber", () => {
       expect(onSeek).not.toHaveBeenCalled();
 
       touch("pointerMove", 50);
-      expect(note()).toHaveTextContent("Move 2 a1 · −1½");
+      expect(note()).toHaveTextContent("Move 2 a1 · −1.5");
       expect(onSeek).toHaveBeenLastCalledWith(2);
 
       touch("pointerUp", 50);
@@ -233,7 +233,7 @@ describe("Scrubber", () => {
       const full = squares(allSquares().map(formatSquare));
       renderScrubber({ moves: full, evaluations: null, boardFull: true });
 
-      expect(screen.getByRole("img")).toHaveAccessibleName(/Player 1 finished ahead by 34½/u);
+      expect(screen.getByRole("img")).toHaveAccessibleName(/Player 1 finished ahead by 34.5/u);
     });
 
     it("does not turn an early resignation into a full-board result", () => {

@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { formatGain, formatHalfPoints, formatPoints, setHalfPointStyle } from "./half-points.ts";
 
 describe("formatHalfPoints", () => {
+  // Each test sets out from the fractions; the decimals have a test of their own.
+  beforeEach(() => {
+    setHalfPointStyle("fraction");
+  });
+
   it("keeps the fraction rather than rounding it away", () => {
     expect(formatHalfPoints(1)).toBe("½");
     expect(formatHalfPoints(2)).toBe("1");
@@ -35,6 +40,11 @@ describe("formatHalfPoints", () => {
 });
 
 describe("formatPoints", () => {
+  // Each test sets out from the fractions; the decimals have a test of their own.
+  beforeEach(() => {
+    setHalfPointStyle("fraction");
+  });
+
   it("writes whole and half points as ever", () => {
     expect(formatPoints(8)).toBe("8");
     expect(formatPoints(5.5)).toBe("5½");
@@ -57,6 +67,11 @@ describe("formatPoints", () => {
 });
 
 describe("formatGain", () => {
+  // Each test sets out from the fractions; the decimals have a test of their own.
+  beforeEach(() => {
+    setHalfPointStyle("fraction");
+  });
+
   it("writes whole and half points as ever", () => {
     expect(formatGain(16)).toBe("16");
     expect(formatGain(1.5)).toBe("1½");

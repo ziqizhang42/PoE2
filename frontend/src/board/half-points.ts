@@ -3,7 +3,7 @@ export type HalfPointStyle = "fraction" | "decimal";
 
 export const HALF_POINT_STYLES: readonly HalfPointStyle[] = ["fraction", "decimal"];
 
-export const DEFAULT_HALF_POINT_STYLE: HalfPointStyle = "fraction";
+export const DEFAULT_HALF_POINT_STYLE: HalfPointStyle = "decimal";
 
 let halfPointStyle: HalfPointStyle = DEFAULT_HALF_POINT_STYLE;
 

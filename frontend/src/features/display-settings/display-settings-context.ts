@@ -1,6 +1,10 @@
 import { createContext, useContext } from "react";
 
 import type { HalfPointStyle } from "../../board/half-points.ts";
+import {
+  DEFAULT_SEARCH_PROGRESS_STYLE,
+  type SearchProgressStyle,
+} from "../analysis/search-motion.ts";
 import type { DisplaySettings } from "./display-settings.ts";
 
 export interface DisplaySettingsControl {
@@ -29,4 +33,14 @@ export function useDisplaySettings(): DisplaySettingsControl {
  */
 export function useHalfPointStyle(): HalfPointStyle {
   return useDisplaySettings().settings.halfPoints;
+}
+
+/**
+ * How the Engine card shows a search under way. The card is drawn alone in
+ * some places, as in its own tests, so it falls back to the default there.
+ */
+export function useSearchProgressStyle(): SearchProgressStyle {
+  return (
+    useContext(DisplaySettingsContext)?.settings.searchProgress ?? DEFAULT_SEARCH_PROGRESS_STYLE
+  );
 }

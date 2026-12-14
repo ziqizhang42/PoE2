@@ -62,11 +62,16 @@ describe("BrowserEngineClient", () => {
       update: engineSuccess("d4", 1),
       elapsedMs: 250,
     });
-    worker.emit({ type: "result", requestId: 1, response: engineSuccess("d4", 3) });
+    worker.emit({
+      type: "result",
+      requestId: 1,
+      response: engineSuccess("d4", 3),
+      elapsedMs: 1_000,
+    });
 
     expect(first.onStarted).toHaveBeenCalledOnce();
     expect(first.onProgress).toHaveBeenCalledWith(engineSuccess("d4", 1), 250);
-    expect(first.onResult).toHaveBeenCalledWith(engineSuccess("d4", 3));
+    expect(first.onResult).toHaveBeenCalledWith(engineSuccess("d4", 3), 1_000);
 
     client.analyze({ moves: ["d4"], searchTimeMs: 5_000, multiPv: 3 }, callbacks());
     expect(createWorker).toHaveBeenCalledOnce();
@@ -83,7 +88,7 @@ describe("BrowserEngineClient", () => {
 
     handle.cancel();
     expect(firstWorker.terminate).toHaveBeenCalledOnce();
-    firstWorker.emit({ type: "result", requestId: 1, response: engineSuccess() });
+    firstWorker.emit({ type: "result", requestId: 1, response: engineSuccess(), elapsedMs: 1_000 });
     expect(first.onResult).not.toHaveBeenCalled();
 
     client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
@@ -104,7 +109,7 @@ describe("BrowserEngineClient", () => {
     handle.cancel();
     expect(worker.terminate).not.toHaveBeenCalled();
     expect(Atomics.load(stopSignal, 0)).toBe(1);
-    worker.emit({ type: "result", requestId: 1, response: engineSuccess() });
+    worker.emit({ type: "result", requestId: 1, response: engineSuccess(), elapsedMs: 1_000 });
     expect(first.onResult).not.toHaveBeenCalled();
 
     // The next search gets a value of its own, stored before it is sent.
@@ -118,11 +123,11 @@ describe("BrowserEngineClient", () => {
     client.analyze({ moves: ["d4", "c3"], searchTimeMs: 20_000 }, third);
     expect(Atomics.load(stopSignal, 0)).toBe(3);
     expect(worker.posted).toHaveLength(2);
-    worker.emit({ type: "result", requestId: 2, response: engineSuccess() });
+    worker.emit({ type: "result", requestId: 2, response: engineSuccess(), elapsedMs: 1_000 });
     expect(second.onResult).not.toHaveBeenCalled();
     expect(Atomics.load(stopSignal, 0)).toBe(4);
     expect(worker.posted[2]?.request).toMatchObject({ moves: ["d4", "c3"], stopId: 4 });
-    worker.emit({ type: "result", requestId: 3, response: engineSuccess("c3") });
+    worker.emit({ type: "result", requestId: 3, response: engineSuccess("c3"), elapsedMs: 1_000 });
     expect(third.onResult).toHaveBeenCalledOnce();
     expect(worker.terminate).not.toHaveBeenCalled();
   });
@@ -141,7 +146,7 @@ describe("BrowserEngineClient", () => {
       engine: LOADED,
       stopSignal: new Int32Array(1),
     });
-    workers[0]?.emit({ type: "result", requestId: 1, response: engineSuccess() });
+    workers[0]?.emit({ type: "result", requestId: 1, response: engineSuccess(), elapsedMs: 1_000 });
     client.analyze({ moves: ["d4"], searchTimeMs: 1_000 }, callbacks());
     expect(workers[0]?.posted[1]?.request.stopId).toBe(1);
 
@@ -200,6 +205,7 @@ describe("BrowserEngineClient", () => {
       type: "result",
       requestId: 1,
       response: engineSuccess("a1", 0, { exact: true }),
+      elapsedMs: 1_000,
     });
     expect(first.onResult).not.toHaveBeenCalled();
     expect(worker.posted.map((command) => command.request.moves)).toEqual([["a1"], ["c1"]]);
@@ -209,6 +215,7 @@ describe("BrowserEngineClient", () => {
       type: "result",
       requestId: 3,
       response: engineSuccess("d4", 0, { exact: true }),
+      elapsedMs: 1_000,
     });
     expect(newest.onStarted).toHaveBeenCalledOnce();
     expect(newest.onResult).toHaveBeenCalledOnce();
@@ -226,7 +233,7 @@ describe("BrowserEngineClient", () => {
     const live = callbacks();
 
     client.analyze({ moves: [], searchTimeMs: 1_000 }, callbacks());
-    workers[0]?.emit({ type: "result", requestId: 1, response: engineSuccess() });
+    workers[0]?.emit({ type: "result", requestId: 1, response: engineSuccess(), elapsedMs: 1_000 });
     client.analyze({ moves: ["a1"], searchTimeMs: 1_000, boardSize: 5 }, callbacks());
     client.analyze({ moves: ["b1"], searchTimeMs: 1_000, boardSize: 5 }, live);
     client.restart();
@@ -242,7 +249,12 @@ describe("BrowserEngineClient", () => {
       },
     ]);
 
-    workers[2]?.emit({ type: "result", requestId: 3, response: engineSuccess("c3") });
+    workers[2]?.emit({
+      type: "result",
+      requestId: 3,
+      response: engineSuccess("c3"),
+      elapsedMs: 1_000,
+    });
     expect(live.onResult).toHaveBeenCalledOnce();
   });
 
@@ -273,7 +285,12 @@ describe("BrowserEngineClient", () => {
         engine: { threads: 4, hashMb: 256 },
       },
     ]);
-    workers[2]?.emit({ type: "result", requestId: 2, response: engineSuccess("c3") });
+    workers[2]?.emit({
+      type: "result",
+      requestId: 2,
+      response: engineSuccess("c3"),
+      elapsedMs: 1_000,
+    });
     expect(live.onResult).toHaveBeenCalledOnce();
   });
 

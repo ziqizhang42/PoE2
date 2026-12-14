@@ -63,6 +63,8 @@ export type EngineWorkerEvent =
       readonly type: "result";
       readonly requestId: number;
       readonly response: AnalysisResponse;
+      /** Monotonic wall time the whole search took in the Worker. */
+      readonly elapsedMs: number;
     }
   | {
       readonly type: "failure";

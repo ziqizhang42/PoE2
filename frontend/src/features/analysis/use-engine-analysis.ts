@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { Square, Variant } from "@poe2/rules";
+import { BOARD_SIZE, type Square, type Variant } from "@poe2/rules";
 
 import {
   browserEngineClient,
@@ -27,6 +27,8 @@ import {
 } from "./engine-analysis.ts";
 import { engineIdentity, type PositionAnalysisSettings } from "./analysis-settings.ts";
 import { nodesPerSecondSince, rateOrigin, type RateOrigin } from "./engine-search-rate.ts";
+import type { SearchMotion } from "./search-motion.ts";
+import { useSearchMotion } from "./use-search-motion.ts";
 
 const IDLE_STATE: EngineAnalysisState = { status: "idle" };
 
@@ -36,6 +38,10 @@ interface ActiveAnalysis {
   retained: EngineAnalysisReport | null;
   /** Where its search's throughput is counted from, once it first reports. */
   rateFrom: RateOrigin | null;
+  /** Its search's latest throughput, while `retained` is that search's own report. */
+  nodesPerSecond: number | null;
+  /** Its search's id for the progress bar. */
+  readonly motionId: number;
 }
 
 export interface EngineAnalysisController {
@@ -44,6 +50,8 @@ export interface EngineAnalysisController {
   readonly reports: readonly (EngineAnalysisReport | null)[];
   readonly analyze: (settings: PositionAnalysisSettings) => void;
   readonly cancel: () => void;
+  /** The search under way, or how the last one ended, for the progress bar. */
+  readonly motion: SearchMotion | null;
 }
 
 /** Runs standalone-board searches through the shared browser engine. */
@@ -85,6 +93,7 @@ export function useEngineAnalysis(
     stateRef.current = next;
     setState(next);
   }, []);
+  const { motion, begin, started, reported, ended, clear } = useSearchMotion();
 
   useEffect(() => {
     if (currentPositionKey.current === positionKey) {
@@ -94,7 +103,8 @@ export function useEngineAnalysis(
     activeRef.current?.handle?.cancel();
     activeRef.current = null;
     publish(IDLE_STATE);
-  }, [positionKey, publish]);
+    clear();
+  }, [clear, positionKey, publish]);
 
   useEffect(
     () => () => {
@@ -119,6 +129,7 @@ export function useEngineAnalysis(
       if (cached?.satisfiesRequest === true) {
         remember(reportKey, cached.report);
         publish({ status: "ready", report: cached.report });
+        clear();
         return;
       }
 
@@ -128,7 +139,14 @@ export function useEngineAnalysis(
       if (previous !== null) {
         remember(reportKey, previous);
       }
-      const active: ActiveAnalysis = { handle: null, previous, retained: previous, rateFrom: null };
+      const active: ActiveAnalysis = {
+        handle: null,
+        previous,
+        retained: previous,
+        rateFrom: null,
+        nodesPerSecond: null,
+        motionId: begin(),
+      };
       activeRef.current = active;
       publish({ status: "loading" });
 
@@ -140,6 +158,7 @@ export function useEngineAnalysis(
         const latest = active.retained;
         activeRef.current = null;
         publish({ status: "error", message, previous: latest });
+        ended(active.motionId, "stopped");
       };
       const convert = (success: Parameters<typeof engineAnalysisReport>[0]) => {
         try {
@@ -155,6 +174,8 @@ export function useEngineAnalysis(
         onStarted() {
           if (isCurrent()) {
             publish({ status: "analyzing", progress: null, previous, nodesPerSecond: null });
+            // The solved boards have no limit: they search until they know.
+            started(active.motionId, variant.boardSize === BOARD_SIZE ? settings.limit : null);
           }
         },
         onProgress(update, elapsedMs) {
@@ -166,16 +187,15 @@ export function useEngineAnalysis(
             const deepest = cacheEngineAnalysisProgress(variant, encodedMoves, settings, progress);
             active.retained = deepest;
             active.rateFrom ??= rateOrigin(update, elapsedMs);
+            const nodesPerSecond = nodesPerSecondSince(active.rateFrom, update.nodes, elapsedMs);
+            // A deeper report from an earlier search was not this one's.
+            active.nodesPerSecond = deepest === progress ? nodesPerSecond : null;
             remember(reportKey, deepest);
-            publish({
-              status: "analyzing",
-              progress,
-              previous,
-              nodesPerSecond: nodesPerSecondSince(active.rateFrom, update.nodes, elapsedMs),
-            });
+            publish({ status: "analyzing", progress, previous, nodesPerSecond });
+            reported(active.motionId, update.nodes, nodesPerSecond);
           }
         },
-        onResult(response) {
+        onResult(response, elapsedMs) {
           if (!isCurrent()) {
             return;
           }
@@ -188,13 +208,36 @@ export function useEngineAnalysis(
             const deepest = cacheEngineAnalysisResult(variant, encodedMoves, settings, report);
             remember(reportKey, deepest);
             activeRef.current = null;
-            publish({ status: "ready", report: deepest });
+            // The result counts every node searched, the last unfinished depth's too.
+            const nodesPerSecond = nodesPerSecondSince(
+              active.rateFrom ?? rateOrigin(response, elapsedMs),
+              response.nodes,
+              elapsedMs,
+            );
+            publish({
+              status: "ready",
+              report: deepest,
+              ...(deepest === report && nodesPerSecond !== null ? { nodesPerSecond } : {}),
+            });
+            ended(active.motionId, response.exact ? "solved" : "limit", elapsedMs);
           }
         },
         onFailure: fail,
       });
     },
-    [client, encodedMoves, positionKey, publish, remember, variant],
+    [
+      begin,
+      clear,
+      client,
+      encodedMoves,
+      ended,
+      positionKey,
+      publish,
+      remember,
+      reported,
+      started,
+      variant,
+    ],
   );
 
   const cancel = useCallback(() => {
@@ -205,8 +248,17 @@ export function useEngineAnalysis(
 
     active.handle?.cancel();
     activeRef.current = null;
-    publish(active.retained === null ? IDLE_STATE : { status: "ready", report: active.retained });
-  }, [publish]);
+    ended(active.motionId, "stopped");
+    publish(
+      active.retained === null
+        ? IDLE_STATE
+        : {
+            status: "ready",
+            report: active.retained,
+            ...(active.nodesPerSecond === null ? {} : { nodesPerSecond: active.nodesPerSecond }),
+          },
+    );
+  }, [ended, publish]);
 
   const reportAt = (key: string): EngineAnalysisReport | null =>
     shownEngine === null ? null : (reportsByPosition.get(`${shownEngine}#${key}`) ?? null);
@@ -215,5 +267,5 @@ export function useEngineAnalysis(
   );
   reports.push(reportAt(positionKey));
 
-  return { state, reports, analyze, cancel };
+  return { state, reports, analyze, cancel, motion };
 }

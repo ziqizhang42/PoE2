@@ -7,7 +7,8 @@ import {
   type EngineUnit,
 } from "../../board/engine-evaluation.ts";
 import { NOTE } from "../../ui/classes.ts";
-import { EngineReport, ValueFor } from "../analysis/analysis-readout.tsx";
+import { EngineReport, SearchingNote, ValueFor } from "../analysis/analysis-readout.tsx";
+import type { SearchMotion } from "../analysis/search-motion.ts";
 import {
   ENGINE_UNSUPPORTED_MESSAGE,
   engineUnsupportedMessage,
@@ -27,10 +28,13 @@ export function GameAnalysisPanel({
   onSelectLine,
   onPlayLine,
   controls,
+  motion = null,
   unit = "halfPoints",
   viewer = 1,
 }: {
   readonly state: GameAnalysisState;
+  /** The search under way, or how the last one ended, for the progress bar. */
+  readonly motion?: SearchMotion | null;
   readonly ply: number;
   /** What a finished game's value is shown in: its margin, or a certain win. */
   readonly unit?: EngineUnit;
@@ -49,9 +53,18 @@ export function GameAnalysisPanel({
   const emptyMessage = point === null ? emptyPositionMessage(state, ply) : null;
   const showingActiveProgress =
     state.status === "analyzing" && state.progress !== null && state.progress.ply === ply;
+  // Whether the shown position is the one being searched, or was the last searched.
+  const searchedHere =
+    (state.status === "analyzing" || state.status === "loading") &&
+    (state.activity.kind === "position" ? state.activity.ply === ply : showingActiveProgress);
 
   return (
-    <EngineAnalysisCard titleId="replay-analysis-title" controls={controls}>
+    <EngineAnalysisCard
+      titleId="replay-analysis-title"
+      controls={controls}
+      motion={motion}
+      tone={rootPlayer}
+    >
       <div aria-live="polite" aria-atomic="true">
         {state.status === "unavailable" ? (
           <p className={NOTE}>
@@ -68,7 +81,9 @@ export function GameAnalysisPanel({
             ) : null}
 
             {point === null ? (
-              emptyMessage === null ? null : (
+              emptyMessage === null ? null : searchedHere ? (
+                <SearchingNote live>{emptyMessage}</SearchingNote>
+              ) : (
                 <p className={NOTE}>{emptyMessage}</p>
               )
             ) : point.kind === "terminal" ? (
@@ -84,6 +99,7 @@ export function GameAnalysisPanel({
                 viewer={viewer}
                 {...(rootGame === undefined ? {} : { rootGame })}
                 selectedRank={selectedRank}
+                live={searchedHere}
                 onSelectLine={onSelectLine}
                 {...(onPlayLine === undefined ? {} : { onPlayLine })}
                 {...(showingActiveProgress ? { nodesPerSecond: state.nodesPerSecond } : {})}
