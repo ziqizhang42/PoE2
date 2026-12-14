@@ -110,7 +110,7 @@ function CandidateMark({
   readonly evaluations: boolean;
   readonly viewer: Player;
 }) {
-  const evaluation = marks === "ghost" && evaluations ? (group.evaluationHalfPoints ?? null) : null;
+  const valued = marks === "ghost" && evaluations;
   const shared = {
     "data-engine-rank": group.rank,
     "data-root-player": rootPlayer,
@@ -125,14 +125,8 @@ function CandidateMark({
       </span>
     );
   }
-  if (evaluation === null) {
-    return (
-      <span {...shared} className={`${GHOST} ${GHOST_RANK}`}>
-        {group.rank}
-      </span>
-    );
-  }
-  if (group.winRate !== undefined) {
+  // MCTS's net gives a move a chance of winning and no margin at all.
+  if (valued && group.winRate !== undefined) {
     const lead = winRateLead(group.winRate);
     return (
       <span
@@ -144,6 +138,14 @@ function CandidateMark({
         {group.visits === undefined ? null : (
           <span className={GHOST_SIMULATIONS}>{VISITS.format(group.visits)}</span>
         )}
+      </span>
+    );
+  }
+  const evaluation = valued ? (group.evaluationHalfPoints ?? null) : null;
+  if (evaluation === null) {
+    return (
+      <span {...shared} className={`${GHOST} ${GHOST_RANK}`}>
+        {group.rank}
       </span>
     );
   }

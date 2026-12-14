@@ -78,24 +78,13 @@ describe("EngineCandidateMarks", () => {
   });
 
   it("shows an MCTS ghost's chance to win in two digits over its simulations", () => {
+    // MCTS's net gives each move a chance of winning and no margin.
     const view = render(
       <EngineCandidateMarks
         size={7}
         groups={[
-          {
-            rank: 1,
-            squares: [square("d4")],
-            evaluationHalfPoints: 9,
-            winRate: 0.62,
-            visits: 850_000,
-          },
-          {
-            rank: 2,
-            squares: [square("c3")],
-            evaluationHalfPoints: 2,
-            winRate: 0.4,
-            visits: 27_500,
-          },
+          { rank: 1, squares: [square("d4")], winRate: 0.62, visits: 850_000 },
+          { rank: 2, squares: [square("c3")], winRate: 0.4, visits: 27_500 },
         ]}
         selectedRank={1}
         rootPlayer={1}
