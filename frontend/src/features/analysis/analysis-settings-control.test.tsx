@@ -196,16 +196,20 @@ describe("AnalysisSettingsDialog", () => {
 
     await chooseOption(nets, "run1/g001");
 
-    // MCTS has nets of its own: its strongest, built in, and no net, its random playouts.
+    // MCTS has nets of its own: its strongest, built in, the one before it, and no net, its random playouts.
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
     expect(screen.getByRole("radiogroup", { name: "Search" })).toHaveAccessibleDescription(
       "Reads the likeliest moves deepest. Values moves by wins.",
     );
     const mctsNets = screen.getByRole("combobox", { name: "Net" });
     expect(mctsNets).toHaveTextContent(DEFAULT_MCTS_NET);
-    expect(optionNames(mctsNets)).toEqual([DEFAULT_MCTS_NET, "No net"]);
+    expect(optionNames(mctsNets)).toEqual([DEFAULT_MCTS_NET, "mcts2/g000", "No net"]);
     expect(mctsNets).toHaveAccessibleDescription(
-      "Strongest, built in. Scored 75% vs random playouts over 108 holdout-v2 games.",
+      "Strongest, built in. Scored 58.3% vs mcts2/g000 over 264 holdout-v3 games.",
+    );
+    await chooseOption(mctsNets, "mcts2/g000");
+    expect(mctsNets).toHaveAccessibleDescription(
+      "Scored 75% vs random playouts over 108 holdout-v2 games.",
     );
     await chooseOption(mctsNets, "No net");
     expect(mctsNets).toHaveAccessibleDescription(/^Plays each line out with random moves/u);

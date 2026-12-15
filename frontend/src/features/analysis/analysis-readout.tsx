@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -22,7 +23,8 @@ import { NOTE } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
 import { EngineAnalysisCard, type EngineAnalysisCardControls } from "./engine-analysis-card.tsx";
 import type { EngineAnalysisReport, EngineAnalysisState } from "./engine-analysis.ts";
-import { MCTS_NET_HANDICAP_HALF_POINTS } from "./engine-nets.ts";
+import { DEFAULT_MCTS_NET, MCTS_NET_HANDICAPS } from "./engine-nets.ts";
+import { EngineSettingsContext } from "./engine-settings-context.ts";
 import { ENGINE_UNSUPPORTED_MESSAGE, engineUnsupportedMessage } from "./engine-support.ts";
 import {
   candidateLineAt,
@@ -186,7 +188,10 @@ export function EngineReport({
   const previewable = rootGame !== undefined;
   // The 3×3 board, and some 5×5 positions, are solved from a table, not searched.
   const searched = !report.exact || report.nodes > 0;
-  const learnedHandicap = rootGame === undefined ? null : learnedHandicapNote(report, rootGame);
+  // A report shows only for the engine the settings name, so its net is theirs.
+  const mctsNet = useContext(EngineSettingsContext)?.settings.mctsNet ?? DEFAULT_MCTS_NET;
+  const learnedHandicap =
+    rootGame === undefined ? null : learnedHandicapNote(report, rootGame, mctsNet);
   const show = (rank: number, index: number, anchor: HTMLElement): void => {
     setHovered({ rank, index, anchor });
   };
@@ -228,10 +233,10 @@ export function EngineReport({
             {...(report.exact ? {} : { label: depthLabel(report) })}
           >
             {report.selectiveDepth === undefined ? (
-              report.completedDepth
+              formatDepth(report)
             ) : (
               <span className="flex flex-col items-center gap-0.5">
-                {report.completedDepth}
+                {formatDepth(report)}
                 <span className="text-[9px] font-normal text-ink-3">{report.selectiveDepth}</span>
               </span>
             )}
@@ -247,7 +252,7 @@ export function EngineReport({
           <Chip>exact</Chip>
         ) : ringed ? null : (
           <Chip>
-            depth <span className="num ml-1">{report.completedDepth}</span>
+            depth <span className="num ml-1">{formatDepth(report)}</span>
             {report.selectiveDepth === undefined ? null : (
               // MCTS's depth is its simulations' average; the deepest follows it.
               <span className="num text-ink-3">
@@ -410,11 +415,26 @@ export function EngineReport({
   );
 }
 
-/** "Depth 9", or with MCTS "Depth 9, deepest 14". */
+/** "Depth 9", or with MCTS "Depth 22.4, deepest 44". */
 function depthLabel(report: EngineAnalysisReport): string {
   return report.selectiveDepth === undefined
-    ? `Depth ${String(report.completedDepth)}`
-    : `Depth ${String(report.completedDepth)}, deepest ${String(report.selectiveDepth)}`;
+    ? `Depth ${formatDepth(report)}`
+    : `Depth ${formatDepth(report)}, deepest ${String(report.selectiveDepth)}`;
+}
+
+/**
+ * Minimax's depth, a whole number, or MCTS's, its simulations' average depth
+ * in the tree: "9", "22.4". The engine gives MCTS's to two decimals; one is
+ * written, rounded down as the engine rounds, since its net reaches past 20
+ * and two would not fit the ring. A whole one keeps its decimal ("6.0"), so
+ * the number keeps its width as it grows.
+ */
+function formatDepth(report: EngineAnalysisReport): string {
+  if (report.selectiveDepth === undefined) {
+    return String(report.completedDepth);
+  }
+  const hundredths = Math.round(report.completedDepth * 100);
+  return (Math.floor(hundredths / 10) / 10).toFixed(1);
 }
 
 /** A note while a search has nothing to show yet; with the ring style, beside a ring. */
@@ -523,17 +543,22 @@ function formatCompact(count: number): string {
 }
 
 /**
- * MCTS's net learned from games at 5½ points, so under any other handicap,
- * the standard 7 included, its expected results are rough early in the game and
- * right only late in it. A report from the net has win rates and no margin.
+ * Under a handicap outside those MCTS's net learned from, its expected results
+ * are rough: one that learned at a single handicap, early in the game and
+ * right only late in it. A report from a net has win rates and no margin.
  */
-function learnedHandicapNote(report: EngineAnalysisReport, game: Game): string | null {
+function learnedHandicapNote(report: EngineAnalysisReport, game: Game, net: string): string | null {
+  const learned = MCTS_NET_HANDICAPS[net];
+  const handicap = game.variant.handicapHalfPoints;
   if (
+    learned === undefined ||
     report.winRate === undefined ||
     report.evaluationHalfPoints !== null ||
-    game.variant.handicapHalfPoints === MCTS_NET_HANDICAP_HALF_POINTS
+    (handicap >= learned.fewest && handicap <= learned.most)
   ) {
     return null;
   }
-  return `MCTS's net learned with a ${formatHalfPoints(MCTS_NET_HANDICAP_HALF_POINTS)}-point handicap, so its expected results under this one are rough until late in the game.`;
+  return learned.fewest === learned.most
+    ? `MCTS's net learned with a ${formatHalfPoints(learned.fewest)}-point handicap, so its expected results under this one are rough until late in the game.`
+    : `MCTS's net learned with handicaps from ${formatHalfPoints(learned.fewest)} to ${formatHalfPoints(learned.most)} points, so its expected results under this one are rough.`;
 }

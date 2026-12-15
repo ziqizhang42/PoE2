@@ -19,6 +19,7 @@ import {
   type PackagedNet,
   type Search,
 } from "@poe2/engine-wasm";
+import mcts2G000Url from "@poe2/engine-wasm/nets/mcts2-g000.poe2net?url";
 import run1G000Url from "@poe2/engine-wasm/nets/run1-g000.poe2net?url";
 import run1G001Url from "@poe2/engine-wasm/nets/run1-g001.poe2net?url";
 import run1G002Url from "@poe2/engine-wasm/nets/run1-g002.poe2net?url";
@@ -56,6 +57,7 @@ const NET_FILES: Readonly<Record<string, string>> = {
   "./nets/run1-g002.poe2net": run1G002Url,
   "./nets/run1-g001.poe2net": run1G001Url,
   "./nets/run1-g000.poe2net": run1G000Url,
+  "./nets/mcts2-g000.poe2net": mcts2G000Url,
 };
 
 /** What a gate was won against, when it was no net: the engine before nets, or random playouts. */
@@ -161,14 +163,25 @@ export const DEFAULT_NET: string = SEARCH_NETS.minimax[0].name;
 /** MCTS's strongest net, which it plays and analyzes with until another is chosen. */
 export const DEFAULT_MCTS_NET: string = SEARCH_NETS.mcts[0].name;
 
+/** The handicaps an MCTS net learned from, in half-points, fewest to most. */
+export interface LearnedHandicaps {
+  readonly fewest: number;
+  readonly most: number;
+}
+
 /**
- * The handicap MCTS's one net, `mcts2/g000`, learned from, in half-points:
- * 5½ points, the engine's 7×7 default through 0.17.0. Since 0.18.0 the
- * engine plays 7 by default with the same net, so even in the standard game
- * its win rates are rough until late. The package does not say it, so it is
- * written here, and a test fails when the package ships another MCTS net.
+ * The handicaps each MCTS net learned from, which the package does not say,
+ * so they are written here, and a test fails when the package ships an MCTS
+ * net they leave out. `mcts4/g000` learned from games whose handicaps were
+ * drawn from 4 to 10 points, so its expected results follow the handicap from
+ * the first move. `mcts2/g000` learned at 5½ points, the engine's 7×7 default
+ * through 0.17.0, and hardly moves in the opening, so under any other its
+ * expected results are rough until late in the game.
  */
-export const MCTS_NET_HANDICAP_HALF_POINTS = 11;
+export const MCTS_NET_HANDICAPS: Readonly<Record<string, LearnedHandicaps>> = {
+  "mcts4/g000": { fewest: 8, most: 20 },
+  "mcts2/g000": { fewest: 11, most: 11 },
+};
 
 /** The strongest net of `search`, its default. */
 export function defaultNet(search: Search): string {

@@ -30,8 +30,8 @@ export interface BotOpponent {
 /**
  * Node limits offered for each search. Minimax counts positions, about four
  * million a second on a desktop, and needs about 50 to finish its first
- * depth. MCTS counts simulations: with its net, since the engine's 0.17.1,
- * about 700,000 a second, each worth about ten positions, so its stops start
+ * depth. MCTS counts simulations: with its net, since the engine's 0.19.0,
+ * about 600,000 a second, each worth about ten positions, so its stops start
  * lower; with random playouts about 1.1 million.
  */
 export const NODE_STOPS: Readonly<Record<BotSearch, readonly number[]>> = {
@@ -202,10 +202,11 @@ const MENACE_STEPS: readonly [number, number, number, number] = [100, 1_000, 10_
 
 /**
  * The minimax positions one node is worth, by how its search judges. MCTS's
- * net made it much stronger: at a tenth of a second a move, natively, it
- * scored 56% against minimax with its net while searching about a tenth as
- * many nodes, so a simulation is worth about ten positions, and 71% against
- * random playouts, of which each is worth about a tenth of one. No net costs
+ * nets made it much stronger: at a tenth of a second a move, natively, its
+ * strongest scored 60% against minimax with its net while searching about a
+ * seventh as many nodes, so a simulation is worth about ten positions, and
+ * its first net 71% against random playouts, of which each is worth about a
+ * tenth of one. No net costs
  * minimax about two steps: the first net won 92% of its games against the
  * engine before nets.
  */
@@ -223,7 +224,7 @@ const POSITIONS_PER_NODE: Readonly<Record<Evaluator | MctsEvaluator, number>> = 
 const COUNTED_PER_SECOND: Readonly<Record<Evaluator | MctsEvaluator, number>> = {
   "pattern-gain": 1_000_000,
   "two-ply-closure": 1_000_000,
-  "policy-value": 175_000,
+  "policy-value": 150_000,
   "random-playouts": 275_000,
 };
 

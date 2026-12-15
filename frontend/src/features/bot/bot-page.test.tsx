@@ -186,7 +186,7 @@ describe("playing the bot", () => {
     // MCTS starts on its strongest net, whatever minimax had.
     const nets = screen.getByRole("combobox", { name: "Net" });
     expect(nets).toHaveTextContent(DEFAULT_MCTS_NET);
-    expect(optionNames(nets)).toEqual([DEFAULT_MCTS_NET, "No net"]);
+    expect(optionNames(nets)).toEqual([DEFAULT_MCTS_NET, "mcts2/g000", "No net"]);
 
     // Without its net MCTS plays random games out, far weaker for the same simulations.
     await chooseOption(nets, "No net");

@@ -5,7 +5,8 @@ import { createGame } from "@poe2/rules";
 
 import { AnalysisReadout } from "./analysis-readout.tsx";
 import type { EngineAnalysisReport } from "./engine-analysis.ts";
-import { MCTS_NET_HANDICAP_HALF_POINTS } from "./engine-nets.ts";
+import { DEFAULT_ENGINE_SETTINGS } from "./analysis-settings.ts";
+import { EngineSettingsContext } from "./engine-settings-context.ts";
 
 const REPORT: EngineAnalysisReport = {
   bestMove: { row: 3, col: 3 },
@@ -51,7 +52,7 @@ const REPORT: EngineAnalysisReport = {
 const MCTS_REPORT: EngineAnalysisReport = {
   ...REPORT,
   winRate: 0.38,
-  completedDepth: 3,
+  completedDepth: 3.29,
   selectiveDepth: 7,
   nodes: 946_176,
   lines: [
@@ -62,13 +63,13 @@ const MCTS_REPORT: EngineAnalysisReport = {
 
 describe("analysis readout", () => {
   it("shows an MCTS search's expected results, simulations and depths instead of margins and nodes", () => {
-    render(
-      <AnalysisReadout
-        state={{ status: "ready", report: MCTS_REPORT }}
-        rootPlayer={2}
-        viewer={2}
-      />,
+    const readout = (report: EngineAnalysisReport) => (
+      <AnalysisReadout state={{ status: "ready", report }} rootPlayer={2} viewer={2} />
     );
+    const { rerender } = render(readout({ ...MCTS_REPORT, completedDepth: 22 }));
+    // A whole depth keeps its decimal.
+    expect(screen.getByText(/^depth/u)).toHaveTextContent("depth 22.0/, deepest 7");
+    rerender(readout(MCTS_REPORT));
 
     const best = screen.getAllByText("62%");
     expect(best[0]).toHaveClass("text-pen-2-text");
@@ -76,8 +77,8 @@ describe("analysis readout", () => {
     expect(screen.getByText("946,176")).toBeInTheDocument();
     expect(screen.getByText(/sims/u)).toBeInTheDocument();
     expect(screen.queryByText(/nodes/u)).not.toBeInTheDocument();
-    // The simulations' average depth, then the deepest.
-    expect(screen.getByText(/^depth/u)).toHaveTextContent("depth 3/, deepest 7");
+    // The simulations' average depth, to a decimal rounded down, then the deepest.
+    expect(screen.getByText(/^depth/u)).toHaveTextContent("depth 3.2/, deepest 7");
     // Wins, draws and losses always show, with no draws at a half-point handicap.
     expect(screen.getByText("62% win · 0% draw · 38% loss")).toBeInTheDocument();
     expect(
@@ -118,7 +119,7 @@ describe("analysis readout", () => {
     expect(screen.getByText("34% win · 8% draw · 58% loss")).toBeInTheDocument();
   });
 
-  it("shows MCTS's net, which gives no margins, and warns that it learned another handicap", () => {
+  it("shows MCTS's net, which gives no margins, and warns under handicaps it did not learn", () => {
     const fromNet: EngineAnalysisReport = {
       ...MCTS_REPORT,
       evaluationHalfPoints: null,
@@ -127,34 +128,45 @@ describe("analysis readout", () => {
         { ...MCTS_REPORT.lines[1]!, evaluationHalfPoints: null },
       ],
     };
-    const note = /learned with a 5\.5-point handicap/u;
-    const { rerender } = render(
+    const note = /^MCTS's net learned/u;
+    const readout = (report: EngineAnalysisReport, handicapHalfPoints: number) => (
       <AnalysisReadout
-        state={{ status: "ready", report: fromNet }}
-        rootGame={createGame({ boardSize: 7, handicapHalfPoints: 14 })}
-      />,
+        state={{ status: "ready", report }}
+        rootGame={createGame({ boardSize: 7, handicapHalfPoints })}
+      />
     );
 
-    // The standard 7 points too, since the net learned at 5½.
+    // The strongest net learned from 4 to 10 points, the standard 7 among them.
+    const { rerender } = render(readout(fromNet, 14));
     expect(screen.getAllByText("38%")[0]).toBeInTheDocument();
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    for (const outside of [6, 22]) {
+      rerender(readout(fromNet, outside));
+      expect(screen.getByText(note)).toHaveTextContent(
+        "MCTS's net learned with handicaps from 4 to 10 points, so its expected results under this one are rough.",
+      );
+    }
+
+    // The net before it learned at 5½ alone, so it says so under the standard 7 points.
+    const withNet = (handicapHalfPoints: number) => (
+      <EngineSettingsContext
+        value={{
+          settings: { ...DEFAULT_ENGINE_SETTINGS, search: "mcts", mctsNet: "mcts2/g000" },
+          saveSettings: vi.fn(),
+        }}
+      >
+        {readout(fromNet, handicapHalfPoints)}
+      </EngineSettingsContext>
+    );
+    rerender(withNet(14));
     expect(screen.getByText(note)).toHaveTextContent(
       "MCTS's net learned with a 5.5-point handicap, so its expected results under this one are rough until late in the game.",
     );
-
-    // Under the net's handicap, or from random playouts, which carry margins, nothing is said.
-    rerender(
-      <AnalysisReadout
-        state={{ status: "ready", report: fromNet }}
-        rootGame={createGame({ boardSize: 7, handicapHalfPoints: MCTS_NET_HANDICAP_HALF_POINTS })}
-      />,
-    );
+    rerender(withNet(11));
     expect(screen.queryByText(note)).not.toBeInTheDocument();
-    rerender(
-      <AnalysisReadout
-        state={{ status: "ready", report: MCTS_REPORT }}
-        rootGame={createGame({ boardSize: 7, handicapHalfPoints: 6 })}
-      />,
-    );
+
+    // Random playouts carry margins and learned nothing, so nothing is said.
+    rerender(readout(MCTS_REPORT, 6));
     expect(screen.queryByText(note)).not.toBeInTheDocument();
   });
 

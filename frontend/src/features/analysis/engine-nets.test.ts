@@ -7,8 +7,9 @@ import {
   ENGINE_NETS,
   engineNet,
   isEngineNet,
-  MCTS_NET_HANDICAP_HALF_POINTS,
+  MCTS_NET_HANDICAPS,
   NO_NET,
+  SEARCH_NETS,
 } from "./engine-nets.ts";
 
 /** The nets proper, without no net, which comes last. */
@@ -63,8 +64,25 @@ describe("minimax's nets", () => {
 });
 
 describe("MCTS's nets", () => {
-  it("has the one net that learned at 5½ points, so a new one fails until its handicap is written", () => {
-    expect(mctsNets.map((net) => net.name)).toEqual(["mcts2/g000"]);
-    expect(MCTS_NET_HANDICAP_HALF_POINTS).toBe(11);
+  it("says how strong each is by the gate it won, the first net's against random playouts", () => {
+    expect(
+      SEARCH_NETS.mcts.slice(0, -1).map((net) => [net.name, net.url === null, net.strength]),
+    ).toEqual([
+      [
+        "mcts4/g000",
+        true,
+        "Strongest, built in. Scored 58.3% vs mcts2/g000 over 264 holdout-v3 games.",
+      ],
+      ["mcts2/g000", false, "Scored 75% vs random playouts over 108 holdout-v2 games."],
+    ]);
+  });
+
+  it("knows the handicaps each net learned from, so a new one fails until they are written", () => {
+    expect(Object.keys(MCTS_NET_HANDICAPS).toSorted()).toEqual(
+      mctsNets.map((net) => net.name).toSorted(),
+    );
+    // 4 to 10 points, and 5½.
+    expect(MCTS_NET_HANDICAPS["mcts4/g000"]).toEqual({ fewest: 8, most: 20 });
+    expect(MCTS_NET_HANDICAPS["mcts2/g000"]).toEqual({ fewest: 11, most: 11 });
   });
 });
