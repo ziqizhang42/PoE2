@@ -247,8 +247,12 @@ describe("AnalysisSettingsDialog", () => {
     await chooseCandidateLines({ count: 20 });
     expect(lines).toHaveAttribute("aria-valuetext", "up to 20 lines");
     const sims = screen.getByRole("slider", { name: "Sims" });
-    expect(sims).toHaveAttribute("max", "3");
+    expect(sims).toHaveAttribute("max", "4");
     expect(sims).toHaveAttribute("aria-valuetext", "at least 10% of the simulations");
+    // Every line at any share is every move the engine gives.
+    await chooseCandidateLines({ count: 49, share: "any" });
+    expect(sims).toHaveAttribute("aria-valuetext", "any share of the simulations");
+    expect(candidateLinesButton()).toHaveAccessibleName("Candidate lines all lines");
     await chooseCandidateLines({ count: 2, share: "1%" });
     expect(sims).toHaveAttribute("aria-valuetext", "at least 1% of the simulations");
     expect(screen.getByRole("slider", { name: "Lines" })).toHaveAttribute(

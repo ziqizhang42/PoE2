@@ -56,6 +56,8 @@ describe("the lines shown", () => {
     expect(ranks(linesShown(MCTS, { count: 5, share: 0.03 }))).toEqual([1, 2]);
     expect(ranks(linesShown(MCTS, { count: 5, share: 0.01 }))).toEqual([1, 2, 3]);
     expect(ranks(linesShown(MCTS, { count: 5, share: 0.0005 }))).toEqual([1, 2, 3, 4, 5]);
+    // Any share, 0, keeps every move the engine gave.
+    expect(linesShown(MCTS, { count: 49, share: 0 })).toBe(MCTS);
     // The count caps what the share lets through.
     expect(ranks(linesShown(MCTS, { count: 2, share: 0.0005 }))).toEqual([1, 2]);
     expect(ranks(linesShown(MCTS, { count: 1, share: 0.0005 }))).toEqual([1]);

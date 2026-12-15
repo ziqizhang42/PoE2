@@ -83,9 +83,11 @@ export type MctsCandidateCount = (typeof MCTS_CANDIDATE_COUNTS)[number];
  * MCTS shows its moves by count and by the share of its simulations each got:
  * up to its count of them, each with at least that share. Its net puts most
  * of a search on one move, about 90% to 100% of a second's once the game is
- * under way, so 10%, its default, often shows that move alone.
+ * under way, so 10%, its default, often shows that move alone. "any" asks no
+ * share, so with every line it shows every move the engine gives, each one it
+ * visited.
  */
-export const MCTS_LINE_SHARES = ["10%", "3%", "1%", "0.1%"] as const;
+export const MCTS_LINE_SHARES = ["10%", "3%", "1%", "0.1%", "any"] as const;
 export type MctsLineShare = (typeof MCTS_LINE_SHARES)[number];
 
 /**
@@ -278,15 +280,18 @@ export function requestedLineCount(lines: CandidateLines, boardSize: number): nu
   return Math.min(wanted, boardSize * boardSize);
 }
 
-/** A share of the simulations, from 0 to 1. */
+/** A share of the simulations, from 0 to 1; "any" is 0, which every move has. */
 export function shareFraction(share: MctsLineShare): number {
-  return Number.parseFloat(share) / 100;
+  return share === "any" ? 0 : Number.parseFloat(share) / 100;
 }
 
-/** "1 line"; with MCTS's share too, "3 lines · ≥1% sims" or "all lines · ≥10% sims". */
+/**
+ * "1 line"; with MCTS's share too, "3 lines · ≥1% sims" or "all lines · ≥10% sims",
+ * and with any share, its lines alone: "all lines".
+ */
 export function formatCandidateLines({ count, share }: CandidateLines): string {
   const lines = formatLineCount(count);
-  return share === null ? lines : `${lines} · ≥${share} sims`;
+  return share === null || share === "any" ? lines : `${lines} · ≥${share} sims`;
 }
 
 /** "1 line", "3 lines", or for every move "all lines". */

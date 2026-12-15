@@ -21,7 +21,8 @@ const PANEL_PX = { one: 150, two: 280 } as const;
  * The candidate lines a search shows, chosen in a panel the button opens, as
  * a drop-down's list opens: a slider of how many lines, 1 to 5 for minimax and
  * up to every move for MCTS, and for MCTS a slider of the share of its
- * simulations each needs. Each snaps to its stops. A
+ * simulations each needs, down to any, so that every line it gives is shown.
+ * Each snaps to its stops. A
  * press elsewhere closes the panel, and Escape closes it, not a dialog it is
  * in, and gives focus back to the button. It opens upwards when there is no
  * room below.
@@ -132,9 +133,13 @@ export function CandidateLinesPicker({
             label="Sims"
             index={MCTS_LINE_SHARES.indexOf(share)}
             maximum={MCTS_LINE_SHARES.length - 1}
-            visibleValue={`≥${share}`}
-            accessibleValue={`at least ${share} of the simulations`}
-            ends={[MCTS_LINE_SHARES[0], MCTS_LINE_SHARES.at(-1) ?? ""]}
+            visibleValue={share === "any" ? "any" : `≥${share}`}
+            accessibleValue={
+              share === "any"
+                ? "any share of the simulations"
+                : `at least ${share} of the simulations`
+            }
+            ends={[MCTS_LINE_SHARES[0], "Any"]}
             onChange={(index) => {
               onChange({ count, share: MCTS_LINE_SHARES[index] ?? share });
             }}

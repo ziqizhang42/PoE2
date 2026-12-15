@@ -250,10 +250,13 @@ describe("engine settings", () => {
     expect(requestedLineCount({ count: 2, share: "1%" }, 5)).toBe(2);
     expect(requestedLineCount({ count: ALL_LINES, share: "1%" }, 5)).toBe(25);
     expect(requestedLineCount({ count: ALL_LINES, share: "1%" }, 3)).toBe(9);
-    expect(MCTS_LINE_SHARES.map(shareFraction)).toEqual([0.1, 0.03, 0.01, 0.001]);
+    expect(MCTS_LINE_SHARES.map(shareFraction)).toEqual([0.1, 0.03, 0.01, 0.001, 0]);
     expect(formatCandidateLines({ count: 1, share: null })).toBe("1 line");
     expect(formatCandidateLines({ count: 3, share: "0.1%" })).toBe("3 lines · ≥0.1% sims");
     expect(formatCandidateLines({ count: ALL_LINES, share: "10%" })).toBe("all lines · ≥10% sims");
+    // Any share asks nothing of a line's simulations, so only its count is named.
+    expect(formatCandidateLines({ count: 5, share: "any" })).toBe("5 lines");
+    expect(formatCandidateLines({ count: ALL_LINES, share: "any" })).toBe("all lines");
   });
 
   it("shows values for Player 1, or for whichever player is to move", () => {

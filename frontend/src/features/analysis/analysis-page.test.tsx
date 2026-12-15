@@ -378,6 +378,7 @@ describe("analysis page", () => {
               { ...line("b6", 1_500), rank: 5 },
               { ...line("f2", 1_500), rank: 6 },
               { ...line("g7", 1_200), rank: 7 },
+              { ...line("a7", 30), rank: 8 },
             ],
           },
           elapsedMs: 1_000,
@@ -410,6 +411,14 @@ describe("analysis page", () => {
       expect(await screen.findByRole("button", { name: /^Line 7, / })).toBeInTheDocument();
       expect(markedRanks()).toEqual(new Set([1, 2, 3, 4, 5, 6, 7]));
       expect(screen.getByText(/^MCTS · all lines · ≥1% sims · /u)).toBeInTheDocument();
+
+      // And at any share, every move the engine gave, a7's 0.03% too.
+      await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
+      await chooseCandidateLines({ share: "any" });
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByRole("button", { name: /^Line 8, / })).toBeInTheDocument();
+      expect(markedRanks()).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8]));
+      expect(screen.getByText(/^MCTS · all lines · Live /u)).toBeInTheDocument();
       expect(worker.posted.filter((posted) => posted.type === "analyze")).toHaveLength(1);
     } finally {
       restoreWorker();
