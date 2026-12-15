@@ -6,6 +6,14 @@ import { describe, expect, it } from "vitest";
 
 import { NO_NET, SEARCH_NETS } from "./engine-nets.ts";
 
+/**
+ * The most lines the site asks of each search on 7×7: `ALL_LINES` and
+ * `MAX_CANDIDATE_COUNT` in `analysis-settings.ts`, which reads the browser's
+ * storage and so is not imported here; its tests hold it to these.
+ */
+const MCTS_LINES = 49;
+const MINIMAX_LINES = 5;
+
 const require = createRequire(import.meta.url);
 
 /** The bytes of a net's file in the installed package. */
@@ -91,6 +99,42 @@ describe("MCTS's net in the installed engine", () => {
         expect(line.winRate).toBeGreaterThan(0);
         expect(line.winRate).toBeLessThan(1);
       }
+    } finally {
+      engine.dispose();
+    }
+  });
+
+  it("gives a line for every move it visited when asked for all, and no more than that", async () => {
+    const engine = await createEngine({ search: "mcts" });
+    try {
+      // No symmetry here, so a line a legal move.
+      const result = engine.analyze({
+        moves: ["d4", "a1", "c4"],
+        maxNodes: 20_000,
+        multiPv: MCTS_LINES,
+      });
+      if (!result.ok) {
+        throw new Error(`The search failed: ${result.error.code}`);
+      }
+      expect(result.lines).toHaveLength(46);
+      const tooMany = engine.analyze({ moves: ["d4"], maxNodes: 100, multiPv: MCTS_LINES + 1 });
+      expect(tooMany.ok ? null : tooMany.error.code).toBe("invalid_multi_pv");
+    } finally {
+      engine.dispose();
+    }
+  });
+});
+
+describe("minimax in the installed engine", () => {
+  it("gives at most its 5 lines on 7×7, which each cost it depth", async () => {
+    const engine = await createEngine();
+    try {
+      const tooMany = engine.analyze({
+        moves: ["d4"],
+        maxNodes: 100,
+        multiPv: MINIMAX_LINES + 1,
+      });
+      expect(tooMany.ok ? null : tooMany.error.code).toBe("invalid_multi_pv");
     } finally {
       engine.dispose();
     }

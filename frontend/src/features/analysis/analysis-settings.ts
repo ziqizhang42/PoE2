@@ -1,5 +1,5 @@
 import type { Search } from "@poe2/engine-wasm";
-import { PLAYER_ONE, PLAYER_TWO, type Player } from "@poe2/rules";
+import { BOARD_SIZE, PLAYER_ONE, PLAYER_TWO, type Player } from "@poe2/rules";
 
 import type { EngineUnit } from "../../board/engine-evaluation.ts";
 import { localKeyValueStore, type KeyValueStore } from "../../theme/theme.ts";
@@ -65,18 +65,25 @@ export function engineUnit(search: Search, boardSize: number): EngineUnit {
   return search === "mcts" && boardSize === 7 ? "winRate" : "halfPoints";
 }
 
-/** Multi-PV choices supported by the installed engine contract. */
+/** Minimax's counts of candidate lines: each costs it depth, so the engine gives it 5 at most on 7×7. */
 export const CANDIDATE_COUNTS = [1, 2, 3, 4, 5] as const;
 export type CandidateCount = (typeof CANDIDATE_COUNTS)[number];
 
-/** The most lines the engine gives on 7×7. */
+/** The most lines minimax gives on 7×7. */
 export const MAX_CANDIDATE_COUNT: CandidateCount = 5;
+
+/** Every move: the most lines MCTS gives on 7×7, one a move, since the engine's 0.20.0. */
+export const ALL_LINES = 49;
+
+/** MCTS's counts of lines, which cost it nothing: minimax's, then more, then every move. */
+export const MCTS_CANDIDATE_COUNTS = [1, 2, 3, 4, 5, 10, 20, ALL_LINES] as const;
+export type MctsCandidateCount = (typeof MCTS_CANDIDATE_COUNTS)[number];
 
 /**
  * MCTS shows its moves by count and by the share of its simulations each got:
  * up to its count of them, each with at least that share. Its net puts most
- * of a search on one move, 94% to 99% of a second's for most of a game, so
- * 10%, its default, often shows that move alone.
+ * of a search on one move, about 90% to 100% of a second's once the game is
+ * under way, so 10%, its default, often shows that move alone.
  */
 export const MCTS_LINE_SHARES = ["10%", "3%", "1%", "0.1%"] as const;
 export type MctsLineShare = (typeof MCTS_LINE_SHARES)[number];
@@ -86,7 +93,8 @@ export type MctsLineShare = (typeof MCTS_LINE_SHARES)[number];
  * with at least `share` of its simulations; minimax has none, so no share.
  */
 export interface CandidateLines {
-  readonly count: CandidateCount;
+  /** Minimax's are `CandidateCount`s; MCTS has more. */
+  readonly count: MctsCandidateCount;
   readonly share: MctsLineShare | null;
 }
 
@@ -164,7 +172,7 @@ export interface EngineSettings {
   /** Minimax's candidate lines. */
   readonly candidateCount: CandidateCount;
   /** The most candidate lines MCTS shows, kept apart from minimax's as its net is. */
-  readonly mctsCandidateCount: CandidateCount;
+  readonly mctsCandidateCount: MctsCandidateCount;
   /** The share of MCTS's simulations a move needs to be shown. */
   readonly mctsLineShare: MctsLineShare;
   readonly liveAnalysisBy: AnalysisLimitKind;
@@ -184,7 +192,8 @@ export interface EngineSettings {
 
 /** Request settings at the engine boundary. */
 export interface PositionAnalysisSettings {
-  readonly candidateCount: CandidateCount;
+  /** The lines asked of the engine, `multiPv`. */
+  readonly candidateCount: number;
   readonly limit: AnalysisLimit;
   /**
    * The search the engine was set up with; minimax when left out. A request
@@ -232,7 +241,7 @@ export function positionAnalysisSettings(
     search = "minimax",
     net = defaultNet(search),
   }: {
-    readonly candidateCount?: CandidateCount;
+    readonly candidateCount?: number;
     readonly search?: Search;
     readonly net?: string;
   } = {},
@@ -258,12 +267,15 @@ export function searchLines(
 }
 
 /**
- * The lines to ask the engine for: minimax's count, which each line costs
- * depth, and for MCTS, whose lines cost it nothing, all the engine gives, so
- * that neither its count nor its share searches again.
+ * The lines to ask the engine for on a `boardSize` board: minimax's count,
+ * since each line costs it depth, and for MCTS on 7×7, whose lines cost it
+ * nothing, every move, so that neither its count nor its share searches
+ * again. The solved boards, which either search reads from the same table,
+ * have their count, and no more lines than squares.
  */
-export function requestedLineCount(lines: CandidateLines): CandidateCount {
-  return lines.share === null ? lines.count : MAX_CANDIDATE_COUNT;
+export function requestedLineCount(lines: CandidateLines, boardSize: number): number {
+  const wanted = lines.share !== null && boardSize === BOARD_SIZE ? ALL_LINES : lines.count;
+  return Math.min(wanted, boardSize * boardSize);
 }
 
 /** A share of the simulations, from 0 to 1. */
@@ -271,10 +283,15 @@ export function shareFraction(share: MctsLineShare): number {
   return Number.parseFloat(share) / 100;
 }
 
-/** "1 line"; with MCTS's share too, "3 lines · ≥1% sims". */
+/** "1 line"; with MCTS's share too, "3 lines · ≥1% sims" or "all lines · ≥10% sims". */
 export function formatCandidateLines({ count, share }: CandidateLines): string {
-  const lines = `${String(count)} ${count === 1 ? "line" : "lines"}`;
+  const lines = formatLineCount(count);
   return share === null ? lines : `${lines} · ≥${share} sims`;
+}
+
+/** "1 line", "3 lines", or for every move "all lines". */
+export function formatLineCount(count: number): string {
+  return count === ALL_LINES ? "all lines" : `${String(count)} ${count === 1 ? "line" : "lines"}`;
 }
 
 /** The limit of one kind, from the time and node count kept for it. */
@@ -377,6 +394,10 @@ export function isCandidateCount(value: unknown): value is CandidateCount {
   return CANDIDATE_COUNTS.some((candidate) => candidate === value);
 }
 
+export function isMctsCandidateCount(value: unknown): value is MctsCandidateCount {
+  return MCTS_CANDIDATE_COUNTS.some((candidate) => candidate === value);
+}
+
 export function isMctsLineShare(value: unknown): value is MctsLineShare {
   return MCTS_LINE_SHARES.some((share) => share === value);
 }
@@ -446,7 +467,7 @@ function readEngineSettings(value: unknown): EngineSettings | null {
     perspective,
     candidateCount,
     // Like a net, MCTS's lines fall back to their default alone when not offered.
-    mctsCandidateCount: isCandidateCount(candidate.mctsCandidateCount)
+    mctsCandidateCount: isMctsCandidateCount(candidate.mctsCandidateCount)
       ? candidate.mctsCandidateCount
       : DEFAULT_ENGINE_SETTINGS.mctsCandidateCount,
     mctsLineShare: isMctsLineShare(candidate.mctsLineShare)

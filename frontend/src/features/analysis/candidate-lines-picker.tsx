@@ -4,11 +4,14 @@ import { ChevronDownIcon } from "../../ui/icons.tsx";
 import { SELECT_TRIGGER, SELECT_TRIGGER_BASE } from "../../ui/select-styles.ts";
 import { StepSlider } from "../../ui/step-slider.tsx";
 import {
+  ALL_LINES,
   CANDIDATE_COUNTS,
   formatCandidateLines,
-  MAX_CANDIDATE_COUNT,
+  formatLineCount,
+  MCTS_CANDIDATE_COUNTS,
   MCTS_LINE_SHARES,
   type CandidateLines,
+  type MctsCandidateCount,
 } from "./analysis-settings.ts";
 
 /** About the open panel's height, with one slider or two, to judge whether it fits below. */
@@ -16,8 +19,9 @@ const PANEL_PX = { one: 150, two: 280 } as const;
 
 /**
  * The candidate lines a search shows, chosen in a panel the button opens, as
- * a drop-down's list opens: a slider of how many lines, and for MCTS a slider
- * of the share of its simulations each needs. Each snaps to its stops. A
+ * a drop-down's list opens: a slider of how many lines, 1 to 5 for minimax and
+ * up to every move for MCTS, and for MCTS a slider of the share of its
+ * simulations each needs. Each snaps to its stops. A
  * press elsewhere closes the panel, and Escape closes it, not a dialog it is
  * in, and gives focus back to the button. It opens upwards when there is no
  * room below.
@@ -40,6 +44,9 @@ export function CandidateLinesPicker({
   const [open, setOpen] = useState(false);
   const [above, setAbove] = useState(false);
   const { count, share } = lines;
+  // Minimax counts no simulations, so it has no share, and each line costs it depth.
+  const counts: readonly MctsCandidateCount[] =
+    share === null ? CANDIDATE_COUNTS : MCTS_CANDIDATE_COUNTS;
 
   // A press anywhere else closes the panel.
   useEffect(() => {
@@ -106,13 +113,17 @@ export function CandidateLinesPicker({
       >
         <StepSlider
           label="Lines"
-          index={CANDIDATE_COUNTS.indexOf(count)}
-          maximum={CANDIDATE_COUNTS.length - 1}
-          visibleValue={linesLabel(count)}
-          accessibleValue={share === null ? linesLabel(count) : `up to ${linesLabel(count)}`}
-          ends={[String(CANDIDATE_COUNTS[0]), String(MAX_CANDIDATE_COUNT)]}
+          index={counts.indexOf(count)}
+          maximum={counts.length - 1}
+          visibleValue={formatLineCount(count)}
+          accessibleValue={
+            share === null || count === ALL_LINES
+              ? formatLineCount(count)
+              : `up to ${formatLineCount(count)}`
+          }
+          ends={["1", share === null ? String(counts.at(-1)) : "All"]}
           onChange={(index) => {
-            onChange({ count: CANDIDATE_COUNTS[index] ?? count, share });
+            onChange({ count: counts[index] ?? count, share });
           }}
         />
         {/* Minimax counts no simulations, so it has lines alone. */}
@@ -132,9 +143,4 @@ export function CandidateLinesPicker({
       </div>
     </div>
   );
-}
-
-/** "1 line", "3 lines". */
-function linesLabel(count: number): string {
-  return `${String(count)} ${count === 1 ? "line" : "lines"}`;
 }

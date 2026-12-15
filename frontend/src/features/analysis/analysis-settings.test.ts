@@ -21,6 +21,8 @@ import {
   MCTS_LINE_SHARES,
   positionAnalysisSettings,
   requestedLineCount,
+  ALL_LINES,
+  MAX_CANDIDATE_COUNT,
   searchLines,
   searchNet,
   shareFraction,
@@ -137,7 +139,7 @@ describe("engine settings", () => {
       mctsNet: NO_NET,
       perspective: "sideToMove",
       candidateCount: 5,
-      mctsCandidateCount: 3,
+      mctsCandidateCount: 49,
       mctsLineShare: "0.1%",
       liveAnalysisBy: "nodes",
       liveAnalysisTimeMs: MAX_ANALYSIS_TIME_MS,
@@ -153,7 +155,7 @@ describe("engine settings", () => {
 
     expect(storage.read()).toEqual(settings);
     expect(store.entries.get(ENGINE_SETTINGS_STORAGE_KEY)).toBe(
-      '{"search":"mcts","net":"run2/g000","mctsNet":"none","perspective":"sideToMove","candidateCount":5,"mctsCandidateCount":3,"mctsLineShare":"0.1%","liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
+      '{"search":"mcts","net":"run2/g000","mctsNet":"none","perspective":"sideToMove","candidateCount":5,"mctsCandidateCount":49,"mctsLineShare":"0.1%","liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
     );
 
     // Saved before the search, perspective, candidate count, node limits, threads and table were settings.
@@ -229,7 +231,7 @@ describe("engine settings", () => {
     }
   });
 
-  it("keeps each search's lines, MCTS's a count and a share, asking MCTS for every line", () => {
+  it("keeps each search's lines, MCTS's a count and a share, asking MCTS for every move", () => {
     const settings = {
       ...DEFAULT_ENGINE_SETTINGS,
       candidateCount: 3,
@@ -239,12 +241,19 @@ describe("engine settings", () => {
 
     expect(searchLines(settings)).toEqual({ count: 3, share: null });
     expect(searchLines({ ...settings, search: "mcts" })).toEqual({ count: 2, share: "1%" });
-    // Minimax pays depth for each line; MCTS's lines are free, so it asks for all.
-    expect(requestedLineCount({ count: 3, share: null })).toBe(3);
-    expect(requestedLineCount({ count: 2, share: "1%" })).toBe(5);
+    // Minimax pays depth for each line; MCTS's lines are free, so on 7×7 it asks for every move,
+    // the engine's limits, which engine-nets.node.test.ts checks.
+    expect([MAX_CANDIDATE_COUNT, ALL_LINES]).toEqual([5, 49]);
+    expect(requestedLineCount({ count: 3, share: null }, 7)).toBe(3);
+    expect(requestedLineCount({ count: 2, share: "1%" }, 7)).toBe(ALL_LINES);
+    // The solved boards read either search's lines from a table, a line a square at most.
+    expect(requestedLineCount({ count: 2, share: "1%" }, 5)).toBe(2);
+    expect(requestedLineCount({ count: ALL_LINES, share: "1%" }, 5)).toBe(25);
+    expect(requestedLineCount({ count: ALL_LINES, share: "1%" }, 3)).toBe(9);
     expect(MCTS_LINE_SHARES.map(shareFraction)).toEqual([0.1, 0.03, 0.01, 0.001]);
     expect(formatCandidateLines({ count: 1, share: null })).toBe("1 line");
     expect(formatCandidateLines({ count: 3, share: "0.1%" })).toBe("3 lines · ≥0.1% sims");
+    expect(formatCandidateLines({ count: ALL_LINES, share: "10%" })).toBe("all lines · ≥10% sims");
   });
 
   it("shows values for Player 1, or for whichever player is to move", () => {

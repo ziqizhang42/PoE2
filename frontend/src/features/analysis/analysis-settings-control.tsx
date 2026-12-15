@@ -33,6 +33,7 @@ import {
   formatAnalysisLimit,
   formatAnalysisNodes,
   HASH_SIZES_MB,
+  isCandidateCount,
   MAX_ANALYSIS_TIME_MS,
   searchLines,
   searchNet,
@@ -188,7 +189,11 @@ export function AnalysisSettingsDialog({
                           mctsCandidateCount: count,
                           mctsLineShare: share ?? draft.mctsLineShare,
                         }
-                      : { ...draft, candidateCount: count },
+                      : // Minimax's slider offers its own counts alone.
+                        {
+                          ...draft,
+                          candidateCount: isCandidateCount(count) ? count : draft.candidateCount,
+                        },
                   );
                 }}
               />

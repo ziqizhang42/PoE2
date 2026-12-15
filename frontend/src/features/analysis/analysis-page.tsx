@@ -122,8 +122,8 @@ function AnalysisRoom(props: {
   // The net and lines of the search in use; the other search's choices wait for it.
   const activeNet = searchNet(settings);
   const activeLines = searchLines(settings);
-  // MCTS asks for every line and shows its count of them with its share, so neither searches again.
-  const candidateCount = requestedLineCount(activeLines);
+  // MCTS asks for every move and shows its count of them with its share, so neither searches again.
+  const candidateCount = requestedLineCount(activeLines, variant.boardSize);
   const shownCount = activeLines.count;
   const share = activeLines.share === null ? null : shareFraction(activeLines.share);
   const livePositionSettings = useMemo(

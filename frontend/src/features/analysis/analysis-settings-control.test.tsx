@@ -238,6 +238,14 @@ describe("AnalysisSettingsDialog", () => {
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
     expect(candidateLinesButton()).toHaveAccessibleName("Candidate lines 5 lines · ≥10% sims");
     await userEvent.click(candidateLinesButton());
+    // MCTS's lines cost it nothing, so they go on past minimax's 5 to every move.
+    const lines = screen.getByRole("slider", { name: "Lines" });
+    expect(lines).toHaveAttribute("max", "7");
+    await chooseCandidateLines({ count: 49 });
+    expect(lines).toHaveAttribute("aria-valuetext", "all lines");
+    expect(candidateLinesButton()).toHaveAccessibleName("Candidate lines all lines · ≥10% sims");
+    await chooseCandidateLines({ count: 20 });
+    expect(lines).toHaveAttribute("aria-valuetext", "up to 20 lines");
     const sims = screen.getByRole("slider", { name: "Sims" });
     expect(sims).toHaveAttribute("max", "3");
     expect(sims).toHaveAttribute("aria-valuetext", "at least 10% of the simulations");
@@ -259,6 +267,7 @@ describe("AnalysisSettingsDialog", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Minimax" }));
     expect(candidateLinesButton()).toHaveAccessibleName("Candidate lines 3 lines");
     await userEvent.click(candidateLinesButton());
+    expect(screen.getByRole("slider", { name: "Lines" })).toHaveAttribute("max", "4");
     expect(screen.queryByRole("slider", { name: "Sims" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({

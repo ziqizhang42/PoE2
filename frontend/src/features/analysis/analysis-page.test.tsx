@@ -333,7 +333,7 @@ describe("analysis page", () => {
     }
   });
 
-  it("lists MCTS's moves by share of its simulations, on the board too, asking for every line", async () => {
+  it("lists MCTS's moves by count and share of its simulations, on the board too, asking for every move", async () => {
     window.localStorage.setItem(
       "poe2-engine-settings",
       JSON.stringify({ ...DEFAULT_ENGINE_SETTINGS, search: "mcts", mctsLineShare: "3%" }),
@@ -351,8 +351,8 @@ describe("analysis page", () => {
       if (worker === undefined || command?.type !== "analyze") {
         throw new Error("The engine Worker did not receive an analysis request.");
       }
-      // A share is chosen from every line the engine gives.
-      expect(command.request.multiPv).toBe(5);
+      // A count and a share are chosen from every move the engine gives.
+      expect(command.request.multiPv).toBe(49);
 
       const success = engineSuccess("e4", 9, { nodes: 100_000 });
       const line = (move: EngineMove, visits: number) => ({
@@ -371,9 +371,13 @@ describe("analysis page", () => {
           response: {
             ...success,
             lines: [
-              { ...line("e4", 90_000), rank: 1 },
+              { ...line("e4", 80_000), rank: 1 },
               { ...line("c3", 5_000), rank: 2 },
               { ...line("f6", 2_000), rank: 3 },
+              { ...line("b2", 1_500), rank: 4 },
+              { ...line("b6", 1_500), rank: 5 },
+              { ...line("f2", 1_500), rank: 6 },
+              { ...line("g7", 1_200), rank: 7 },
             ],
           },
           elapsedMs: 1_000,
@@ -392,12 +396,20 @@ describe("analysis page", () => {
       expect(markedRanks()).toEqual(new Set([1, 2]));
       expect(screen.getByText(/^MCTS · 5 lines · ≥3% sims · /u)).toBeInTheDocument();
 
-      // Another share shows more of the same search, without searching again.
+      // Another share shows more of the same search, up to the count, without searching again.
       await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
       await chooseCandidateLines({ share: "1%" });
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
-      expect(await screen.findByRole("button", { name: /^Line 3, / })).toBeInTheDocument();
-      expect(markedRanks()).toEqual(new Set([1, 2, 3]));
+      expect(await screen.findByRole("button", { name: /^Line 5, / })).toBeInTheDocument();
+      expect(markedRanks()).toEqual(new Set([1, 2, 3, 4, 5]));
+
+      // And every move past 5, still without searching again.
+      await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
+      await chooseCandidateLines({ count: 49 });
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByRole("button", { name: /^Line 7, / })).toBeInTheDocument();
+      expect(markedRanks()).toEqual(new Set([1, 2, 3, 4, 5, 6, 7]));
+      expect(screen.getByText(/^MCTS · all lines · ≥1% sims · /u)).toBeInTheDocument();
       expect(worker.posted.filter((posted) => posted.type === "analyze")).toHaveLength(1);
     } finally {
       restoreWorker();

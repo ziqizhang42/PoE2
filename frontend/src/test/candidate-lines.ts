@@ -3,8 +3,9 @@ import userEvent from "@testing-library/user-event";
 
 import {
   CANDIDATE_COUNTS,
+  MCTS_CANDIDATE_COUNTS,
   MCTS_LINE_SHARES,
-  type CandidateCount,
+  type MctsCandidateCount,
   type MctsLineShare,
 } from "../features/analysis/analysis-settings.ts";
 
@@ -18,7 +19,8 @@ export async function chooseCandidateLines({
   count,
   share,
 }: {
-  readonly count?: CandidateCount;
+  /** One of the open slider's counts: minimax's, or MCTS's, which go on past 5. */
+  readonly count?: MctsCandidateCount;
   readonly share?: MctsLineShare;
 }): Promise<void> {
   const button = candidateLinesButton();
@@ -26,9 +28,13 @@ export async function chooseCandidateLines({
     await userEvent.click(button);
   }
   if (count !== undefined) {
-    fireEvent.change(screen.getByRole("slider", { name: "Lines" }), {
-      target: { value: String(CANDIDATE_COUNTS.indexOf(count)) },
-    });
+    const slider = screen.getByRole<HTMLInputElement>("slider", { name: "Lines" });
+    const counts: readonly number[] =
+      Number(slider.max) === CANDIDATE_COUNTS.length - 1 ? CANDIDATE_COUNTS : MCTS_CANDIDATE_COUNTS;
+    if (!counts.includes(count)) {
+      throw new Error(`The Lines slider offers no ${String(count)}.`);
+    }
+    fireEvent.change(slider, { target: { value: String(counts.indexOf(count)) } });
   }
   if (share !== undefined) {
     fireEvent.change(screen.getByRole("slider", { name: "Sims" }), {
