@@ -34,11 +34,11 @@ import {
   analysisLimit,
   engineUnit,
   gameAnalysisLimit,
-  lineShare,
   positionAnalysisSettings,
   requestedLineCount,
   searchLines,
   searchNet,
+  shareFraction,
   viewerAtPly,
   viewerOf,
 } from "../analysis/analysis-settings.ts";
@@ -46,7 +46,7 @@ import { useEngineSettings } from "../analysis/engine-settings-context.ts";
 import {
   candidateLineAt,
   candidatePlacementGroups,
-  engineStateWithShare,
+  engineStateLinesShown,
   type EngineAnalysisState,
   reportValue,
   visibleEngineReport,
@@ -207,9 +207,10 @@ export function ReplayView({
   // The net and lines of the search in use; the other search's choices wait for it.
   const activeNet = searchNet(settings);
   const activeLines = searchLines(settings);
-  // A share asks for every line and hides those below it, so changing it searches nothing again.
+  // MCTS asks for every line and shows its count of them with its share, so neither searches again.
   const candidateCount = requestedLineCount(activeLines);
-  const share = lineShare(activeLines);
+  const shownCount = activeLines.count;
+  const share = activeLines.share === null ? null : shareFraction(activeLines.share);
   const livePositionSettings = useMemo(
     () =>
       positionAnalysisSettings(
@@ -240,10 +241,10 @@ export function ReplayView({
   const showLadder = displaySettings.exponentLadder;
   const look = timelineLook(displaySettings);
   const branchFinished = !onGame && isGameOver(position);
-  // MCTS's lines below the share hide, from the list and the board alike.
+  // Only the lines to show reach the list and the board.
   const branchLines = useMemo(
-    () => engineStateWithShare(branchEngine.state, share),
-    [branchEngine.state, share],
+    () => engineStateLinesShown(branchEngine.state, { count: shownCount, share }),
+    [branchEngine.state, shownCount, share],
   );
   const branchState: EngineAnalysisState = !engineReady
     ? { status: "unavailable" }

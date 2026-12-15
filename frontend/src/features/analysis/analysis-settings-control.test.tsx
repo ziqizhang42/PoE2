@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { describe, expect, it, vi } from "vitest";
 
+import { candidateLinesButton, chooseCandidateLines } from "../../test/candidate-lines.ts";
 import { chooseOption, optionNames } from "../../test/select.ts";
 import { AnalysisSettingsDialog, type LoadedEngineSource } from "./analysis-settings-control.tsx";
 import {
@@ -22,7 +23,7 @@ function engineThatGot(loaded: LoadedEngine | null): LoadedEngineSource {
 }
 
 describe("AnalysisSettingsDialog", () => {
-  it("presents Multi-PV count with the two time budgets", () => {
+  it("presents Multi-PV count with the two time budgets", async () => {
     render(
       <AnalysisSettingsDialog
         settings={DEFAULT_ENGINE_SETTINGS}
@@ -32,13 +33,20 @@ describe("AnalysisSettingsDialog", () => {
     );
 
     const dialog = screen.getByRole("dialog", { name: "Engine settings" });
-    const candidates = screen.getByRole("combobox", { name: "Candidate lines" });
+    const candidates = candidateLinesButton();
     const live = screen.getByRole("slider", { name: "Live analysis" });
     const game = screen.getByRole("slider", { name: "Game analysis" });
 
     expect(dialog.parentElement).toHaveClass("fixed", "place-items-center");
-    expect(candidates).toHaveTextContent("1 line");
-    expect(optionNames(candidates)).toEqual(["1 line", "2 lines", "3 lines", "4 lines", "5 lines"]);
+    expect(candidates).toHaveAccessibleName("Candidate lines 1 line");
+    expect(candidates).toHaveAttribute("aria-expanded", "false");
+    // A panel with a slider of lines that snaps to each count; minimax counts no simulations.
+    await userEvent.click(candidates);
+    const lines = screen.getByRole("slider", { name: "Lines" });
+    expect(lines).toHaveValue("0");
+    expect(lines).toHaveAttribute("max", "4");
+    expect(lines).toHaveAttribute("step", "1");
+    expect(screen.queryByRole("slider", { name: "Sims" })).not.toBeInTheDocument();
     expect(live).toHaveValue("0");
     expect(game).toHaveValue("0");
     expect(live).toHaveAttribute("max", String(ANALYSIS_TIME_CHOICES.length - 1));
@@ -59,7 +67,7 @@ describe("AnalysisSettingsDialog", () => {
 
     const live = screen.getByRole("slider", { name: "Live analysis" });
     const game = screen.getByRole("slider", { name: "Game analysis" });
-    await chooseOption(screen.getByRole("combobox", { name: "Candidate lines" }), "5 lines");
+    await chooseCandidateLines({ count: 5 });
     fireEvent.change(live, { target: { value: String(ANALYSIS_TIME_CHOICES.length - 1) } });
     fireEvent.change(game, { target: { value: "4" } });
 
@@ -213,7 +221,7 @@ describe("AnalysisSettingsDialog", () => {
     });
   });
 
-  it("offers MCTS its moves by share of its simulations too, keeping each search's lines", async () => {
+  it("gives MCTS a slider of the share of its simulations under its lines, keeping each search's", async () => {
     const onSave = vi.fn();
     render(
       <AnalysisSettingsDialog
@@ -224,31 +232,36 @@ describe("AnalysisSettingsDialog", () => {
     );
 
     await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
-    const mctsLines = screen.getByRole("combobox", { name: "Candidate lines" });
-    expect(mctsLines).toHaveTextContent("1 line");
-    expect(optionNames(mctsLines)).toEqual([
-      "1 line",
-      "2 lines",
-      "3 lines",
-      "4 lines",
-      "5 lines",
-      "≥10% of sims",
-      "≥3% of sims",
-      "≥1% of sims",
-    ]);
-    await chooseOption(mctsLines, "≥1% of sims");
-    expect(mctsLines).toHaveTextContent("≥1% of sims");
+    expect(candidateLinesButton()).toHaveAccessibleName("Candidate lines 5 lines · ≥10% sims");
+    await userEvent.click(candidateLinesButton());
+    const sims = screen.getByRole("slider", { name: "Sims" });
+    expect(sims).toHaveAttribute("max", "3");
+    expect(sims).toHaveAttribute("aria-valuetext", "at least 10% of the simulations");
+    await chooseCandidateLines({ count: 2, share: "1%" });
+    expect(sims).toHaveAttribute("aria-valuetext", "at least 1% of the simulations");
+    expect(screen.getByRole("slider", { name: "Lines" })).toHaveAttribute(
+      "aria-valuetext",
+      "up to 2 lines",
+    );
+    expect(candidateLinesButton()).toHaveAccessibleName("Candidate lines 2 lines · ≥1% sims");
 
-    // Minimax has counts only, and its own is still there.
+    // Escape closes the panel and leaves the dialog open.
+    await userEvent.keyboard("{Escape}");
+    expect(candidateLinesButton()).toHaveAttribute("aria-expanded", "false");
+    expect(candidateLinesButton()).toHaveFocus();
+    expect(screen.getByRole("dialog", { name: "Engine settings" })).toBeInTheDocument();
+
+    // Minimax has its own count still, and no simulations to weigh.
     await userEvent.click(screen.getByRole("radio", { name: "Minimax" }));
-    const lines = screen.getByRole("combobox", { name: "Candidate lines" });
-    expect(lines).toHaveTextContent("3 lines");
-    expect(optionNames(lines)).not.toContain("≥1% of sims");
+    expect(candidateLinesButton()).toHaveAccessibleName("Candidate lines 3 lines");
+    await userEvent.click(candidateLinesButton());
+    expect(screen.queryByRole("slider", { name: "Sims" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({
       ...DEFAULT_ENGINE_SETTINGS,
       candidateCount: 3,
-      mctsLines: "1%",
+      mctsCandidateCount: 2,
+      mctsLineShare: "1%",
     });
   });
 
@@ -418,7 +431,7 @@ describe("AnalysisSettingsDialog", () => {
     fireEvent.change(screen.getByRole("slider", { name: "Live analysis" }), {
       target: { value: "8" },
     });
-    await chooseOption(screen.getByRole("combobox", { name: "Candidate lines" }), "3 lines");
+    await chooseCandidateLines({ count: 3 });
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(onDismiss).toHaveBeenCalledOnce();

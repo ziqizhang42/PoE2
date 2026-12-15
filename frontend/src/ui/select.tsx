@@ -1,23 +1,12 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { CheckIcon, ChevronDownIcon } from "./icons.tsx";
+import { SELECT_TRIGGER, SELECT_TRIGGER_BASE } from "./select-styles.ts";
 
 export interface SelectOption<Value extends string> {
   readonly value: Value;
   readonly label: string;
 }
-
-/** How the closed control looks; the list it opens looks the same everywhere. */
-const TRIGGER = {
-  /** A chosen chip, to sit among chips. */
-  chip: "select-chip rounded-full py-1.5 pr-3 pl-4 text-sm font-medium",
-  /** A field in a settings section. */
-  field:
-    "rounded-sm border border-line bg-surface py-2 pr-2.5 pl-3 text-sm font-semibold text-ink hover:border-ink-3",
-  /** A small, quiet one beside a title. */
-  quiet:
-    "rounded-sm border border-line bg-sunken py-1 pr-1.5 pl-2 text-xs text-ink-2 hover:text-ink",
-} as const;
 
 /** About an option's height, to judge whether the list fits below. */
 const OPTION_PX = 36;
@@ -50,7 +39,7 @@ export function Select<Value extends string>({
   readonly label?: string;
   readonly labelledBy?: string;
   readonly describedBy?: string;
-  readonly look?: keyof typeof TRIGGER;
+  readonly look?: keyof typeof SELECT_TRIGGER;
   /** Which edge of the control the open list lines up with. */
   readonly align?: "start" | "end";
   readonly disabled?: boolean;
@@ -187,7 +176,7 @@ export function Select<Value extends string>({
           }
         }}
         onKeyDown={onKeyDown}
-        className={`inline-flex cursor-pointer items-center gap-2 whitespace-nowrap transition-[background-color,border-color,color] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-pen-1 aria-disabled:pointer-events-none aria-disabled:opacity-55 ${TRIGGER[look]}`}
+        className={`${SELECT_TRIGGER_BASE} ${SELECT_TRIGGER[look]}`}
       >
         <span>{options[chosen]?.label}</span>
         <span
@@ -203,7 +192,7 @@ export function Select<Value extends string>({
         {...(labelledBy === undefined
           ? { "aria-label": label }
           : { "aria-labelledby": labelledBy })}
-        className={`absolute z-40 max-h-72 w-max min-w-full overflow-y-auto rounded-md border border-card-line bg-surface p-1 shadow-lift-2 ${above ? "bottom-full mb-1.5" : "top-full mt-1.5"} ${align === "end" ? "right-0" : "left-0"}`}
+        className={`select-list absolute z-40 max-h-72 w-max min-w-full overflow-y-auto rounded-md border border-card-line bg-surface p-1 shadow-lift-2 ${above ? "bottom-full mb-1.5" : "top-full mt-1.5"} ${align === "end" ? "right-0" : "left-0"}`}
       >
         {options.map((option, index) => {
           const selected = index === chosen;

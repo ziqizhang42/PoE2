@@ -12,7 +12,7 @@ import {
 } from "../../test/fakes.ts";
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
-import { chooseOption } from "../../test/select.ts";
+import { chooseCandidateLines } from "../../test/candidate-lines.ts";
 import {
   DEFAULT_DISPLAY_SETTINGS,
   DISPLAY_SETTINGS_STORAGE_KEY,
@@ -118,7 +118,7 @@ describe("analysis page", () => {
       "aria-expanded",
       "false",
     );
-    expect(screen.queryByRole("combobox", { name: "Candidate lines" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Candidate lines/u })).not.toBeInTheDocument();
     expect(screen.queryByText(/While on, analysis follows/u)).not.toBeInTheDocument();
     const timeline = screen.getByRole("group", { name: "Evaluation timeline" });
     expect(within(engineCard).getByRole("switch", { name: "Engine" })).toBeInTheDocument();
@@ -135,12 +135,11 @@ describe("analysis page", () => {
     await openAnalysis();
     await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
     const dialog = screen.getByRole("dialog", { name: "Engine settings" });
-    const candidates = within(dialog).getByRole("combobox", { name: "Candidate lines" });
     const live = within(dialog).getByRole("slider", { name: "Live analysis" });
     const game = within(dialog).getByRole("slider", { name: "Game analysis" });
 
     expect(dialog).toBeInTheDocument();
-    await chooseOption(candidates, "5 lines");
+    await chooseCandidateLines({ count: 5 });
     fireEvent.change(live, { target: { value: String(ANALYSIS_TIME_CHOICES.length - 1) } });
     fireEvent.change(game, { target: { value: "4" } });
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -328,7 +327,7 @@ describe("analysis page", () => {
       expect(
         screen.getByRole("img", { name: /Engine evaluation after each move/u }),
       ).toHaveAccessibleName(/engine expected result 62% for blue/u);
-      expect(screen.getByText(/^MCTS · 1 line/u)).toBeInTheDocument();
+      expect(screen.getByText(/^MCTS · 5 lines · ≥10% sims · /u)).toBeInTheDocument();
     } finally {
       restoreWorker();
     }
@@ -337,7 +336,7 @@ describe("analysis page", () => {
   it("lists MCTS's moves by share of its simulations, on the board too, asking for every line", async () => {
     window.localStorage.setItem(
       "poe2-engine-settings",
-      JSON.stringify({ ...DEFAULT_ENGINE_SETTINGS, search: "mcts", mctsLines: "3%" }),
+      JSON.stringify({ ...DEFAULT_ENGINE_SETTINGS, search: "mcts", mctsLineShare: "3%" }),
     );
     const restoreWorker = installEngineWorkerProbe();
 
@@ -391,11 +390,11 @@ describe("analysis page", () => {
           ),
         );
       expect(markedRanks()).toEqual(new Set([1, 2]));
-      expect(screen.getByText(/^MCTS · ≥3% of sims · /u)).toBeInTheDocument();
+      expect(screen.getByText(/^MCTS · 5 lines · ≥3% sims · /u)).toBeInTheDocument();
 
       // Another share shows more of the same search, without searching again.
       await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
-      await chooseOption(screen.getByRole("combobox", { name: "Candidate lines" }), "≥1% of sims");
+      await chooseCandidateLines({ share: "1%" });
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
       expect(await screen.findByRole("button", { name: /^Line 3, / })).toBeInTheDocument();
       expect(markedRanks()).toEqual(new Set([1, 2, 3]));

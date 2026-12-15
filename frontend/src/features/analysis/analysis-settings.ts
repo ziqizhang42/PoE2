@@ -73,16 +73,22 @@ export type CandidateCount = (typeof CANDIDATE_COUNTS)[number];
 export const MAX_CANDIDATE_COUNT: CandidateCount = 5;
 
 /**
- * MCTS's moves can be chosen by the share of its simulations each got rather
- * than by count: every move with at least that share, up to the engine's
- * five. Its net puts most of a search on one move, 94% to 99% of a second's
- * for most of a game, so 10% often shows that move alone.
+ * MCTS shows its moves by count and by the share of its simulations each got:
+ * up to its count of them, each with at least that share. Its net puts most
+ * of a search on one move, 94% to 99% of a second's for most of a game, so
+ * 10%, its default, often shows that move alone.
  */
-export const MCTS_LINE_SHARES = ["10%", "3%", "1%"] as const;
+export const MCTS_LINE_SHARES = ["10%", "3%", "1%", "0.1%"] as const;
 export type MctsLineShare = (typeof MCTS_LINE_SHARES)[number];
 
-/** Candidate lines: a count, or for MCTS a share of its simulations. */
-export type CandidateLines = CandidateCount | MctsLineShare;
+/**
+ * The candidate lines a search shows: up to `count`, and with MCTS only those
+ * with at least `share` of its simulations; minimax has none, so no share.
+ */
+export interface CandidateLines {
+  readonly count: CandidateCount;
+  readonly share: MctsLineShare | null;
+}
 
 /** Friendly, non-linear stops keep both short and very long searches practical. */
 export const ANALYSIS_TIME_CHOICES = [
@@ -157,8 +163,10 @@ export interface EngineSettings {
   readonly perspective: ValuePerspective;
   /** Minimax's candidate lines. */
   readonly candidateCount: CandidateCount;
-  /** MCTS's candidate lines, a count or a share, kept apart as its net is. */
-  readonly mctsLines: CandidateLines;
+  /** The most candidate lines MCTS shows, kept apart from minimax's as its net is. */
+  readonly mctsCandidateCount: CandidateCount;
+  /** The share of MCTS's simulations a move needs to be shown. */
+  readonly mctsLineShare: MctsLineShare;
   readonly liveAnalysisBy: AnalysisLimitKind;
   readonly liveAnalysisTimeMs: AnalysisTimeMs;
   readonly liveAnalysisNodes: AnalysisNodes;
@@ -193,7 +201,8 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   mctsNet: DEFAULT_MCTS_NET,
   perspective: "playerOne",
   candidateCount: 1,
-  mctsLines: 1,
+  mctsCandidateCount: 5,
+  mctsLineShare: "10%",
   liveAnalysisBy: "time",
   liveAnalysisTimeMs: 1_000,
   liveAnalysisNodes: 1_000_000,
@@ -238,29 +247,34 @@ export function searchNet(settings: Pick<EngineSettings, "search" | "net" | "mct
 
 /** The candidate lines of the search the settings choose. */
 export function searchLines(
-  settings: Pick<EngineSettings, "search" | "candidateCount" | "mctsLines">,
+  settings: Pick<
+    EngineSettings,
+    "search" | "candidateCount" | "mctsCandidateCount" | "mctsLineShare"
+  >,
 ): CandidateLines {
-  return settings.search === "mcts" ? settings.mctsLines : settings.candidateCount;
-}
-
-/** The lines to ask the engine for: a count as it is, and for a share all it gives. */
-export function requestedLineCount(lines: CandidateLines): CandidateCount {
-  return typeof lines === "number" ? lines : MAX_CANDIDATE_COUNT;
+  return settings.search === "mcts"
+    ? { count: settings.mctsCandidateCount, share: settings.mctsLineShare }
+    : { count: settings.candidateCount, share: null };
 }
 
 /**
- * The share of the simulations, from 0 to 1, a move needs to be shown, or
- * null when every line asked for is.
+ * The lines to ask the engine for: minimax's count, which each line costs
+ * depth, and for MCTS, whose lines cost it nothing, all the engine gives, so
+ * that neither its count nor its share searches again.
  */
-export function lineShare(lines: CandidateLines): number | null {
-  return typeof lines === "number" ? null : Number.parseFloat(lines) / 100;
+export function requestedLineCount(lines: CandidateLines): CandidateCount {
+  return lines.share === null ? lines.count : MAX_CANDIDATE_COUNT;
 }
 
-/** "1 line", "3 lines", or "≥3% of sims". */
-export function formatCandidateLines(lines: CandidateLines): string {
-  return typeof lines === "number"
-    ? `${String(lines)} ${lines === 1 ? "line" : "lines"}`
-    : `≥${lines} of sims`;
+/** A share of the simulations, from 0 to 1. */
+export function shareFraction(share: MctsLineShare): number {
+  return Number.parseFloat(share) / 100;
+}
+
+/** "1 line"; with MCTS's share too, "3 lines · ≥1% sims". */
+export function formatCandidateLines({ count, share }: CandidateLines): string {
+  const lines = `${String(count)} ${count === 1 ? "line" : "lines"}`;
+  return share === null ? lines : `${lines} · ≥${share} sims`;
 }
 
 /** The limit of one kind, from the time and node count kept for it. */
@@ -363,8 +377,8 @@ export function isCandidateCount(value: unknown): value is CandidateCount {
   return CANDIDATE_COUNTS.some((candidate) => candidate === value);
 }
 
-export function isCandidateLines(value: unknown): value is CandidateLines {
-  return isCandidateCount(value) || MCTS_LINE_SHARES.some((share) => share === value);
+export function isMctsLineShare(value: unknown): value is MctsLineShare {
+  return MCTS_LINE_SHARES.some((share) => share === value);
 }
 
 export function isEngineThreads(value: unknown): value is number {
@@ -431,8 +445,13 @@ function readEngineSettings(value: unknown): EngineSettings | null {
     mctsNet: isEngineNet(candidate.mctsNet, "mcts") ? candidate.mctsNet : DEFAULT_MCTS_NET,
     perspective,
     candidateCount,
-    // Before MCTS had lines of its own, both searches shared the count.
-    mctsLines: isCandidateLines(candidate.mctsLines) ? candidate.mctsLines : candidateCount,
+    // Like a net, MCTS's lines fall back to their default alone when not offered.
+    mctsCandidateCount: isCandidateCount(candidate.mctsCandidateCount)
+      ? candidate.mctsCandidateCount
+      : DEFAULT_ENGINE_SETTINGS.mctsCandidateCount,
+    mctsLineShare: isMctsLineShare(candidate.mctsLineShare)
+      ? candidate.mctsLineShare
+      : DEFAULT_ENGINE_SETTINGS.mctsLineShare,
     liveAnalysisBy,
     liveAnalysisTimeMs: candidate.liveAnalysisTimeMs,
     liveAnalysisNodes,

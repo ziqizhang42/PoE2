@@ -44,11 +44,11 @@ import { BoardSettingsDialog } from "./board-settings-dialog.tsx";
 import {
   analysisLimit,
   engineUnit,
-  lineShare,
   positionAnalysisSettings,
   requestedLineCount,
   searchLines,
   searchNet,
+  shareFraction,
   viewerAtPly,
   viewerOf,
 } from "./analysis-settings.ts";
@@ -56,7 +56,7 @@ import { useEngineSettings } from "./engine-settings-context.ts";
 import {
   candidateLineAt,
   candidatePlacementGroups,
-  engineStateWithShare,
+  engineStateLinesShown,
   type EngineAnalysisState,
   reportValue,
   visibleEngineReport,
@@ -122,9 +122,10 @@ function AnalysisRoom(props: {
   // The net and lines of the search in use; the other search's choices wait for it.
   const activeNet = searchNet(settings);
   const activeLines = searchLines(settings);
-  // A share asks for every line and hides those below it, so changing it searches nothing again.
+  // MCTS asks for every line and shows its count of them with its share, so neither searches again.
   const candidateCount = requestedLineCount(activeLines);
-  const share = lineShare(activeLines);
+  const shownCount = activeLines.count;
+  const share = activeLines.share === null ? null : shareFraction(activeLines.share);
   const livePositionSettings = useMemo(
     () =>
       positionAnalysisSettings(
@@ -155,10 +156,10 @@ function AnalysisRoom(props: {
   const displaySettings = useDisplaySettings().settings;
   const showLadder = displaySettings.exponentLadder;
   const look = timelineLook(displaySettings);
-  // MCTS's lines below the share hide, from the list and the board alike.
+  // Only the lines to show reach the list and the board.
   const engineLines = useMemo(
-    () => engineStateWithShare(engine.state, share),
-    [engine.state, share],
+    () => engineStateLinesShown(engine.state, { count: shownCount, share }),
+    [engine.state, shownCount, share],
   );
   // While a clicked line plays out, the search waits for its final position.
   const shownEngineState: EngineAnalysisState = !engineReady

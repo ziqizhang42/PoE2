@@ -4,8 +4,8 @@ import { TEST_ENGINE_API_VERSION, TEST_ENGINE_VERSION } from "../../test/engine.
 import {
   type EngineAnalysisReport,
   type EngineCandidateLine,
-  engineStateWithShare,
-  linesWithShare,
+  engineStateLinesShown,
+  linesShown,
 } from "./engine-analysis.ts";
 
 function line(rank: number, visits?: number): EngineCandidateLine {
@@ -49,29 +49,35 @@ const MCTS = report(100_000, [
   line(5, 50),
 ]);
 
-describe("MCTS's lines by share", () => {
-  it("keeps only the moves with at least the share of the simulations", () => {
-    expect(linesWithShare(MCTS, 0.03).lines.map((kept) => kept.rank)).toEqual([1, 2]);
-    expect(linesWithShare(MCTS, 0.01).lines.map((kept) => kept.rank)).toEqual([1, 2, 3]);
-    expect(linesWithShare(MCTS, 0.0005).lines.map((kept) => kept.rank)).toEqual([1, 2, 3, 4, 5]);
+const ranks = (shown: EngineAnalysisReport) => shown.lines.map((kept) => kept.rank);
+
+describe("the lines shown", () => {
+  it("keeps MCTS's moves with at least the share of the simulations, up to the count", () => {
+    expect(ranks(linesShown(MCTS, { count: 5, share: 0.03 }))).toEqual([1, 2]);
+    expect(ranks(linesShown(MCTS, { count: 5, share: 0.01 }))).toEqual([1, 2, 3]);
+    expect(ranks(linesShown(MCTS, { count: 5, share: 0.0005 }))).toEqual([1, 2, 3, 4, 5]);
+    // The count caps what the share lets through.
+    expect(ranks(linesShown(MCTS, { count: 2, share: 0.0005 }))).toEqual([1, 2]);
+    expect(ranks(linesShown(MCTS, { count: 1, share: 0.0005 }))).toEqual([1]);
   });
 
   it("always keeps the most visited move, and every line without simulations", () => {
     const thin = report(100_000, [line(1, 900), line(2, 800)]);
-    expect(linesWithShare(thin, 0.03).lines.map((kept) => kept.rank)).toEqual([1]);
+    expect(ranks(linesShown(thin, { count: 5, share: 0.03 }))).toEqual([1]);
 
-    // Minimax's lines, and a solved board's, carry no simulations to weigh.
+    // Minimax's lines, and a solved board's, carry no simulations to weigh: only the count cuts them.
     const minimax = report(1_000_000, [line(1), line(2), line(3)]);
-    expect(linesWithShare(minimax, 0.03)).toBe(minimax);
+    expect(linesShown(minimax, { count: 5, share: 0.03 })).toBe(minimax);
+    expect(ranks(linesShown(minimax, { count: 2, share: null }))).toEqual([1, 2]);
   });
 
   it("cuts every report a state holds, and leaves a state that loses nothing as it is", () => {
     const ready = { status: "ready", report: MCTS } as const;
-    expect(engineStateWithShare(ready, null)).toBe(ready);
-    expect(engineStateWithShare(ready, 0.0001)).toBe(ready);
-    expect(engineStateWithShare(ready, 0.03)).toEqual({
+    expect(engineStateLinesShown(ready, { count: 5, share: null })).toBe(ready);
+    expect(engineStateLinesShown(ready, { count: 5, share: 0.0001 })).toBe(ready);
+    expect(engineStateLinesShown(ready, { count: 5, share: 0.03 })).toEqual({
       status: "ready",
-      report: linesWithShare(MCTS, 0.03),
+      report: linesShown(MCTS, { count: 5, share: 0.03 }),
     });
 
     const analyzing = {
@@ -80,14 +86,14 @@ describe("MCTS's lines by share", () => {
       previous: null,
       nodesPerSecond: null,
     } as const;
-    const cut = engineStateWithShare(analyzing, 0.01);
+    const cut = engineStateLinesShown(analyzing, { count: 5, share: 0.01 });
     expect(cut.status === "analyzing" ? cut.progress?.lines : null).toHaveLength(3);
 
     const failed = { status: "error", message: "lost", previous: MCTS } as const;
-    const kept = engineStateWithShare(failed, 0.03);
+    const kept = engineStateLinesShown(failed, { count: 5, share: 0.03 });
     expect(kept.status === "error" ? kept.previous?.lines : null).toHaveLength(2);
 
     const idle = { status: "idle" } as const;
-    expect(engineStateWithShare(idle, 0.03)).toBe(idle);
+    expect(engineStateLinesShown(idle, { count: 1, share: 0.03 })).toBe(idle);
   });
 });

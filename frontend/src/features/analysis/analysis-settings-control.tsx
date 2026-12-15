@@ -16,7 +16,6 @@ import {
 } from "../../ui/classes.ts";
 import { RestartIcon } from "../../ui/icons.tsx";
 import { Modal } from "../../ui/modal.tsx";
-import { Select } from "../../ui/select.tsx";
 import { StepSlider } from "../../ui/step-slider.tsx";
 import { ToggleChip } from "../../ui/toggle-chip.tsx";
 import { browserEngineClient, type BrowserEngineClient } from "./browser-engine-client.ts";
@@ -30,20 +29,14 @@ import {
   analysisNodesIndex,
   analysisTimeAt,
   analysisTimeIndex,
-  CANDIDATE_COUNTS,
   engineMemoryMb,
   formatAnalysisLimit,
   formatAnalysisNodes,
-  formatCandidateLines,
   HASH_SIZES_MB,
-  isCandidateCount,
-  isCandidateLines,
   MAX_ANALYSIS_TIME_MS,
-  MCTS_LINE_SHARES,
   searchLines,
   searchNet,
   type AnalysisLimitKind,
-  type CandidateLines,
   type AnalysisNodes,
   type AnalysisTimeMs,
   type EngineSettings,
@@ -53,26 +46,8 @@ import {
 } from "./analysis-settings.ts";
 import { engineNet } from "./engine-nets.ts";
 import type { LoadedEngine } from "./engine-worker-protocol.ts";
+import { CandidateLinesPicker } from "./candidate-lines-picker.tsx";
 import { NetSelect } from "./net-select.tsx";
-
-function lineOption(lines: CandidateLines) {
-  return { value: String(lines), label: formatCandidateLines(lines) };
-}
-
-/** Minimax's choices are counts; MCTS's add the shares of its simulations, after them. */
-const CANDIDATE_OPTIONS = {
-  minimax: CANDIDATE_COUNTS.map(lineOption),
-  mcts: [...CANDIDATE_COUNTS, ...MCTS_LINE_SHARES].map(lineOption),
-} as const;
-
-/** A choice of the select back to its lines: a count's digit, or a share as written. */
-function readLineOption(value: string): CandidateLines | null {
-  const count = Number(value);
-  if (isCandidateCount(count)) {
-    return count;
-  }
-  return isCandidateLines(value) ? value : null;
-}
 
 /** Where the dialog learns what the running engine really has. */
 export type LoadedEngineSource = Pick<BrowserEngineClient, "loadedEngine" | "subscribe">;
@@ -201,22 +176,20 @@ export function AnalysisSettingsDialog({
               </div>
             </SettingRow>
             <SettingRow title="Candidate lines" titleId={candidateId}>
-              <Select
+              <CandidateLinesPicker
                 key={draft.search}
-                value={String(searchLines(draft))}
-                options={CANDIDATE_OPTIONS[draft.search]}
+                lines={searchLines(draft)}
                 labelledBy={candidateId}
-                align="end"
-                onChange={(value) => {
-                  const lines = readLineOption(value);
-                  if (lines === null) {
-                    return;
-                  }
-                  if (draft.search === "mcts") {
-                    setDraft({ ...draft, mctsLines: lines });
-                  } else if (typeof lines === "number") {
-                    setDraft({ ...draft, candidateCount: lines });
-                  }
+                onChange={({ count, share }) => {
+                  setDraft(
+                    draft.search === "mcts"
+                      ? {
+                          ...draft,
+                          mctsCandidateCount: count,
+                          mctsLineShare: share ?? draft.mctsLineShare,
+                        }
+                      : { ...draft, candidateCount: count },
+                  );
                 }}
               />
             </SettingRow>

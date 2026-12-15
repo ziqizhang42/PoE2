@@ -223,6 +223,29 @@
   background-color: color-mix(in srgb, var(--pen-1) 20%, var(--surface));
 }
 
+/*
+ * A drop-down's list that has to scroll shows a thin bar in the site's
+ * colours rather than the system's. Browsers with the standard properties
+ * use them and ignore the WebKit ones; Safari uses the WebKit ones.
+ */
+.select-list {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink-3) 50%, var(--surface)) transparent;
+}
+
+.select-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.select-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.select-list::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, var(--ink-3) 50%, var(--surface));
+}
+
 .toggle-chip:has(> input:checked) {
   color: var(--pen-1-text);
   background-color: var(--pen-1-soft);

@@ -94,35 +94,43 @@ export function visibleEngineReport(state: EngineAnalysisState): EngineAnalysisR
   return null;
 }
 
+/** Which lines to show: up to `count`, and with a share, as a fraction of MCTS's simulations, those with that much. */
+export interface ShownLines {
+  readonly count: number;
+  readonly share: number | null;
+}
+
 /**
- * The report with only the lines MCTS gave at least `share` of its
+ * The report with only the lines to show: its first `count`, and with a
+ * share, of those only the ones MCTS gave at least that share of its
  * simulations, the root's visits. The first, its most visited, always stays,
  * as does a line without visits, from minimax or a solved board.
  */
-export function linesWithShare(report: EngineAnalysisReport, share: number): EngineAnalysisReport {
+export function linesShown(
+  report: EngineAnalysisReport,
+  { count, share }: ShownLines,
+): EngineAnalysisReport {
   const [first, ...rest] = report.lines;
-  const kept = rest.filter(
-    (line) => line.visits === undefined || line.visits >= share * report.nodes,
-  );
+  const kept = rest
+    .slice(0, Math.max(0, count - 1))
+    .filter(
+      (line) => share === null || line.visits === undefined || line.visits >= share * report.nodes,
+    );
   return kept.length === rest.length ? report : { ...report, lines: [first, ...kept] };
 }
 
 /**
- * The state with each of its reports cut to the lines with at least `share`
- * of the simulations, or the same state when none loses one, or `share` is
- * null.
+ * The state with each of its reports cut to the lines to show, or the same
+ * state when none loses one.
  */
-export function engineStateWithShare(
+export function engineStateLinesShown(
   state: EngineAnalysisState,
-  share: number | null,
+  shown: ShownLines,
 ): EngineAnalysisState {
-  if (share === null) {
-    return state;
-  }
   const cut = (report: EngineAnalysisReport | null): EngineAnalysisReport | null =>
-    report === null ? null : linesWithShare(report, share);
+    report === null ? null : linesShown(report, shown);
   if (state.status === "ready") {
-    const report = linesWithShare(state.report, share);
+    const report = linesShown(state.report, shown);
     return report === state.report ? state : { ...state, report };
   }
   if (state.status === "analyzing") {

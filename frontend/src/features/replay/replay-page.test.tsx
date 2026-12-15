@@ -18,7 +18,6 @@ import {
 } from "../../test/fakes.ts";
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
-import { optionNames } from "../../test/select.ts";
 
 const FULL_GAME = allSquares().map(formatSquare);
 const MIDGAME = ["d4", "a1", "e4", "a2", "f4"];
@@ -427,9 +426,9 @@ describe("replay screen", () => {
       expect(screen.getByRole("heading", { name: "Engine" })).toBeInTheDocument();
       await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
       const dialog = screen.getByRole("dialog", { name: "Engine settings" });
-      const candidates = within(dialog).getByRole("combobox", { name: "Candidate lines" });
-      expect(candidates).toHaveTextContent("1 line");
-      expect(optionNames(candidates)).toHaveLength(5);
+      const candidates = within(dialog).getByRole("button", { name: "Candidate lines 1 line" });
+      await userEvent.click(candidates);
+      expect(within(dialog).getByRole("slider", { name: "Lines" })).toHaveAttribute("max", "4");
       expect(within(dialog).getByRole("slider", { name: "Live analysis" })).toHaveValue("0");
       expect(within(dialog).getByRole("slider", { name: "Game analysis" })).toHaveValue("0");
     } finally {
