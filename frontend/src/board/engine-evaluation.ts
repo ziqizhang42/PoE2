@@ -132,16 +132,16 @@ export function describeEngineEvaluations(
   )} positions analyzed.`;
 }
 
-/** "engine win rate 38% for blue"; "engine evaluation +2 for orange, advantage orange". */
+/** "engine expected result 38% for blue"; "engine evaluation +2 for orange, advantage orange". */
 function describeEvaluation(evaluation: number, unit: EngineUnit, viewer: Player): string {
   if (evaluation === 0) {
     return unit === "winRate"
-      ? "engine win rate 50%, an even position"
+      ? "engine expected result 50%, an even position"
       : "engine evaluation 0, an even position";
   }
   const viewerSide = sideName(viewer);
   if (unit === "winRate") {
-    return `engine win rate ${formatEngineValue(evaluation, unit, viewer)} for ${viewerSide}`;
+    return `engine expected result ${formatEngineValue(evaluation, unit, viewer)} for ${viewerSide}`;
   }
   // Values for Player 1 have always read this way; another viewer is named.
   const forViewer = viewer === 1 ? "" : ` for ${viewerSide}`;

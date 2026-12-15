@@ -323,12 +323,83 @@ describe("analysis page", () => {
         });
       });
 
-      expect(await screen.findByText("for Player 1 to win")).toBeInTheDocument();
+      expect(await screen.findByText("expected result for Player 1")).toBeInTheDocument();
       expect(screen.getAllByText("62%").length).toBeGreaterThan(0);
       expect(
         screen.getByRole("img", { name: /Engine evaluation after each move/u }),
-      ).toHaveAccessibleName(/engine win rate 62% for blue/u);
+      ).toHaveAccessibleName(/engine expected result 62% for blue/u);
       expect(screen.getByText(/^MCTS · 1 line/u)).toBeInTheDocument();
+    } finally {
+      restoreWorker();
+    }
+  });
+
+  it("lists MCTS's moves by share of its simulations, on the board too, asking for every line", async () => {
+    window.localStorage.setItem(
+      "poe2-engine-settings",
+      JSON.stringify({ ...DEFAULT_ENGINE_SETTINGS, search: "mcts", mctsLines: "3%" }),
+    );
+    const restoreWorker = installEngineWorkerProbe();
+
+    try {
+      await openAnalysis("/analysis?moves=d4,a1");
+      await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(1);
+      });
+      const worker = EngineWorkerProbe.instances[0];
+      const command = worker?.posted[0];
+      if (worker === undefined || command?.type !== "analyze") {
+        throw new Error("The engine Worker did not receive an analysis request.");
+      }
+      // A share is chosen from every line the engine gives.
+      expect(command.request.multiPv).toBe(5);
+
+      const success = engineSuccess("e4", 9, { nodes: 100_000 });
+      const line = (move: EngineMove, visits: number) => ({
+        ...success.lines[0]!,
+        move,
+        equivalentMoves: [move],
+        principalVariation: [move],
+        winRate: 0.6,
+        visits,
+      });
+      act(() => {
+        worker.emit({ type: "started", requestId: command.requestId });
+        worker.emit({
+          type: "result",
+          requestId: command.requestId,
+          response: {
+            ...success,
+            lines: [
+              { ...line("e4", 90_000), rank: 1 },
+              { ...line("c3", 5_000), rank: 2 },
+              { ...line("f6", 2_000), rank: 3 },
+            ],
+          },
+          elapsedMs: 1_000,
+        });
+      });
+
+      // f6 had 2% of the simulations, under the 3% asked for: off the list and the board.
+      expect(await screen.findByRole("button", { name: /^Line 2, / })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Line 3, / })).not.toBeInTheDocument();
+      const markedRanks = () =>
+        new Set(
+          Array.from(document.querySelectorAll<HTMLElement>("[data-engine-rank]"), (mark) =>
+            Number(mark.dataset["engineRank"]),
+          ),
+        );
+      expect(markedRanks()).toEqual(new Set([1, 2]));
+      expect(screen.getByText(/^MCTS · ≥3% of sims · /u)).toBeInTheDocument();
+
+      // Another share shows more of the same search, without searching again.
+      await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
+      await chooseOption(screen.getByRole("combobox", { name: "Candidate lines" }), "≥1% of sims");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByRole("button", { name: /^Line 3, / })).toBeInTheDocument();
+      expect(markedRanks()).toEqual(new Set([1, 2, 3]));
+      expect(worker.posted.filter((posted) => posted.type === "analyze")).toHaveLength(1);
     } finally {
       restoreWorker();
     }

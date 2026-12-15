@@ -132,6 +132,30 @@ describe("GameAnalysisPanel", () => {
     expect(screen.queryByText(/Best move/u)).not.toBeInTheDocument();
   });
 
+  it("gives a finished game under MCTS its sure win, draw or loss under its expected result", () => {
+    const finished = (evaluationHalfPoints: number) => (
+      <GameAnalysisPanel
+        state={{
+          status: "ready",
+          points: [null, { kind: "terminal", ply: 1, evaluationHalfPoints }],
+        }}
+        unit="winRate"
+        ply={1}
+        rootPlayer={2}
+        selectedRank={1}
+        onSelectLine={() => undefined}
+      />
+    );
+    const { rerender } = render(finished(0));
+
+    expect(screen.getByText("50%")).toBeInTheDocument();
+    expect(screen.getByText("expected result for Player 1")).toBeInTheDocument();
+    expect(screen.getByText("0% win · 100% draw · 0% loss")).toBeInTheDocument();
+
+    rerender(finished(-7));
+    expect(screen.getByText("0% win · 0% draw · 100% loss")).toBeInTheDocument();
+  });
+
   it("leaves an unanalyzed idle position free of placeholder prose", () => {
     render(
       <GameAnalysisPanel

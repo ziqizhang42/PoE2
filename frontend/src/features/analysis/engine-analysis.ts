@@ -95,6 +95,51 @@ export function visibleEngineReport(state: EngineAnalysisState): EngineAnalysisR
 }
 
 /**
+ * The report with only the lines MCTS gave at least `share` of its
+ * simulations, the root's visits. The first, its most visited, always stays,
+ * as does a line without visits, from minimax or a solved board.
+ */
+export function linesWithShare(report: EngineAnalysisReport, share: number): EngineAnalysisReport {
+  const [first, ...rest] = report.lines;
+  const kept = rest.filter(
+    (line) => line.visits === undefined || line.visits >= share * report.nodes,
+  );
+  return kept.length === rest.length ? report : { ...report, lines: [first, ...kept] };
+}
+
+/**
+ * The state with each of its reports cut to the lines with at least `share`
+ * of the simulations, or the same state when none loses one, or `share` is
+ * null.
+ */
+export function engineStateWithShare(
+  state: EngineAnalysisState,
+  share: number | null,
+): EngineAnalysisState {
+  if (share === null) {
+    return state;
+  }
+  const cut = (report: EngineAnalysisReport | null): EngineAnalysisReport | null =>
+    report === null ? null : linesWithShare(report, share);
+  if (state.status === "ready") {
+    const report = linesWithShare(state.report, share);
+    return report === state.report ? state : { ...state, report };
+  }
+  if (state.status === "analyzing") {
+    const progress = cut(state.progress);
+    const previous = cut(state.previous);
+    return progress === state.progress && previous === state.previous
+      ? state
+      : { ...state, progress, previous };
+  }
+  if (state.status === "error") {
+    const previous = cut(state.previous);
+    return previous === state.previous ? state : { ...state, previous };
+  }
+  return state;
+}
+
+/**
  * What a report's values count: MCTS reports a win rate for each move, and
  * minimax, or a solved board, a margin.
  */

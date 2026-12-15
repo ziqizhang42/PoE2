@@ -14,10 +14,15 @@ import {
   engineMemoryMb,
   engineUnit,
   formatAnalysisLimit,
+  formatCandidateLines,
   gameAnalysisLimit,
+  lineShare,
   liveAnalysisLimit,
   MAX_ANALYSIS_TIME_MS,
+  MCTS_LINE_SHARES,
   positionAnalysisSettings,
+  requestedLineCount,
+  searchLines,
   searchNet,
   viewerAtPly,
   viewerOf,
@@ -132,6 +137,7 @@ describe("engine settings", () => {
       mctsNet: NO_NET,
       perspective: "sideToMove",
       candidateCount: 5,
+      mctsLines: "10%",
       liveAnalysisBy: "nodes",
       liveAnalysisTimeMs: MAX_ANALYSIS_TIME_MS,
       liveAnalysisNodes: 30_000_000,
@@ -146,7 +152,7 @@ describe("engine settings", () => {
 
     expect(storage.read()).toEqual(settings);
     expect(store.entries.get(ENGINE_SETTINGS_STORAGE_KEY)).toBe(
-      '{"search":"mcts","net":"run2/g000","mctsNet":"none","perspective":"sideToMove","candidateCount":5,"liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
+      '{"search":"mcts","net":"run2/g000","mctsNet":"none","perspective":"sideToMove","candidateCount":5,"mctsLines":"10%","liveAnalysisBy":"nodes","liveAnalysisTimeMs":43200000,"liveAnalysisNodes":30000000,"gameAnalysisBy":"time","gameAnalysisTimeMs":20000,"gameAnalysisNodes":100000,"threads":6,"hashMb":256}',
     );
 
     // Saved before the search, perspective, candidate count, node limits, threads and table were settings.
@@ -160,6 +166,7 @@ describe("engine settings", () => {
       mctsNet: DEFAULT_MCTS_NET,
       perspective: "playerOne",
       candidateCount: 1,
+      mctsLines: 1,
       liveAnalysisBy: "time",
       liveAnalysisTimeMs: 5_000,
       liveAnalysisNodes: 1_000_000,
@@ -182,6 +189,15 @@ describe("engine settings", () => {
       liveAnalysisTimeMs: 5_000,
     });
 
+    // Saved when both searches shared the count, MCTS keeps it; a share it does not offer, too.
+    for (const mctsLines of ["", ',"mctsLines":"5%"', ',"mctsLines":6']) {
+      store.entries.set(
+        ENGINE_SETTINGS_STORAGE_KEY,
+        `{"candidateCount":3${mctsLines},"liveAnalysisTimeMs":5000,"gameAnalysisTimeMs":20000}`,
+      );
+      expect(storage.read()).toMatchObject({ candidateCount: 3, mctsLines: 3 });
+    }
+
     for (const unsupported of [
       '"search":"alphabeta"',
       '"perspective":"playerTwo"',
@@ -201,6 +217,23 @@ describe("engine settings", () => {
       );
       expect(storage.read()).toBeNull();
     }
+  });
+
+  it("keeps each search's lines, MCTS's by count or by share, asking for every line for a share", () => {
+    const settings = { ...DEFAULT_ENGINE_SETTINGS, candidateCount: 3, mctsLines: "1%" } as const;
+
+    expect(searchLines(settings)).toBe(3);
+    expect(searchLines({ ...settings, search: "mcts" })).toBe("1%");
+    expect(MCTS_LINE_SHARES.map(requestedLineCount)).toEqual([5, 5, 5]);
+    expect(MCTS_LINE_SHARES.map(lineShare)).toEqual([0.1, 0.03, 0.01]);
+    expect(requestedLineCount(3)).toBe(3);
+    expect(lineShare(3)).toBeNull();
+    expect(([1, 3, "10%", "1%"] as const).map(formatCandidateLines)).toEqual([
+      "1 line",
+      "3 lines",
+      "≥10% of sims",
+      "≥1% of sims",
+    ]);
   });
 
   it("shows values for Player 1, or for whichever player is to move", () => {

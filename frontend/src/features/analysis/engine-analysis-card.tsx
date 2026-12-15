@@ -7,8 +7,10 @@ import { SettingsIcon } from "../../ui/icons.tsx";
 import { AnalysisSettingsDialog } from "./analysis-settings-control.tsx";
 import {
   formatAnalysisLimit,
+  formatCandidateLines,
   gameAnalysisLimit,
   liveAnalysisLimit,
+  searchLines,
   searchNet,
   type EngineSettings,
 } from "./analysis-settings.ts";
@@ -113,5 +115,5 @@ function settingsSummary(settings: EngineSettings): string {
   ]
     .map((part) => `${part} · `)
     .join("");
-  return `${search}${String(settings.candidateCount)} ${settings.candidateCount === 1 ? "line" : "lines"} · Live ${live} · Game ${game}/move`;
+  return `${search}${formatCandidateLines(searchLines(settings))} · Live ${live} · Game ${game}/move`;
 }

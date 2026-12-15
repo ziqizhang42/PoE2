@@ -69,6 +69,21 @@ export function engineUnit(search: Search, boardSize: number): EngineUnit {
 export const CANDIDATE_COUNTS = [1, 2, 3, 4, 5] as const;
 export type CandidateCount = (typeof CANDIDATE_COUNTS)[number];
 
+/** The most lines the engine gives on 7×7. */
+export const MAX_CANDIDATE_COUNT: CandidateCount = 5;
+
+/**
+ * MCTS's moves can be chosen by the share of its simulations each got rather
+ * than by count: every move with at least that share, up to the engine's
+ * five. Its net puts most of a search on one move, 94% to 99% of a second's
+ * for most of a game, so 10% often shows that move alone.
+ */
+export const MCTS_LINE_SHARES = ["10%", "3%", "1%"] as const;
+export type MctsLineShare = (typeof MCTS_LINE_SHARES)[number];
+
+/** Candidate lines: a count, or for MCTS a share of its simulations. */
+export type CandidateLines = CandidateCount | MctsLineShare;
+
 /** Friendly, non-linear stops keep both short and very long searches practical. */
 export const ANALYSIS_TIME_CHOICES = [
   { timeMs: 1_000, label: "1 second", shortLabel: "1 sec" },
@@ -140,7 +155,10 @@ export interface EngineSettings {
   /** The net MCTS judges positions with, kept apart so a switch of search brings each back. */
   readonly mctsNet: string;
   readonly perspective: ValuePerspective;
+  /** Minimax's candidate lines. */
   readonly candidateCount: CandidateCount;
+  /** MCTS's candidate lines, a count or a share, kept apart as its net is. */
+  readonly mctsLines: CandidateLines;
   readonly liveAnalysisBy: AnalysisLimitKind;
   readonly liveAnalysisTimeMs: AnalysisTimeMs;
   readonly liveAnalysisNodes: AnalysisNodes;
@@ -175,6 +193,7 @@ export const DEFAULT_ENGINE_SETTINGS: EngineSettings = {
   mctsNet: DEFAULT_MCTS_NET,
   perspective: "playerOne",
   candidateCount: 1,
+  mctsLines: 1,
   liveAnalysisBy: "time",
   liveAnalysisTimeMs: 1_000,
   liveAnalysisNodes: 1_000_000,
@@ -215,6 +234,33 @@ export function positionAnalysisSettings(
 /** The net of the search the settings choose. */
 export function searchNet(settings: Pick<EngineSettings, "search" | "net" | "mctsNet">): string {
   return settings.search === "mcts" ? settings.mctsNet : settings.net;
+}
+
+/** The candidate lines of the search the settings choose. */
+export function searchLines(
+  settings: Pick<EngineSettings, "search" | "candidateCount" | "mctsLines">,
+): CandidateLines {
+  return settings.search === "mcts" ? settings.mctsLines : settings.candidateCount;
+}
+
+/** The lines to ask the engine for: a count as it is, and for a share all it gives. */
+export function requestedLineCount(lines: CandidateLines): CandidateCount {
+  return typeof lines === "number" ? lines : MAX_CANDIDATE_COUNT;
+}
+
+/**
+ * The share of the simulations, from 0 to 1, a move needs to be shown, or
+ * null when every line asked for is.
+ */
+export function lineShare(lines: CandidateLines): number | null {
+  return typeof lines === "number" ? null : Number.parseFloat(lines) / 100;
+}
+
+/** "1 line", "3 lines", or "≥3% of sims". */
+export function formatCandidateLines(lines: CandidateLines): string {
+  return typeof lines === "number"
+    ? `${String(lines)} ${lines === 1 ? "line" : "lines"}`
+    : `≥${lines} of sims`;
 }
 
 /** The limit of one kind, from the time and node count kept for it. */
@@ -317,6 +363,10 @@ export function isCandidateCount(value: unknown): value is CandidateCount {
   return CANDIDATE_COUNTS.some((candidate) => candidate === value);
 }
 
+export function isCandidateLines(value: unknown): value is CandidateLines {
+  return isCandidateCount(value) || MCTS_LINE_SHARES.some((share) => share === value);
+}
+
 export function isEngineThreads(value: unknown): value is number {
   return (
     Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_ENGINE_THREADS
@@ -381,6 +431,8 @@ function readEngineSettings(value: unknown): EngineSettings | null {
     mctsNet: isEngineNet(candidate.mctsNet, "mcts") ? candidate.mctsNet : DEFAULT_MCTS_NET,
     perspective,
     candidateCount,
+    // Before MCTS had lines of its own, both searches shared the count.
+    mctsLines: isCandidateLines(candidate.mctsLines) ? candidate.mctsLines : candidateCount,
     liveAnalysisBy,
     liveAnalysisTimeMs: candidate.liveAnalysisTimeMs,
     liveAnalysisNodes,

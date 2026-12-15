@@ -136,7 +136,7 @@ export function EngineReport({
   /** The report is of the position being searched, so the ring follows that search. */
   readonly live?: boolean;
   readonly rootPlayer: Player;
-  /** Whose side the values are written for: their lead, or their chance to win. */
+  /** Whose side the values are written for: their lead, or their expected result. */
   readonly viewer?: Player;
   /** The analyzed position; with it, hovering a line's move previews its board. */
   readonly rootGame?: Game;
@@ -212,10 +212,8 @@ export function EngineReport({
         {formatEngineValue(value, unit, viewer)}
         <ValueFor viewer={viewer} mcts={mcts} />
       </p>
-      {report.winRate === undefined ||
-      report.drawRate === undefined ||
-      report.drawRate === 0 ? null : (
-        <DrawShares winRate={report.winRate} drawRate={report.drawRate} viewer={viewer} />
+      {report.winRate === undefined ? null : (
+        <DrawShares winRate={report.winRate} drawRate={report.drawRate ?? 0} viewer={viewer} />
       )}
     </>
   );
@@ -305,7 +303,7 @@ export function EngineReport({
                 <button
                   type="button"
                   aria-pressed={selectedLine}
-                  aria-label={`${label}, ${mcts ? "win rate" : "evaluation"} ${standing} for Player ${String(viewer)}${simulations === null ? "" : `, ${simulations}`}, principal variation ${principalVariationLabel}, ${cost}`}
+                  aria-label={`${label}, ${mcts ? "expected result" : "evaluation"} ${standing} for Player ${String(viewer)}${simulations === null ? "" : `, ${simulations}`}, principal variation ${principalVariationLabel}, ${cost}`}
                   onClick={() => {
                     onSelectLine?.(line.rank);
                   }}
@@ -440,12 +438,15 @@ export function SearchingNote({
   );
 }
 
-/** Whose number it is, after it: "for Player 2", or "for Player 2 to win". */
+/**
+ * Whose number it is, after it: "for Player 2", or with MCTS's "expected
+ * score for Player 2", a win counting 1 and a draw ½, which the wins, draws
+ * and losses under it spell out.
+ */
 export function ValueFor({ viewer, mcts }: { readonly viewer: Player; readonly mcts: boolean }) {
   return (
     <span className="ml-2 font-sans text-sm font-normal tracking-normal text-ink-3">
-      for Player {viewer}
-      {mcts ? " to win" : ""}
+      {mcts ? "expected result " : ""}for Player {viewer}
     </span>
   );
 }
@@ -483,12 +484,12 @@ function moveFocusWithArrows(event: KeyboardEvent<HTMLButtonElement>): void {
   target?.focus();
 }
 
-/** A line with no reported continuation still has its first move. */
 /**
- * The viewer's wins, draws and losses, under the chance to win when a
- * whole-point handicap lets simulations draw; that chance counts a draw half.
+ * The viewer's wins, draws and losses under MCTS's expected result, which
+ * counts a draw half: always shown, at 0% draws too, so the number reads the
+ * same whether or not the handicap lets the game draw.
  */
-function DrawShares({
+export function DrawShares({
   winRate,
   drawRate,
   viewer,
@@ -505,6 +506,7 @@ function DrawShares({
   );
 }
 
+/** A line with no reported continuation still has its first move. */
 function variationOf(line: EngineAnalysisReport["lines"][number]): readonly Square[] {
   return line.principalVariation.length === 0 ? [line.move] : line.principalVariation;
 }
@@ -522,8 +524,8 @@ function formatCompact(count: number): string {
 
 /**
  * MCTS's net learned from games at 5½ points, so under any other handicap,
- * the standard 7 included, its win rates are rough early in the game and right
- * only late in it. A report from the net has win rates and no margin.
+ * the standard 7 included, its expected results are rough early in the game and
+ * right only late in it. A report from the net has win rates and no margin.
  */
 function learnedHandicapNote(report: EngineAnalysisReport, game: Game): string | null {
   if (
@@ -533,5 +535,5 @@ function learnedHandicapNote(report: EngineAnalysisReport, game: Game): string |
   ) {
     return null;
   }
-  return `MCTS's net learned with a ${formatHalfPoints(MCTS_NET_HANDICAP_HALF_POINTS)}-point handicap, so its win rates under this one are rough until late in the game.`;
+  return `MCTS's net learned with a ${formatHalfPoints(MCTS_NET_HANDICAP_HALF_POINTS)}-point handicap, so its expected results under this one are rough until late in the game.`;
 }

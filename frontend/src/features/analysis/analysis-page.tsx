@@ -44,7 +44,10 @@ import { BoardSettingsDialog } from "./board-settings-dialog.tsx";
 import {
   analysisLimit,
   engineUnit,
+  lineShare,
   positionAnalysisSettings,
+  requestedLineCount,
+  searchLines,
   searchNet,
   viewerAtPly,
   viewerOf,
@@ -53,6 +56,7 @@ import { useEngineSettings } from "./engine-settings-context.ts";
 import {
   candidateLineAt,
   candidatePlacementGroups,
+  engineStateWithShare,
   type EngineAnalysisState,
   reportValue,
   visibleEngineReport,
@@ -115,8 +119,12 @@ function AnalysisRoom(props: {
   const analyzePosition = engine.analyze;
   const cancelAnalysis = engine.cancel;
   const { settings, saveSettings } = useEngineSettings();
-  // The net of the search in use; the other search's choice waits for it.
+  // The net and lines of the search in use; the other search's choices wait for it.
   const activeNet = searchNet(settings);
+  const activeLines = searchLines(settings);
+  // A share asks for every line and hides those below it, so changing it searches nothing again.
+  const candidateCount = requestedLineCount(activeLines);
+  const share = lineShare(activeLines);
   const livePositionSettings = useMemo(
     () =>
       positionAnalysisSettings(
@@ -126,13 +134,13 @@ function AnalysisRoom(props: {
           settings.liveAnalysisNodes,
         ),
         {
-          candidateCount: settings.candidateCount,
+          candidateCount,
           search: settings.search,
           net: activeNet,
         },
       ),
     [
-      settings.candidateCount,
+      candidateCount,
       settings.search,
       activeNet,
       settings.liveAnalysisBy,
@@ -147,6 +155,11 @@ function AnalysisRoom(props: {
   const displaySettings = useDisplaySettings().settings;
   const showLadder = displaySettings.exponentLadder;
   const look = timelineLook(displaySettings);
+  // MCTS's lines below the share hide, from the list and the board alike.
+  const engineLines = useMemo(
+    () => engineStateWithShare(engine.state, share),
+    [engine.state, share],
+  );
   // While a clicked line plays out, the search waits for its final position.
   const shownEngineState: EngineAnalysisState = !engineReady
     ? { status: "unavailable" }
@@ -154,7 +167,7 @@ function AnalysisRoom(props: {
       ? { status: "terminal" }
       : control.following && continuousAnalysis
         ? AWAITING_SEARCH
-        : engine.state;
+        : engineLines;
   const report = visibleEngineReport(shownEngineState);
   const visibleSelectedRank =
     report === null ? selectedRank : candidateLineAt(report, selectedRank).rank;
@@ -312,7 +325,7 @@ function AnalysisRoom(props: {
         <AnalysisReadout
           state={shownEngineState}
           // A state put in the engine's place is no search of its.
-          motion={shownEngineState === engine.state ? engine.motion : null}
+          motion={shownEngineState === engineLines ? engine.motion : null}
           rootPlayer={player}
           viewer={viewer}
           rootGame={game}

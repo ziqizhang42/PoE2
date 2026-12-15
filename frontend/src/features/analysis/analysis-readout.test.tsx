@@ -61,7 +61,7 @@ const MCTS_REPORT: EngineAnalysisReport = {
 };
 
 describe("analysis readout", () => {
-  it("shows an MCTS search's win rates, simulations and depths instead of margins and nodes", () => {
+  it("shows an MCTS search's expected results, simulations and depths instead of margins and nodes", () => {
     render(
       <AnalysisReadout
         state={{ status: "ready", report: MCTS_REPORT }}
@@ -72,28 +72,28 @@ describe("analysis readout", () => {
 
     const best = screen.getAllByText("62%");
     expect(best[0]).toHaveClass("text-pen-2-text");
-    expect(screen.getByText("for Player 2 to win")).toBeInTheDocument();
+    expect(screen.getByText("expected result for Player 2")).toBeInTheDocument();
     expect(screen.getByText("946,176")).toBeInTheDocument();
     expect(screen.getByText(/sims/u)).toBeInTheDocument();
     expect(screen.queryByText(/nodes/u)).not.toBeInTheDocument();
     // The simulations' average depth, then the deepest.
     expect(screen.getByText(/^depth/u)).toHaveTextContent("depth 3/, deepest 7");
-    // No draws are possible at a half-point handicap, so none are mentioned.
-    expect(screen.queryByText(/draw/u)).not.toBeInTheDocument();
+    // Wins, draws and losses always show, with no draws at a half-point handicap.
+    expect(screen.getByText("62% win · 0% draw · 38% loss")).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: /Line 1, win rate 62% for Player 2, 850K simulations,.+best line/u,
+        name: /Line 1, expected result 62% for Player 2, 850K simulations,.+best line/u,
       }),
     ).toBeInTheDocument();
     // Player 2 to move gives up six points of their 62% chance.
     expect(
       screen.getByRole("button", {
-        name: /Line 2, win rate 56% for Player 2, 27.5K simulations,.+estimated cost 6%/u,
+        name: /Line 2, expected result 56% for Player 2, 27.5K simulations,.+estimated cost 6%/u,
       }),
     ).toBeInTheDocument();
   });
 
-  it("splits the chance to win into wins, draws and losses when simulations can draw", () => {
+  it("splits the expected result into wins, draws and losses, a draw counting half", () => {
     const drawn: EngineAnalysisReport = {
       ...MCTS_REPORT,
       winRate: 0.62,
@@ -104,9 +104,13 @@ describe("analysis readout", () => {
       <AnalysisReadout state={{ status: "ready", report: drawn }} rootPlayer={1} />,
     );
 
-    // The chance to win still counts a draw half: 58% and half of 8%.
+    // 58% and half of 8%, under the same two words as without draws.
     expect(screen.getAllByText("62%")[0]).toBeInTheDocument();
+    expect(screen.getByText("expected result for Player 1")).toBeInTheDocument();
     expect(screen.getByText("58% win · 8% draw · 34% loss")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^Line 1, expected result 62% for Player 1, /u }),
+    ).toBeInTheDocument();
 
     rerender(
       <AnalysisReadout state={{ status: "ready", report: drawn }} rootPlayer={1} viewer={2} />,
@@ -134,7 +138,7 @@ describe("analysis readout", () => {
     // The standard 7 points too, since the net learned at 5½.
     expect(screen.getAllByText("38%")[0]).toBeInTheDocument();
     expect(screen.getByText(note)).toHaveTextContent(
-      "MCTS's net learned with a 5.5-point handicap, so its win rates under this one are rough until late in the game.",
+      "MCTS's net learned with a 5.5-point handicap, so its expected results under this one are rough until late in the game.",
     );
 
     // Under the net's handicap, or from random playouts, which carry margins, nothing is said.
@@ -160,11 +164,11 @@ describe("analysis readout", () => {
     const best = screen.getAllByText("38%");
     // Player 2 still leads, so the number keeps their colour.
     expect(best[0]).toHaveClass("text-pen-2-text");
-    expect(screen.getByText("for Player 1 to win")).toBeInTheDocument();
+    expect(screen.getByText("expected result for Player 1")).toBeInTheDocument();
     // What a move costs is the same from either side.
     expect(
       screen.getByRole("button", {
-        name: /Line 2, win rate 44% for Player 1, 27.5K simulations,.+estimated cost 6%/u,
+        name: /Line 2, expected result 44% for Player 1, 27.5K simulations,.+estimated cost 6%/u,
       }),
     ).toBeInTheDocument();
   });

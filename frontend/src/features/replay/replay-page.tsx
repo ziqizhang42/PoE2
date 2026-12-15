@@ -34,7 +34,10 @@ import {
   analysisLimit,
   engineUnit,
   gameAnalysisLimit,
+  lineShare,
   positionAnalysisSettings,
+  requestedLineCount,
+  searchLines,
   searchNet,
   viewerAtPly,
   viewerOf,
@@ -43,6 +46,7 @@ import { useEngineSettings } from "../analysis/engine-settings-context.ts";
 import {
   candidateLineAt,
   candidatePlacementGroups,
+  engineStateWithShare,
   type EngineAnalysisState,
   reportValue,
   visibleEngineReport,
@@ -200,8 +204,12 @@ export function ReplayView({
   const branchEngine = useEngineAnalysis(variant, path);
   const analyzeBranch = branchEngine.analyze;
   const cancelBranch = branchEngine.cancel;
-  // The net of the search in use; the other search's choice waits for it.
+  // The net and lines of the search in use; the other search's choices wait for it.
   const activeNet = searchNet(settings);
+  const activeLines = searchLines(settings);
+  // A share asks for every line and hides those below it, so changing it searches nothing again.
+  const candidateCount = requestedLineCount(activeLines);
+  const share = lineShare(activeLines);
   const livePositionSettings = useMemo(
     () =>
       positionAnalysisSettings(
@@ -211,13 +219,13 @@ export function ReplayView({
           settings.liveAnalysisNodes,
         ),
         {
-          candidateCount: settings.candidateCount,
+          candidateCount,
           search: settings.search,
           net: activeNet,
         },
       ),
     [
-      settings.candidateCount,
+      candidateCount,
       settings.search,
       activeNet,
       settings.liveAnalysisBy,
@@ -232,13 +240,18 @@ export function ReplayView({
   const showLadder = displaySettings.exponentLadder;
   const look = timelineLook(displaySettings);
   const branchFinished = !onGame && isGameOver(position);
+  // MCTS's lines below the share hide, from the list and the board alike.
+  const branchLines = useMemo(
+    () => engineStateWithShare(branchEngine.state, share),
+    [branchEngine.state, share],
+  );
   const branchState: EngineAnalysisState = !engineReady
     ? { status: "unavailable" }
     : branchFinished
       ? { status: "terminal" }
       : following && continuousPositionAnalysis
         ? AWAITING_SEARCH
-        : branchEngine.state;
+        : branchLines;
   const selectedPoint = onGame ? visibleAnalysisPointAt(analysis.state, ply) : null;
   const selectedReport = onGame
     ? selectedPoint?.kind === "search"
@@ -444,7 +457,7 @@ export function ReplayView({
           <AnalysisReadout
             state={branchState}
             // A state put in the engine's place is no search of its.
-            motion={branchState === branchEngine.state ? branchEngine.motion : null}
+            motion={branchState === branchLines ? branchEngine.motion : null}
             rootPlayer={rootPlayer}
             viewer={viewer}
             rootGame={position}

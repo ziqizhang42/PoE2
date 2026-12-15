@@ -54,7 +54,7 @@ describe("EngineEvaluationStrip", () => {
     );
 
     const strip = screen.getByRole("img");
-    expect(strip).toHaveAccessibleName(/engine win rate 20% for blue/u);
+    expect(strip).toHaveAccessibleName(/engine expected result 20% for blue/u);
     // The axis: Player 1's chance, from a sure win down to a sure loss.
     expect(strip).toHaveTextContent("1007550250");
     const [top, , even, , bottom] = screen.getAllByText(/^\d+$/u);
@@ -76,7 +76,7 @@ describe("EngineEvaluationStrip", () => {
     );
 
     const strip = screen.getByRole("img");
-    expect(strip).toHaveAccessibleName(/engine win rate 80% for orange/u);
+    expect(strip).toHaveAccessibleName(/engine expected result 80% for orange/u);
     // The same axis, still Player 1's chance, and the same colours and drawing.
     expect(strip).toHaveTextContent("1007550250");
     const stops = [...container.querySelectorAll("stop")].map(

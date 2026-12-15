@@ -7,7 +7,12 @@ import {
   type EngineUnit,
 } from "../../board/engine-evaluation.ts";
 import { NOTE } from "../../ui/classes.ts";
-import { EngineReport, SearchingNote, ValueFor } from "../analysis/analysis-readout.tsx";
+import {
+  DrawShares,
+  EngineReport,
+  SearchingNote,
+  ValueFor,
+} from "../analysis/analysis-readout.tsx";
 import type { SearchMotion } from "../analysis/search-motion.ts";
 import {
   ENGINE_UNSUPPORTED_MESSAGE,
@@ -121,15 +126,22 @@ function TerminalEvaluation({
   readonly unit: EngineUnit;
   readonly viewer: Player;
 }) {
+  const mcts = unit === "winRate";
   return (
-    <p
-      className={`num text-2xl leading-none font-medium tracking-tight ${engineEvaluationToneClass(
-        value,
-      )}`}
-    >
-      {formatEngineValue(value, unit, viewer)}
-      <ValueFor viewer={viewer} mcts={unit === "winRate"} />
-    </p>
+    <>
+      <p
+        className={`num text-2xl leading-none font-medium tracking-tight ${engineEvaluationToneClass(
+          value,
+        )}`}
+      >
+        {formatEngineValue(value, unit, viewer)}
+        <ValueFor viewer={viewer} mcts={mcts} />
+      </p>
+      {/* A finished game is a sure win, draw or loss: its value is ±50 or 0 points over even. */}
+      {mcts ? (
+        <DrawShares winRate={0.5 + value / 100} drawRate={value === 0 ? 1 : 0} viewer={viewer} />
+      ) : null}
+    </>
   );
 }
 

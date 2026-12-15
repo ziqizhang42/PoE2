@@ -213,6 +213,45 @@ describe("AnalysisSettingsDialog", () => {
     });
   });
 
+  it("offers MCTS its moves by share of its simulations too, keeping each search's lines", async () => {
+    const onSave = vi.fn();
+    render(
+      <AnalysisSettingsDialog
+        settings={{ ...DEFAULT_ENGINE_SETTINGS, candidateCount: 3 }}
+        onSave={onSave}
+        onDismiss={vi.fn()}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("radio", { name: "MCTS" }));
+    const mctsLines = screen.getByRole("combobox", { name: "Candidate lines" });
+    expect(mctsLines).toHaveTextContent("1 line");
+    expect(optionNames(mctsLines)).toEqual([
+      "1 line",
+      "2 lines",
+      "3 lines",
+      "4 lines",
+      "5 lines",
+      "≥10% of sims",
+      "≥3% of sims",
+      "≥1% of sims",
+    ]);
+    await chooseOption(mctsLines, "≥1% of sims");
+    expect(mctsLines).toHaveTextContent("≥1% of sims");
+
+    // Minimax has counts only, and its own is still there.
+    await userEvent.click(screen.getByRole("radio", { name: "Minimax" }));
+    const lines = screen.getByRole("combobox", { name: "Candidate lines" });
+    expect(lines).toHaveTextContent("3 lines");
+    expect(optionNames(lines)).not.toContain("≥1% of sims");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({
+      ...DEFAULT_ENGINE_SETTINGS,
+      candidateCount: 3,
+      mctsLines: "1%",
+    });
+  });
+
   it("shows values for Player 1 by default, or for the side to move", async () => {
     const onSave = vi.fn();
     render(
