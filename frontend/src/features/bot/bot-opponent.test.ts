@@ -128,8 +128,8 @@ describe("the bot's opponent", () => {
     const mcts = withSearch(DEFAULT_BOT_OPPONENT, "mcts");
     const timed = (opponent: typeof mcts) =>
       TIME_STOPS.map((timeMs) => opponentMenace(withLimit(opponent, { kind: "time", timeMs })));
-    // About as strong as minimax for the time, as MCTS with its net is at short time controls.
-    expect(timed(mcts)).toEqual([3, 4, 4, 4, 4, 4, 4, 4]);
+    // As strong as minimax for the time, as MCTS with its net is at short time controls.
+    expect(timed(mcts)).toEqual([4, 4, 4, 4, 4, 4, 4, 4]);
     expect(timed({ ...mcts, net: NO_NET })).toEqual([2, 2, 3, 3, 3, 4, 4, 4]);
   });
 

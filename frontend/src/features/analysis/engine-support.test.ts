@@ -27,13 +27,10 @@ describe("engine support", () => {
     expect(engineSupports({ boardSize: 9, handicapHalfPoints: 11 })).toBe(false);
   });
 
-  it("starts each solved board on the handicap the engine counts as fair there", () => {
-    for (const size of supportedBoardSizes.filter((size) => size !== 7)) {
+  it("starts each board on the handicap the engine counts as fair there, 7 points on 7×7", () => {
+    for (const size of supportedBoardSizes) {
       expect(startingHandicap(size)).toBe(defaultHandicapHalfPoints[size]);
     }
-  });
-
-  it("starts 7×7 on the standard 7 points, which requests name, whatever the engine's default", () => {
     expect(startingHandicap(7)).toBe(14);
   });
 
