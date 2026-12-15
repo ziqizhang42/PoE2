@@ -776,13 +776,13 @@ describe("LobbyPage", () => {
       await userEvent.click(screen.getByRole("radio", { name: "Rated" }));
 
       expect(screen.getByRole("radio", { name: "7×7" })).toBeChecked();
-      expect(screen.getByRole("slider", { name: "Player 2's handicap" })).toHaveValue("11");
+      expect(screen.getByRole("slider", { name: "Player 2's handicap" })).toHaveValue("14");
       expect(screen.getByRole("status")).toHaveTextContent(
         /Rated games use the standard 7×7 board, handicap and base/u,
       );
 
       fireEvent.change(screen.getByRole("slider", { name: "Player 2's handicap" }), {
-        target: { value: "12" },
+        target: { value: "13" },
       });
 
       expect(screen.getByRole("radio", { name: "Casual" })).toBeChecked();
@@ -794,7 +794,7 @@ describe("LobbyPage", () => {
         false,
         { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
         PLAYER_ONE,
-        { boardSize: 7, handicapHalfPoints: 12 },
+        { boardSize: 7, handicapHalfPoints: 13 },
       );
     });
 
@@ -814,7 +814,7 @@ describe("LobbyPage", () => {
         false,
         { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
         PLAYER_ONE,
-        { boardSize: 11, handicapHalfPoints: 11, base: "phi" },
+        { boardSize: 11, handicapHalfPoints: 14, base: "phi" },
       );
     });
 
@@ -838,7 +838,7 @@ describe("LobbyPage", () => {
         false,
         { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
         PLAYER_ONE,
-        { boardSize: 7, handicapHalfPoints: 11, base: "1.5" },
+        { boardSize: 7, handicapHalfPoints: 14, base: "1.5" },
       );
     });
 

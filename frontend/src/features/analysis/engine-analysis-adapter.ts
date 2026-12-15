@@ -5,14 +5,7 @@ import type {
   BoardSize,
   Move,
 } from "@poe2/engine-wasm";
-import {
-  BOARD_SIZE,
-  formatSquare,
-  isStandardVariant,
-  parseSquare,
-  type Square,
-  type Variant,
-} from "@poe2/rules";
+import { BOARD_SIZE, formatSquare, parseSquare, type Square, type Variant } from "@poe2/rules";
 
 import type { AnalysisLimit, PositionAnalysisSettings } from "./analysis-settings.ts";
 import type { EngineAnalysisReport, EngineCandidateLine } from "./engine-analysis.ts";
@@ -25,8 +18,8 @@ export function encodeEngineMoves(moves: readonly Square[]): readonly Move[] {
 /**
  * The engine's default board is the standard one, so a 7×7 request leaves the
  * board out. Its default handicap depends on the board and has changed between
- * releases, so only the standard game leaves the handicap out: the request then
- * reads the same to every engine version.
+ * releases, even on 7×7, so every request names the handicap: the engine's own
+ * default never decides which game it analyzes.
  */
 export function engineAnalysisRequest(
   variant: Variant,
@@ -57,7 +50,7 @@ export function engineVariantFields(
 ): Pick<AnalysisRequest, "boardSize" | "handicapHalfPoints"> {
   return {
     ...(variant.boardSize === BOARD_SIZE ? {} : { boardSize: engineBoardSize(variant.boardSize) }),
-    ...(isStandardVariant(variant) ? {} : { handicapHalfPoints: variant.handicapHalfPoints }),
+    handicapHalfPoints: variant.handicapHalfPoints,
   };
 }
 

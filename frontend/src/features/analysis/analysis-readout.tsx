@@ -8,13 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
-import {
-  formatSquare,
-  PLAYER_TWO_HANDICAP_HALF_POINTS,
-  type Game,
-  type Player,
-  type Square,
-} from "@poe2/rules";
+import { formatSquare, type Game, type Player, type Square } from "@poe2/rules";
 
 import {
   engineEvaluationToneClass,
@@ -28,6 +22,7 @@ import { NOTE } from "../../ui/classes.ts";
 import { Chip } from "../../ui/chip.tsx";
 import { EngineAnalysisCard, type EngineAnalysisCardControls } from "./engine-analysis-card.tsx";
 import type { EngineAnalysisReport, EngineAnalysisState } from "./engine-analysis.ts";
+import { MCTS_NET_HANDICAP_HALF_POINTS } from "./engine-nets.ts";
 import { ENGINE_UNSUPPORTED_MESSAGE, engineUnsupportedMessage } from "./engine-support.ts";
 import {
   candidateLineAt,
@@ -526,17 +521,17 @@ function formatCompact(count: number): string {
 }
 
 /**
- * MCTS's net learned from games with the usual handicap, so under another its
- * win rates are rough early in the game and right only late in it. A report
- * from the net has win rates and no margin.
+ * MCTS's net learned from games at 5½ points, so under any other handicap,
+ * the standard 7 included, its win rates are rough early in the game and right
+ * only late in it. A report from the net has win rates and no margin.
  */
 function learnedHandicapNote(report: EngineAnalysisReport, game: Game): string | null {
   if (
     report.winRate === undefined ||
     report.evaluationHalfPoints !== null ||
-    game.variant.handicapHalfPoints === PLAYER_TWO_HANDICAP_HALF_POINTS
+    game.variant.handicapHalfPoints === MCTS_NET_HANDICAP_HALF_POINTS
   ) {
     return null;
   }
-  return `MCTS's net learned with a ${formatHalfPoints(PLAYER_TWO_HANDICAP_HALF_POINTS)}-point handicap, so its win rates under this one are rough until late in the game.`;
+  return `MCTS's net learned with a ${formatHalfPoints(MCTS_NET_HANDICAP_HALF_POINTS)}-point handicap, so its win rates under this one are rough until late in the game.`;
 }

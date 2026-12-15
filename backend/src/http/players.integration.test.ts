@@ -326,6 +326,7 @@ describe("GET /api/players/:username", () => {
         draws: 0,
         ratedWins: 1,
         ratedLosses: 1,
+        ratedDraws: 0,
         ratedGames: 2,
         casualGames: 1,
         boardFullGames: 1,
@@ -358,6 +359,7 @@ describe("GET /api/players/:username", () => {
       draws: 0,
       ratedWins: 0,
       ratedLosses: 0,
+      ratedDraws: 0,
       ratedGames: 0,
       casualGames: 0,
       boardFullGames: 0,
@@ -550,6 +552,7 @@ describe("GET /api/players/:username/games", () => {
       draws: 1,
       ratedWins: 1,
       ratedLosses: 1,
+      ratedDraws: 0,
       casualGames: 2,
       boardFullGames: 2,
     });
@@ -560,6 +563,40 @@ describe("GET /api/players/:username/games", () => {
       seat: 2,
       variant: { boardSize: 5, handicapHalfPoints: 16 },
       outcome: { reason: "board_full", winner: null },
+    });
+  });
+
+  it("counts a rated full board the standard 7 points leave level as a rated draw", async () => {
+    const finishedAt = new Date("2026-08-04T12:00:00.000Z");
+    await database.db.insert(games).values({
+      playerOneId: aliceId,
+      creatorId: aliceId,
+      playerTwoId: bobId,
+      status: "finished",
+      revision: 1,
+      activatedRevision: 1,
+      rated: true,
+      handicapHalfPoints: 14,
+      initialTimeMs: 300_000,
+      incrementMs: 3_000,
+      playerOneRemainingMs: 120_000,
+      playerTwoRemainingMs: 90_000,
+      clockStoppedAt: finishedAt,
+      finishedAt,
+      outcomeReason: "board_full",
+      winner: null,
+    });
+
+    const profile = PublicPlayerProfileSchema.parse(
+      (await app.inject({ method: "GET", url: "/api/players/Alice_One" })).json(),
+    );
+    expect(profile.statistics).toMatchObject({
+      totalFinishedGames: 4,
+      draws: 1,
+      ratedWins: 1,
+      ratedLosses: 1,
+      ratedDraws: 1,
+      ratedGames: 3,
     });
   });
 

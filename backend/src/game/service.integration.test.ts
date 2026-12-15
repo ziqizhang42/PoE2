@@ -4,6 +4,7 @@ import {
   allSquares,
   CELL_COUNT,
   gameResult,
+  parseSquare,
   PLAYER_ONE,
   PLAYER_TWO,
   replay,
@@ -1018,6 +1019,44 @@ describe("rating a finished game", () => {
     expect((await storedRating(winnerId))?.rating).toBeGreaterThan(INITIAL_RATING.rating);
   });
 
+  it("rates a full board the standard 7 points leave level as a draw, half a win each", async () => {
+    // Player 1 finishes on 100 and Player 2 on 93, so 93 + 7 levels them.
+    const level = (
+      "g1 g6 e3 a7 b2 f5 b6 a5 g7 g4 f1 a6 f3 b4 b5 a1 c5 b7 f2 e5 d2 f4 f6 d6 e1 " +
+      "c6 c3 g2 a3 f7 d4 e6 a4 b3 d1 c1 a2 b1 d5 e4 d7 d3 c4 c2 e7 c7 g5 e2 g3"
+    )
+      .split(" ")
+      .map((text) => parseSquare(text, 7) as Square);
+    const game = await startGame(alice, bob, true);
+    let revision = game.revision;
+    let finished = game;
+
+    for (const [index, square] of level.entries()) {
+      const actor = index % 2 === 0 ? alice : bob;
+      finished = unwrap(
+        await service.playMove({
+          actorId: actor.id,
+          gameId: game.id,
+          expectedRevision: revision,
+          square,
+        }),
+      );
+      revision = finished.revision;
+    }
+
+    expect(finished.scores).toEqual({ playerOne: 100, playerTwo: 93 });
+    expect(finished.outcome).toMatchObject({ reason: "board_full", winner: null });
+    const rows = await ratingRows(game.id);
+    expect(rows.map((row) => row.score)).toEqual([0.5, 0.5]);
+    // Equal ratings that draw stay equal, and both grow surer.
+    for (const player of [alice, bob]) {
+      const after = await storedRating(player.id);
+      expect(after?.rating).toBeCloseTo(INITIAL_RATING.rating, 6);
+      expect(after?.deviation).toBeLessThan(INITIAL_RATING.deviation);
+      expect(after?.ratedGamesPlayed).toBe(1);
+    }
+  });
+
   it("applies a game once even if the finish is attempted twice", async () => {
     const game = await startGame(alice, bob, true);
 
@@ -1482,5 +1521,16 @@ describe("games on other boards", () => {
         handicapHalfPoints: 12,
       }),
     ).rejects.toThrow();
+  });
+
+  it("refuses a rated game at the old standard's 5½ points, which the constraint keeps for games already played", async () => {
+    await expect(
+      service.createGame({
+        actorId: alice.id,
+        rated: true,
+        timeControl: RATED_CONTROL,
+        variant: { boardSize: 7, handicapHalfPoints: 11 },
+      }),
+    ).resolves.toEqual({ ok: false, code: "rated_requires_standard_variant" });
   });
 });

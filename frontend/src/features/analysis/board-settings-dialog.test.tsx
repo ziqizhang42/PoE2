@@ -16,8 +16,8 @@ describe("board settings dialog", () => {
     render(<BoardSettingsDialog variant={STANDARD_VARIANT} onSave={onSave} onDismiss={vi.fn()} />);
 
     expect(screen.getByRole("radio", { name: "7×7" })).toBeChecked();
-    expect(slider()).toHaveValue("11");
-    expect(slider()).toHaveAttribute("aria-valuetext", "5.5 points, the usual handicap");
+    expect(slider()).toHaveValue("14");
+    expect(slider()).toHaveAttribute("aria-valuetext", "7 points, the usual handicap");
 
     await userEvent.click(screen.getByRole("radio", { name: "5×5" }));
     expect(slider()).toHaveValue("16");
@@ -78,7 +78,7 @@ describe("board settings dialog", () => {
     const onSave = vi.fn();
     render(
       <BoardSettingsDialog
-        variant={{ boardSize: 7, handicapHalfPoints: 11, base: "pi" }}
+        variant={{ boardSize: 7, handicapHalfPoints: 14, base: "pi" }}
         onSave={onSave}
         onDismiss={vi.fn()}
       />,

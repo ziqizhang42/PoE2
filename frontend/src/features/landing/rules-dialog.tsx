@@ -1,4 +1,11 @@
-import { BOARD_SIZE, CELL_COUNT, lineScore, PLAYER_TWO_HANDICAP_HALF_POINTS } from "@poe2/rules";
+import {
+  BOARD_SIZE,
+  canDraw,
+  CELL_COUNT,
+  lineScore,
+  PLAYER_TWO_HANDICAP_HALF_POINTS,
+  STANDARD_VARIANT,
+} from "@poe2/rules";
 
 import { formatHalfPoints } from "../../board/half-points.ts";
 import { Button } from "../../ui/button.tsx";
@@ -92,8 +99,10 @@ export function RulesDialog({ onDismiss }: { readonly onDismiss: () => void }) {
           <p className="mt-2">
             Player 2 gets a{" "}
             <span className="num">{formatHalfPoints(PLAYER_TWO_HANDICAP_HALF_POINTS)}</span>-point
-            handicap, added to their score. When the board is full, the higher score wins. The half
-            point means there is never a draw.
+            handicap, added to their score. When the board is full, the higher score wins
+            {canDraw(STANDARD_VARIANT)
+              ? ", and level scores are a draw."
+              : ". The half point means there is never a draw."}
           </p>
         </section>
       </div>

@@ -44,11 +44,11 @@ Unrated accounts display at 1500. Their color estimates where 1500 falls among r
 
 The profile and replay routes do not inspect the session cookie and must remain viewer-independent. They expose only finished games:
 
-- A profile contains the canonical username, current display rating, aggregate statistics, and recent rating points. Wins, losses, and draws add up to the finished total.
+- A profile contains the canonical username, current display rating, aggregate statistics, and recent rating points. Wins, losses, and draws add up to the finished total, and rated wins, losses, and draws to the rated total.
 - History pages contain subject-relative summaries and rating changes, but no moves.
 - A replay contains canonical moves and, for timed games, clock history.
 
-Every summary and replay carries its game's `variant`: the board size, Player 2's handicap and, when it is not 2, the base. A `winner` of `null` is a draw, which under base 2 only a full board left level by a whole-point handicap can produce, and under another base any full board whose totals, worked out exactly, come out level; rated games use the standard variant and so always have a winner.
+Every summary and replay carries its game's `variant`: the board size, Player 2's handicap and, when it is not 2, the base. A `winner` of `null` is a draw, which under base 2 only a full board left level by a whole-point handicap can produce, and under another base any full board whose totals, worked out exactly, come out level; rated games use the standard variant, whose 7 points are whole, so a rated game can be a draw too. Rated games played before the standard became 7 keep the 5½ points they were played under.
 
 `GET /api/games/:gameId` returns the same `404 game_not_found` response for an unknown game and for any waiting, ready-check, or active game. Live boards are available only to their seated players over the WebSocket.
 

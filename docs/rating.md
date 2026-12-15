@@ -8,12 +8,13 @@ Rated games use Glicko-2. The implementation, persistence policy, and public dis
 - A rated game must have a clock, enforced by the protocol schema, game service, and database constraint. Untimed games can otherwise remain unresolved indefinitely.
 - Each finished rated game is treated as one rating period and applied in finish order. Results are not batched.
 - Board completion, resignation, and timeout all use the same rating path.
+- A win scores 1, a loss 0 and a draw ½ for each player. Only a full board can draw, which the standard 7-point handicap allows; rated games before it gave 5½ points and always had a winner.
 
 The model starts from the values in [`backend/src/db/schema.ts`](../backend/src/db/schema.ts) and uses the default system constant in [`rating/glicko2.ts`](../backend/src/rating/glicko2.ts). Keep policy floors and ceilings in [`rating/bounds.ts`](../backend/src/rating/bounds.ts), not in the reference arithmetic.
 
 ## Ledger and transactions
 
-`rating_events` is the durable competitive record. A rated game writes one row per player containing the before and after rating, deviation, and volatility. The `(game_id, user_id)` primary key makes retries idempotent.
+`rating_events` is the durable competitive record. A rated game writes one row per player containing the score (0, ½ or 1) and the before and after rating, deviation, and volatility. The `(game_id, user_id)` primary key makes retries idempotent.
 
 Rating updates run inside the transaction that finishes the game. Both player rows are locked in ascending user-ID order before either rating is read, avoiding deadlocks between concurrent games. Both new ratings are computed from the two pre-game values. `clock_timestamp()` is sampled after locking so ledger and game history order match the order in which shared-player updates were applied.
 

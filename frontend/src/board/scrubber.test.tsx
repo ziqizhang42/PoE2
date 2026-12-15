@@ -233,7 +233,7 @@ describe("Scrubber", () => {
       const full = squares(allSquares().map(formatSquare));
       renderScrubber({ moves: full, evaluations: null, boardFull: true });
 
-      expect(screen.getByRole("img")).toHaveAccessibleName(/Player 1 finished ahead by 34.5/u);
+      expect(screen.getByRole("img")).toHaveAccessibleName(/Player 1 finished ahead by 33\b/u);
     });
 
     it("does not turn an early resignation into a full-board result", () => {

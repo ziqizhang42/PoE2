@@ -430,7 +430,7 @@ describe("commands", () => {
         rated: false,
         timeControl: { kind: "untimed", initialMs: null, incrementMs: null },
         creatorSeat: PLAYER_ONE,
-        variant: { boardSize: 7, handicapHalfPoints: 11 },
+        variant: { boardSize: 7, handicapHalfPoints: 14 },
       },
       { type: "lobby.join", requestId: requestId(1), gameId: GAME_ID },
       { type: "lobby.cancel", requestId: requestId(2), gameId: GAME_ID },
@@ -461,7 +461,7 @@ describe("commands", () => {
         rated: true,
         timeControl: { kind: "timed", initialMs: 300_000, incrementMs: 3_000 },
         creatorSeat: PLAYER_TWO,
-        variant: { boardSize: 7, handicapHalfPoints: 11 },
+        variant: { boardSize: 7, handicapHalfPoints: 14 },
       },
     ]);
   });

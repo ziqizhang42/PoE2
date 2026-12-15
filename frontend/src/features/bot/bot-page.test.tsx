@@ -245,14 +245,17 @@ describe("playing the bot", () => {
   it("writes the handicap's half again when the settings change how, though the page reads no settings", async () => {
     await openSetup(runtime());
     const handicap = screen.getByRole("slider", { name: "Player 2's handicap" });
-    expect(screen.getByText("5.5 points")).toBeVisible();
+    expect(screen.getByText("7 points")).toBeVisible();
+    // The usual 7 points has no half to write, so take half a point off.
+    fireEvent.change(handicap, { target: { value: "13" } });
+    expect(screen.getByText("6.5 points")).toBeVisible();
 
     await userEvent.click(screen.getByRole("button", { name: "Settings" }));
     await userEvent.click(screen.getByRole("radio", { name: "5½" }));
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
 
-    expect(screen.getByText("5½ points")).toBeVisible();
-    expect(handicap).toHaveAttribute("aria-valuetext", "5½ points, the usual handicap");
+    expect(screen.getByText("6½ points")).toBeVisible();
+    expect(handicap).toHaveAttribute("aria-valuetext", "6½ points");
     // The same slider, so the page was written again rather than built anew.
     expect(screen.getByRole("slider", { name: "Player 2's handicap" })).toBe(handicap);
   });
@@ -265,7 +268,12 @@ describe("playing the bot", () => {
     await userEvent.click(square("d4"));
     const { command } = await botSearch();
     // A new engine's stop signal holds 0, so its first search runs while it does.
-    expect(command.request).toEqual({ moves: ["d4"], maxNodes: 10_000, stopId: 0 });
+    expect(command.request).toEqual({
+      moves: ["d4"],
+      maxNodes: 10_000,
+      handicapHalfPoints: 14,
+      stopId: 0,
+    });
     // One thread and the default table; minimax, the engine's default, may go unnamed.
     expect(command.engine).toMatchObject({ threads: 1, hashMb: 64 });
     expect(command.engine.search ?? "minimax").toBe("minimax");

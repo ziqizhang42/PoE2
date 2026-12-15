@@ -67,14 +67,14 @@ function finishedValues(overrides: Partial<typeof games.$inferInsert> = {}) {
 }
 
 describe("variant migration constraints", () => {
-  it("reads a bare insert, as every game before variants, as the standard game", async () => {
+  it("reads a bare insert as the standard game, 7×7 with 7 points under base 2", async () => {
     const [row] = await database.db.insert(games).values(waitingValues()).returning({
       boardSize: games.boardSize,
       handicap: games.handicapHalfPoints,
       base: games.base,
     });
 
-    expect(row).toEqual({ boardSize: 7, handicap: 11, base: "2" });
+    expect(row).toEqual({ boardSize: 7, handicap: 14, base: "2" });
   });
 
   it("takes a base just when the rules do", async () => {
@@ -141,6 +141,18 @@ describe("variant migration constraints", () => {
       database.db.insert(games).values(waitingValues({ ...rated, base: "e" })),
     ).rejects.toThrow();
     await expect(database.db.insert(games).values(waitingValues(rated))).resolves.toBeDefined();
+  });
+
+  it("keeps the rated games played at 5½ points, the standard before 7", async () => {
+    const rated = { rated: true, initialTimeMs: 300_000, incrementMs: 3_000 };
+
+    await expect(
+      database.db.insert(games).values(waitingValues({ ...rated, handicapHalfPoints: 11 })),
+    ).resolves.toBeDefined();
+    await database.db.delete(games);
+    await expect(
+      database.db.insert(games).values(waitingValues({ ...rated, handicapHalfPoints: 14 })),
+    ).resolves.toBeDefined();
   });
 
   it("lets a full board finish with no winner, as a draw", async () => {

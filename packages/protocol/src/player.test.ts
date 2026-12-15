@@ -19,6 +19,7 @@ const profile = {
     draws: 0,
     ratedWins: 1,
     ratedLosses: 1,
+    ratedDraws: 0,
     ratedGames: 2,
     casualGames: 1,
     boardFullGames: 1,
@@ -71,12 +72,28 @@ describe("public player profile", () => {
     expect(PublicPlayerProfileSchema.parse(profile)).toEqual(profile);
   });
 
+  it("counts a rated draw toward the rated total, the standard 7 points being whole", () => {
+    const drawn = {
+      ...profile,
+      statistics: {
+        ...profile.statistics,
+        losses: 1,
+        draws: 1,
+        ratedLosses: 0,
+        ratedDraws: 1,
+      },
+    };
+
+    expect(PublicPlayerProfileSchema.parse(drawn)).toEqual(drawn);
+  });
+
   it.each([
     { statistics: { ...profile.statistics, totalFinishedGames: 4 } },
     { statistics: { ...profile.statistics, wins: 2 } },
     { statistics: { ...profile.statistics, ratedGames: 3 } },
     { statistics: { ...profile.statistics, timeoutGames: 2 } },
     { statistics: { ...profile.statistics, ratedWins: 2 } },
+    { statistics: { ...profile.statistics, ratedDraws: 1 } },
   ])("rejects inconsistent aggregates", (replacement) => {
     expect(PublicPlayerProfileSchema.safeParse({ ...profile, ...replacement }).success).toBe(false);
   });

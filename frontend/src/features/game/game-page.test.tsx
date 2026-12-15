@@ -35,6 +35,9 @@ import { TABLE_SCROLL } from "../../ui/classes.ts";
 const MIDGAME = ["d4", "a1", "d6", "a2"];
 
 const FIVE_BY_FIVE = { boardSize: 5, handicapHalfPoints: 16 };
+// 5½ points, the standard game's until it became 7, leaves a half to write.
+const HALF_POINT_HANDICAP = { boardSize: 7, handicapHalfPoints: 11 };
+const FULL_BOARD = allSquares().map(formatSquare);
 /** Filled row by row, 5×5 is a checkerboard: 48 to 40, so level after 8 points. */
 const FULL_FIVE_BY_FIVE = allSquares(5).map(formatSquare);
 
@@ -362,17 +365,17 @@ describe("GamePage", () => {
       holding(runtime, finishedGame());
       await openGame(runtime);
 
-      expect(screen.getByText("You won by 34.5")).toBeInTheDocument();
-      expect(screen.queryByText("+34.5")).not.toBeInTheDocument();
+      expect(screen.getByText("You won by 33")).toBeInTheDocument();
+      expect(screen.queryByText("+33")).not.toBeInTheDocument();
       expect(screen.getByText("208")).toBeInTheDocument();
-      expect(screen.getByText("173.5")).toBeInTheDocument();
-      expect(screen.getByText("168 + 5.5")).toBeInTheDocument();
+      expect(screen.getByText("175")).toBeInTheDocument();
+      expect(screen.getByText("168 + 7")).toBeInTheDocument();
       expect(screen.getByText("49 played")).toBeInTheDocument();
       expect(cell("a1")).toHaveAttribute("aria-disabled", "true");
     });
 
     it("writes half points as fractions once the settings ask, and keeps the choice", async () => {
-      holding(runtime, finishedGame());
+      holding(runtime, playedGame(FULL_BOARD, { variant: HALF_POINT_HANDICAP }));
       await openGame(runtime);
 
       await userEvent.click(screen.getByRole("button", { name: "Settings" }));
@@ -399,7 +402,7 @@ describe("GamePage", () => {
 
     it("writes half points as fractions when this browser kept that choice", async () => {
       window.localStorage.setItem(DISPLAY_SETTINGS_STORAGE_KEY, '{"halfPoints":"fraction"}');
-      holding(runtime, finishedGame());
+      holding(runtime, playedGame(FULL_BOARD, { variant: HALF_POINT_HANDICAP }));
       await openGame(runtime);
 
       expect(screen.getByText("You won by 34½")).toBeInTheDocument();
@@ -581,8 +584,8 @@ describe("GamePage", () => {
       await openGame(runtime);
 
       const readout = within(screen.getByRole("region", { name: "Score" }));
-      expect(readout.queryByText("+34.5")).not.toBeInTheDocument();
-      expect(screen.getByRole("img", { name: /Who leads/ })).toHaveAccessibleName(/34.5/);
+      expect(readout.queryByText("+33")).not.toBeInTheDocument();
+      expect(screen.getByRole("img", { name: /Who leads/ })).toHaveAccessibleName(/by 33\b/u);
     });
 
     it("offers no lead strip before there is a game to have led in", async () => {
@@ -618,7 +621,7 @@ describe("GamePage", () => {
       await openGame(runtime);
 
       const result = within(screen.getByRole("dialog", { name: "You won" }));
-      expect(result.getByText("by 34.5")).toBeInTheDocument();
+      expect(result.getByText("by 33")).toBeInTheDocument();
     });
 
     it("shows no rating after a casual game, and asks for none", async () => {
@@ -688,7 +691,7 @@ describe("GamePage", () => {
       await waitFor(() => {
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       });
-      expect(screen.getByText("You won by 34.5")).toBeInTheDocument();
+      expect(screen.getByText("You won by 33")).toBeInTheDocument();
     });
   });
 

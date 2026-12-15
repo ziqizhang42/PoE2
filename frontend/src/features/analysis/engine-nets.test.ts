@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_NET, ENGINE_NETS, engineNet, isEngineNet, NO_NET } from "./engine-nets.ts";
+import { mctsNets } from "@poe2/engine-wasm";
+
+import {
+  DEFAULT_NET,
+  ENGINE_NETS,
+  engineNet,
+  isEngineNet,
+  MCTS_NET_HANDICAP_HALF_POINTS,
+  NO_NET,
+} from "./engine-nets.ts";
 
 /** The nets proper, without no net, which comes last. */
 const NETS = ENGINE_NETS.slice(0, -1);
@@ -50,5 +59,12 @@ describe("minimax's nets", () => {
       strength: "Scores two placements past each line by the board alone, as before nets. Weakest.",
     });
     expect(engineNet(NO_NET).label).toBe("No net");
+  });
+});
+
+describe("MCTS's nets", () => {
+  it("has the one net that learned at 5½ points, so a new one fails until its handicap is written", () => {
+    expect(mctsNets.map((net) => net.name)).toEqual(["mcts2/g000"]);
+    expect(MCTS_NET_HANDICAP_HALF_POINTS).toBe(11);
   });
 });

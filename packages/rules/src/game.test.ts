@@ -309,7 +309,7 @@ describe("replay", () => {
 describe("variants", () => {
   it("plays the standard game when no variant is given", () => {
     expect(createGame().variant).toEqual(STANDARD_VARIANT);
-    expect(STANDARD_VARIANT).toEqual({ boardSize: 7, handicapHalfPoints: 11 });
+    expect(STANDARD_VARIANT).toEqual({ boardSize: 7, handicapHalfPoints: 14 });
   });
 
   it("refuses a board size or handicap no game allows", () => {
@@ -371,15 +371,17 @@ describe("variants", () => {
   it("knows the fair handicap for the sizes studied so far", () => {
     expect(defaultHandicapHalfPoints(3)).toBe(14);
     expect(defaultHandicapHalfPoints(5)).toBe(16);
-    expect(defaultHandicapHalfPoints(7)).toBe(11);
+    expect(defaultHandicapHalfPoints(7)).toBe(14);
     expect(defaultHandicapHalfPoints(9)).toBeNull();
   });
 
   it("tells the standard game apart and knows which handicaps can draw", () => {
-    expect(isStandardVariant({ boardSize: 7, handicapHalfPoints: 11 })).toBe(true);
-    expect(isStandardVariant({ boardSize: 5, handicapHalfPoints: 11 })).toBe(false);
-    expect(isStandardVariant({ boardSize: 7, handicapHalfPoints: 12 })).toBe(false);
+    expect(isStandardVariant({ boardSize: 7, handicapHalfPoints: 14 })).toBe(true);
+    expect(isStandardVariant({ boardSize: 5, handicapHalfPoints: 14 })).toBe(false);
+    // 5½ points was the standard game until the engine settled on 7.
+    expect(isStandardVariant({ boardSize: 7, handicapHalfPoints: 11 })).toBe(false);
     expect(canDraw({ boardSize: 5, handicapHalfPoints: 16 })).toBe(true);
-    expect(canDraw(STANDARD_VARIANT)).toBe(false);
+    expect(canDraw(STANDARD_VARIANT)).toBe(true);
+    expect(canDraw({ boardSize: 7, handicapHalfPoints: 11 })).toBe(false);
   });
 });

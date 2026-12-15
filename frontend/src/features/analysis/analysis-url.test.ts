@@ -71,7 +71,7 @@ describe("analysis position URLs", () => {
   });
 
   it("names a base other than 2 in its written form", () => {
-    const golden = { boardSize: 9, handicapHalfPoints: 11, base: "phi" };
+    const golden = { boardSize: 9, handicapHalfPoints: 14, base: "phi" };
     const path = analysisPath(golden, allSquares(9).slice(0, 2));
 
     expect(path).toBe("/analysis?size=9&base=phi&moves=a1,b1");

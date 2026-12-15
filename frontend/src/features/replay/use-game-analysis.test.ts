@@ -41,6 +41,7 @@ describe("useGameAnalysis", () => {
       moves: ["d4"],
       searchTimeMs: 20_000,
       multiPv: 4,
+      handicapHalfPoints: 14,
     });
 
     act(() => {
@@ -120,8 +121,8 @@ describe("useGameAnalysis", () => {
     });
 
     expect(client.searches.map((search) => search.request)).toEqual([
-      { moves: [], searchTimeMs: 1_000, multiPv: 1 },
-      { moves: ["d4"], searchTimeMs: 1_000, multiPv: 1 },
+      { moves: [], searchTimeMs: 1_000, multiPv: 1, handicapHalfPoints: 14 },
+      { moves: ["d4"], searchTimeMs: 1_000, multiPv: 1, handicapHalfPoints: 14 },
     ]);
     expect(result.current.state).toMatchObject({
       status: "ready",

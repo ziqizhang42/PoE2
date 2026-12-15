@@ -38,7 +38,7 @@ const PLAYER_ONE_USER = { id: "e4aa457e-7620-4f14-ae26-6c20f3995ee1", username: 
 const PLAYER_TWO_USER = { id: "1b5d1bfe-2d8c-4a0e-9d34-9ff5f2f0c8d3", username: "Player_Two" };
 const CREATED_AT = "2026-08-04T10:00:00.000Z";
 
-const STANDARD = { boardSize: 7, handicapHalfPoints: 11 };
+const STANDARD = { boardSize: 7, handicapHalfPoints: 14 };
 const FIVE_BY_FIVE = { boardSize: 5, handicapHalfPoints: 16 };
 const THREE_BY_THREE = { boardSize: 3, handicapHalfPoints: 14 };
 
@@ -128,8 +128,8 @@ function finishedGame(): unknown {
 }
 
 describe("protocol version", () => {
-  it("is version 4, since a game can have its own base and score fractions of a point", () => {
-    expect(WS_PROTOCOL_VERSION).toBe(4);
+  it("is version 5, since the standard game gives 7 points and a rated game can draw", () => {
+    expect(WS_PROTOCOL_VERSION).toBe(5);
   });
 });
 

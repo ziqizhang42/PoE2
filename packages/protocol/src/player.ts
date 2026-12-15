@@ -6,10 +6,12 @@ export interface PublicPlayerStatistics {
   readonly totalFinishedGames: number;
   readonly wins: number;
   readonly losses: number;
-  /** Full boards left level by a whole-point handicap; rated games cannot draw. */
+  /** Full boards left level by a whole-point handicap, such as the standard 7 points. */
   readonly draws: number;
   readonly ratedWins: number;
   readonly ratedLosses: number;
+  /** Rated games drawn, which the standard 7-point handicap allows. */
+  readonly ratedDraws: number;
   readonly ratedGames: number;
   readonly casualGames: number;
   readonly boardFullGames: number;
@@ -71,6 +73,7 @@ const statisticsSchema = z
     draws: countSchema,
     ratedWins: countSchema,
     ratedLosses: countSchema,
+    ratedDraws: countSchema,
     ratedGames: countSchema,
     casualGames: countSchema,
     boardFullGames: countSchema,
@@ -91,10 +94,13 @@ const statisticsSchema = z
       });
     }
 
-    if (statistics.ratedWins + statistics.ratedLosses !== statistics.ratedGames) {
+    if (
+      statistics.ratedWins + statistics.ratedLosses + statistics.ratedDraws !==
+      statistics.ratedGames
+    ) {
       context.addIssue({
         code: "custom",
-        message: "Rated win/loss statistics must describe the rated game total",
+        message: "Rated win/loss/draw statistics must describe the rated game total",
       });
     }
   });

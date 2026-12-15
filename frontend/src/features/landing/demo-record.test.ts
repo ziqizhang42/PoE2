@@ -42,6 +42,8 @@ describe("the demonstration record", () => {
   });
 
   it("is decided by the handicap alone, which is why it was chosen", () => {
+    // Player 1 leads the board by 6. Under the old 5½-point handicap that won
+    // by half a point; under the standard 7 it loses by 1.
     const replayed = replay(DEMO_MOVES);
     if (!replayed.ok) {
       throw new Error("the record is not legal");
@@ -50,8 +52,8 @@ describe("the demonstration record", () => {
 
     expect(result?.scores.playerOne).toBe(102);
     expect(result?.scores.playerTwo).toBe(96);
-    expect(result?.winner).toBe(1);
-    expect(result?.marginHalfPoints).toBe(1);
+    expect(result?.winner).toBe(2);
+    expect(result?.marginHalfPoints).toBe(-2);
   });
 
   it("changes hands more than once, so there is something to watch", () => {

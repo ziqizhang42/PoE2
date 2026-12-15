@@ -19,7 +19,8 @@ export interface FinishedRatedGame {
   readonly gameId: string;
   readonly playerOneId: string;
   readonly playerTwoId: string;
-  readonly winner: Player;
+  /** `null` for a draw, which counts as half a win for each player. */
+  readonly winner: Player | null;
 }
 
 export interface RatingLedger {
@@ -68,21 +69,22 @@ export function createRatingLedger(
       // already due while these rows are locked so this result cannot erase it.
       const one = afterUnplayedPeriods(oneLocked, due.get(game.playerOneId) ?? 0, system);
       const two = afterUnplayedPeriods(twoLocked, due.get(game.playerTwoId) ?? 0, system);
-      const oneWon = game.winner === PLAYER_ONE;
+      const oneScore = playerOneScore(game.winner);
+      const twoScore = 1 - oneScore;
 
       // Both updates use pre-game values; persist the floor in the ledger itself.
       const oneAfter = withDeviationFloor(
-        updateRating(one, [{ opponent: two, score: oneWon ? 1 : 0 }], system),
+        updateRating(one, [{ opponent: two, score: oneScore }], system),
       );
       const twoAfter = withDeviationFloor(
-        updateRating(two, [{ opponent: one, score: oneWon ? 0 : 1 }], system),
+        updateRating(two, [{ opponent: one, score: twoScore }], system),
       );
 
       const inserted = await executor
         .insert(ratingEvents)
         .values([
-          event(game, game.playerOneId, game.playerTwoId, oneWon ? 1 : 0, one, oneAfter),
-          event(game, game.playerTwoId, game.playerOneId, oneWon ? 0 : 1, two, twoAfter),
+          event(game, game.playerOneId, game.playerTwoId, oneScore, one, oneAfter),
+          event(game, game.playerTwoId, game.playerOneId, twoScore, two, twoAfter),
         ])
         .onConflictDoNothing()
         .returning({ userId: ratingEvents.userId });
@@ -162,6 +164,14 @@ async function writeRating(
       updatedAt: sql`clock_timestamp()`,
     })
     .where(eq(users.id, userId));
+}
+
+/** Player 1's result for the rating: 1 for a win, 0 for a loss and ½ for a draw. */
+function playerOneScore(winner: Player | null): number {
+  if (winner === null) {
+    return 0.5;
+  }
+  return winner === PLAYER_ONE ? 1 : 0;
 }
 
 function event(

@@ -55,7 +55,11 @@ function failure(code: "search_incomplete" | "invalid_request"): AnalysisRespons
 
 describe("the bot's move requests", () => {
   it("searches the standard board to its node limit, with no time to cut it short", () => {
-    expect(botMoveRequest(botToMove())).toEqual({ moves: ["b2"], maxNodes: 10_000 });
+    expect(botMoveRequest(botToMove())).toEqual({
+      moves: ["b2"],
+      maxNodes: 10_000,
+      handicapHalfPoints: 14,
+    });
   });
 
   it("searches to a time limit when that is the limit", () => {
@@ -64,7 +68,11 @@ describe("the bot's move requests", () => {
       limit: { kind: "time", timeMs: 500 },
     });
 
-    expect(botMoveRequest(timed)).toEqual({ moves: ["b2"], searchTimeMs: 500 });
+    expect(botMoveRequest(timed)).toEqual({
+      moves: ["b2"],
+      searchTimeMs: 500,
+      handicapHalfPoints: 14,
+    });
   });
 
   it("names the board and handicap of any other game", () => {
@@ -135,6 +143,7 @@ describe("asking the engine for the bot's move", () => {
       moves: ["b2"],
       maxNodes: Number.MAX_SAFE_INTEGER,
       maxDepth: 1,
+      handicapHalfPoints: 14,
     });
     searches[1]?.callbacks.onResult(engineSuccess("d4"), 1_000);
     expect(onMove).toHaveBeenCalledOnce();

@@ -558,6 +558,7 @@ export function createFakePlayersClient(): FakePlayersClient {
         draws: 0,
         ratedWins: 0,
         ratedLosses: 0,
+        ratedDraws: 0,
         ratedGames: 0,
         casualGames: 0,
         boardFullGames: 0,

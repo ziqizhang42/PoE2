@@ -32,6 +32,7 @@ describe("engine analysis adapter", () => {
       moves: ["d4", "a1"],
       searchTimeMs: 20_000,
       multiPv: 3,
+      handicapHalfPoints: 14,
     });
   });
 
@@ -45,6 +46,7 @@ describe("engine analysis adapter", () => {
       moves: [],
       maxNodes: 3_000_000,
       multiPv: 2,
+      handicapHalfPoints: 14,
     });
   });
 
@@ -92,7 +94,7 @@ describe("engine analysis adapter", () => {
     expect(minimax).not.toHaveProperty("drawRate");
   });
 
-  it("names the board and handicap only where they differ from the standard game", () => {
+  it("names the board where it is not 7×7, and the handicap always", () => {
     const settings = { candidateCount: 1, limit: { kind: "time", timeMs: 1_000 } } as const;
 
     expect(
@@ -110,6 +112,11 @@ describe("engine analysis adapter", () => {
       multiPv: 1,
       handicapHalfPoints: 0,
     });
+    // The engine's own 7×7 default has changed between releases, so even the
+    // standard game names its handicap.
+    expect(
+      engineAnalysisRequest({ boardSize: 7, handicapHalfPoints: 14 }, ["d4"], settings),
+    ).toEqual({ moves: ["d4"], searchTimeMs: 1_000, multiPv: 1, handicapHalfPoints: 14 });
     expect(() =>
       engineAnalysisRequest({ boardSize: 9, handicapHalfPoints: 11 }, [], settings),
     ).toThrow(/9×9/u);

@@ -61,6 +61,7 @@ describe("useEngineAnalysis", () => {
       moves: ["d4"],
       searchTimeMs: 5_000,
       multiPv: 3,
+      handicapHalfPoints: 14,
     });
 
     act(() => {

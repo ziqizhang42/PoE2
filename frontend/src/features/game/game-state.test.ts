@@ -58,8 +58,8 @@ describe("describeStanding", () => {
   it("states the result from the viewer's own side", () => {
     const game = finishedGame();
 
-    expect(describeStanding(game, 1).title).toBe("You won by 34.5");
-    expect(describeStanding(game, 2).title).toBe("You lost by 34.5");
+    expect(describeStanding(game, 1).title).toBe("You won by 33");
+    expect(describeStanding(game, 2).title).toBe("You lost by 33");
   });
 
   it("calls a full board left level a draw, for both seats", () => {
@@ -101,18 +101,22 @@ describe("marginReadout", () => {
     );
 
     expect(readout.leader).toBe(2);
-    expect(readout.lead).toBe("5.5");
+    expect(readout.lead).toBe("7");
   });
 
-  it("gives Player 1 the lead only past six raw points", () => {
+  it("gives Player 1 the lead only past seven raw points, and nobody at exactly seven", () => {
+    expect(
+      marginReadout({ playerOne: 18, playerTwo: 10 }, PLAYER_TWO_HANDICAP_HALF_POINTS),
+    ).toEqual({ leader: 1, lead: "1", halfPoints: 2 });
+    expect(
+      marginReadout({ playerOne: 17, playerTwo: 10 }, PLAYER_TWO_HANDICAP_HALF_POINTS),
+    ).toEqual({ leader: null, lead: "0", halfPoints: 0 });
     expect(
       marginReadout({ playerOne: 16, playerTwo: 10 }, PLAYER_TWO_HANDICAP_HALF_POINTS).leader,
-    ).toBe(1);
-    expect(
-      marginReadout({ playerOne: 15, playerTwo: 10 }, PLAYER_TWO_HANDICAP_HALF_POINTS).leader,
     ).toBe(2);
-    expect(
-      marginReadout({ playerOne: 16, playerTwo: 10 }, PLAYER_TWO_HANDICAP_HALF_POINTS).lead,
-    ).toBe("0.5");
+  });
+
+  it("writes a half-point handicap's half", () => {
+    expect(marginReadout({ playerOne: 16, playerTwo: 10 }, 11).lead).toBe("0.5");
   });
 });

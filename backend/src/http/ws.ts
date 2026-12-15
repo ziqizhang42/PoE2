@@ -83,7 +83,7 @@ export const REJECTION_MESSAGES: Readonly<Record<WsErrorCode, string>> = {
   lobby_already_open: "You already have a lobby waiting for an opponent",
   rated_requires_clock: "A rated game needs a clock; choose a time control or open a casual game",
   rated_requires_standard_variant:
-    "A rated game is 7×7 with a 5½-point handicap and base 2; open a casual game for other settings",
+    "A rated game is 7×7 with a 7-point handicap and base 2; open a casual game for other settings",
   rate_limited: "Too many commands; slow down and try again",
   internal_error: "The command could not be processed",
 };

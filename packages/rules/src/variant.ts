@@ -19,7 +19,7 @@ export interface Variant {
   readonly base?: BaseId;
 }
 
-/** The rated game: 7×7 with Player 2 starting 5½ points ahead. */
+/** The rated game: 7×7 with Player 2 starting 7 points ahead, so it can be drawn. */
 export const STANDARD_VARIANT: Variant = {
   boardSize: BOARD_SIZE,
   handicapHalfPoints: PLAYER_TWO_HANDICAP_HALF_POINTS,

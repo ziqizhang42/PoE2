@@ -106,7 +106,8 @@ export function moveGate(
 }
 
 export interface MarginReadout {
-  readonly leader: Player;
+  /** `null` when level, which a whole-point handicap such as the standard 7 allows. */
+  readonly leader: Player | null;
   readonly lead: string;
   readonly halfPoints: number;
 }
@@ -114,7 +115,7 @@ export interface MarginReadout {
 export function marginReadout(scores: ScoreByPlayer, handicapHalfPoints: number): MarginReadout {
   const halfPoints = marginHalfPoints(scores, handicapHalfPoints);
   return {
-    leader: halfPoints > 0 ? 1 : 2,
+    leader: halfPoints === 0 ? null : halfPoints > 0 ? 1 : 2,
     lead: formatHalfPoints(halfPoints),
     halfPoints,
   };

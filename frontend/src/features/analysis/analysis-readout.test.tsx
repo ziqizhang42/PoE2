@@ -5,6 +5,7 @@ import { createGame } from "@poe2/rules";
 
 import { AnalysisReadout } from "./analysis-readout.tsx";
 import type { EngineAnalysisReport } from "./engine-analysis.ts";
+import { MCTS_NET_HANDICAP_HALF_POINTS } from "./engine-nets.ts";
 
 const REPORT: EngineAnalysisReport = {
   bestMove: { row: 3, col: 3 },
@@ -113,7 +114,7 @@ describe("analysis readout", () => {
     expect(screen.getByText("34% win · 8% draw · 58% loss")).toBeInTheDocument();
   });
 
-  it("shows MCTS's net, which gives no margins, and warns that it learned the usual handicap", () => {
+  it("shows MCTS's net, which gives no margins, and warns that it learned another handicap", () => {
     const fromNet: EngineAnalysisReport = {
       ...MCTS_REPORT,
       evaluationHalfPoints: null,
@@ -122,22 +123,26 @@ describe("analysis readout", () => {
         { ...MCTS_REPORT.lines[1]!, evaluationHalfPoints: null },
       ],
     };
-    const note = /learned with a 5.5-point handicap/u;
+    const note = /learned with a 5\.5-point handicap/u;
     const { rerender } = render(
       <AnalysisReadout
         state={{ status: "ready", report: fromNet }}
-        rootGame={createGame({ boardSize: 7, handicapHalfPoints: 6 })}
+        rootGame={createGame({ boardSize: 7, handicapHalfPoints: 14 })}
       />,
     );
 
+    // The standard 7 points too, since the net learned at 5½.
     expect(screen.getAllByText("38%")[0]).toBeInTheDocument();
     expect(screen.getByText(note)).toHaveTextContent(
       "MCTS's net learned with a 5.5-point handicap, so its win rates under this one are rough until late in the game.",
     );
 
-    // Under the usual handicap, or from random playouts, which carry margins, nothing is said.
+    // Under the net's handicap, or from random playouts, which carry margins, nothing is said.
     rerender(
-      <AnalysisReadout state={{ status: "ready", report: fromNet }} rootGame={createGame()} />,
+      <AnalysisReadout
+        state={{ status: "ready", report: fromNet }}
+        rootGame={createGame({ boardSize: 7, handicapHalfPoints: MCTS_NET_HANDICAP_HALF_POINTS })}
+      />,
     );
     expect(screen.queryByText(note)).not.toBeInTheDocument();
     rerender(

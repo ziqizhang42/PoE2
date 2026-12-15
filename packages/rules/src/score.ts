@@ -18,8 +18,12 @@ export function lineScore(length: number, base: BaseId = STANDARD_BASE): number 
   return lineValue(length, base);
 }
 
-/** Player 2's handicap in the standard game, in half-points. 11 half-points is 5.5 points. */
-export const PLAYER_TWO_HANDICAP_HALF_POINTS = 11;
+/**
+ * Player 2's handicap in the standard game, in half-points: 14 is 7 points, a
+ * whole number, so a full board can end level and the game drawn. It was 5½
+ * points (11) until the engine settled on 7.
+ */
+export const PLAYER_TWO_HANDICAP_HALF_POINTS = 14;
 
 export const MIN_HANDICAP_HALF_POINTS = 0;
 /** 20 points. */
@@ -223,8 +227,9 @@ function leadTerms(breakdown: ScoreBreakdown, handicapHalfPoints: number): numbe
  * Player 1's lead in half-points once Player 2's handicap is applied.
  *
  * Under the standard base raw scores are integers, so with a half-point
- * handicap (such as the standard 5½) this is odd and never zero, and the game
- * cannot be drawn. A whole-point handicap makes it even, and 0 is a draw.
+ * handicap (such as 5½) this is odd and never zero, and the game cannot be
+ * drawn. A whole-point handicap (such as the standard 7) makes it even, and 0
+ * is a draw.
  * Under another base it is a double, near enough to show, and level when the
  * difference is only rounding; `exactLeader` says who really leads.
  */

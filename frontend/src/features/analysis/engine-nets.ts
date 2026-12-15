@@ -161,6 +161,15 @@ export const DEFAULT_NET: string = SEARCH_NETS.minimax[0].name;
 /** MCTS's strongest net, which it plays and analyzes with until another is chosen. */
 export const DEFAULT_MCTS_NET: string = SEARCH_NETS.mcts[0].name;
 
+/**
+ * The handicap MCTS's one net, `mcts2/g000`, learned from, in half-points:
+ * 5½ points, the engine's 7×7 default through 0.17.0. Since 0.18.0 the
+ * engine plays 7 by default with the same net, so even in the standard game
+ * its win rates are rough until late. The package does not say it, so it is
+ * written here, and a test fails when the package ships another MCTS net.
+ */
+export const MCTS_NET_HANDICAP_HALF_POINTS = 11;
+
 /** The strongest net of `search`, its default. */
 export function defaultNet(search: Search): string {
   return SEARCH_NETS[search][0].name;

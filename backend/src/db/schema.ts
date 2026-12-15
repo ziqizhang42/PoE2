@@ -98,7 +98,7 @@ export const games = pgTable(
     // The variant: the board is board_size squares a side, and Player 2 starts
     // handicap_half_points / 2 points ahead. Defaults are the standard game.
     boardSize: smallint("board_size").notNull().default(7),
-    handicapHalfPoints: smallint("handicap_half_points").notNull().default(11),
+    handicapHalfPoints: smallint("handicap_half_points").notNull().default(14),
     // What each further piece in a line multiplies it by, written as the rules
     // write it: a decimal such as '1.7' or a constant such as 'phi'. The
     // standard game's is '2'.
@@ -178,10 +178,11 @@ export const games = pgTable(
       "games_base_written_form",
       sql`${table.base} ~ '^([1-3]([.][0-9]?[1-9])?|4|sqrt2|plastic|phi|silver|e|pi)$'`,
     ),
-    // Ratings compare like with like: only the standard game, which cannot draw.
+    // Ratings compare like with like: only the standard game, 7 points since
+    // the engine settled on them and 5½ (11) before, which older rated games keep.
     check(
       "games_rated_is_standard",
-      sql`not ${table.rated} or (${table.boardSize} = 7 and ${table.handicapHalfPoints} = 11 and ${table.base} = '2')`,
+      sql`not ${table.rated} or (${table.boardSize} = 7 and ${table.handicapHalfPoints} in (11, 14) and ${table.base} = '2')`,
     ),
     // Frozen migrations repeat these protocol bounds; integration tests compare them.
     check(
@@ -296,7 +297,8 @@ export const ratingEvents = pgTable(
     opponentId: uuid("opponent_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    score: smallint("score").notNull(),
+    // 1 for a win, 0 for a loss and ½ for a draw, which a whole-point handicap allows.
+    score: doublePrecision("score").notNull(),
     ratingBefore: doublePrecision("rating_before").notNull(),
     ratingDeviationBefore: doublePrecision("rating_deviation_before").notNull(),
     volatilityBefore: doublePrecision("volatility_before").notNull(),
@@ -308,7 +310,7 @@ export const ratingEvents = pgTable(
   (table) => [
     primaryKey({ columns: [table.gameId, table.userId] }),
     index("rating_events_user_created_at_index").on(table.userId, table.createdAt.desc()),
-    check("rating_events_score_is_a_result", sql`${table.score} in (0, 1)`),
+    check("rating_events_score_is_a_result", sql`${table.score} in (0, 0.5, 1)`),
     check("rating_events_players_distinct", sql`${table.userId} <> ${table.opponentId}`),
   ],
 );

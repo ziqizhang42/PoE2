@@ -142,8 +142,8 @@ describe("the landing page's demonstration", () => {
 
     const card = within(demo());
     expect(card.getByText("102")).toBeInTheDocument();
-    expect(card.getByText("101.5")).toBeInTheDocument();
-    expect(card.getByText("96 + 5.5")).toBeInTheDocument();
+    expect(card.getByText("103")).toBeInTheDocument();
+    expect(card.getByText("96 + 7")).toBeInTheDocument();
   });
 
   describe("under prefers-reduced-motion", () => {
@@ -221,6 +221,10 @@ describe("the landing page's rules", () => {
     expect(within(dialog).getByText("Board and turns")).toBeInTheDocument();
     expect(within(dialog).getByText("Scoring")).toBeInTheDocument();
     expect(within(dialog).getByText("Winning")).toBeInTheDocument();
+    // The standard 7 points is whole, so a full board can end level.
+    expect(within(dialog).getByText(/level scores are a draw/u)).toHaveTextContent(
+      "Player 2 gets a 7-point handicap, added to their score. When the board is full, the higher score wins, and level scores are a draw.",
+    );
 
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog", { name: "Game rules" })).not.toBeInTheDocument();

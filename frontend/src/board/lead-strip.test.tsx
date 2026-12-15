@@ -66,7 +66,9 @@ describe("LeadStrip", () => {
     const derived = progression([], STANDARD_VARIANT);
     render(<LeadStrip progression={derived} currentPly={0} boardFull={false} />);
 
-    expect(screen.getByRole("img")).toHaveAccessibleName(/Player 2 is ahead by 5.5/);
+    expect(screen.getByRole("img")).toHaveAccessibleName(
+      /Player 2 is ahead by 7 on the handicap alone/,
+    );
   });
 
   it("speaks of a finished game as finished", () => {

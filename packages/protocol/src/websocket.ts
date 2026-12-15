@@ -12,7 +12,8 @@ import {
 } from "./game.js";
 import type { GameSnapshot, LobbyEntry, TimeControl } from "./game.js";
 
-export const WS_PROTOCOL_VERSION = 4;
+/** 5 since the standard game gives Player 2 7 points rather than 5½, so a rated game can draw. */
+export const WS_PROTOCOL_VERSION = 5;
 
 export const PLAYER_ACTIVITIES = ["open_room", "in_game"] as const;
 export type PlayerActivity = (typeof PLAYER_ACTIVITIES)[number];

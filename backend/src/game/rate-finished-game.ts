@@ -10,11 +10,6 @@ export function rateFinishedGames(
     if (!game.rated || game.playerTwo === null) {
       return;
     }
-    // Rated games are the standard game, whose half-point handicap rules out a draw.
-    if (finish.winner === null) {
-      throw new Error(`rated game ${game.id} cannot end in a draw`);
-    }
-
     await ledger.applyFinishedGame(executor, {
       gameId: game.id,
       playerOneId: game.playerOne.id,

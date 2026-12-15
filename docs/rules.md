@@ -7,9 +7,9 @@ The rules of Powers of Exponent 2 are as follows:
 - The game is played on a rectangular grid of width 7 and height 7
 - The game starts with an empty grid
 - **Player 1** starts with a score of 0
-- **Player 2** starts with a handicap of 5.5 (effectively player 2 starts with +5 and wins ties).
+- **Player 2** starts with a handicap of 7 points. It is a whole number, so a full board can leave the players level, and that game is a draw. Until the engine settled on 7, the standard handicap was 5.5, which could never draw; rated games played then keep it.
 
-This is the standard game, and the only one that can be rated. A casual game may instead be played on any odd square board from 3×3 to 11×11, with Player 2's handicap anywhere from 0 to 20 points in half-point steps, and under another base (below). A game against another player and the analysis board may take any of those sizes and bases; the bot offers 3×3, 5×5 and 7×7 under base 2, the games the engine plays. A board's default handicap is the standard 5.5 on 7×7, 8 on 5×5 and 7 on 3×3: perfect play leaves Player 1 exactly that far ahead on the two smaller boards, so perfect play on them is a draw. 9×9 and 11×11 have no default of their own yet and start at the standard 5.5. Squares are named by file letter and rank from `a1`, so the far corner of 11×11 is `k11`.
+This is the standard game, and the only one that can be rated. A casual game may instead be played on any odd square board from 3×3 to 11×11, with Player 2's handicap anywhere from 0 to 20 points in half-point steps, and under another base (below). A game against another player and the analysis board may take any of those sizes and bases; the bot offers 3×3, 5×5 and 7×7 under base 2, the games the engine plays. A board's default handicap is the standard 7 on 7×7, 8 on 5×5 and 7 on 3×3: perfect play leaves Player 1 exactly that far ahead on the two smaller boards, so perfect play on them is a draw. 9×9 and 11×11 have no default of their own yet and start at the standard 7. Squares are named by file letter and rank from `a1`, so the far corner of 11×11 is `k11`.
 
 ### Gameplay
 

@@ -28,7 +28,8 @@ describe("variantOfSize", () => {
 
 describe("formatVariant", () => {
   it("leaves base 2 unsaid and names any other", () => {
-    expect(formatVariant(STANDARD_VARIANT)).toBe("7×7, 5.5-point handicap");
+    expect(formatVariant(STANDARD_VARIANT)).toBe("7×7, 7-point handicap");
+    expect(formatVariant({ boardSize: 7, handicapHalfPoints: 11 })).toBe("7×7, 5.5-point handicap");
     expect(formatVariant({ boardSize: 9, handicapHalfPoints: 0, base: "e" })).toBe(
       "9×9, no handicap, base e",
     );

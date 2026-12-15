@@ -324,13 +324,14 @@ describe("scoreBreakdown", () => {
 });
 
 describe("leaderAfterHandicap", () => {
-  it("keeps Player 2's handicap at exactly 11 half-points", () => {
-    expect(PLAYER_TWO_HANDICAP_HALF_POINTS).toBe(11);
+  it("keeps Player 2's handicap at exactly 14 half-points, 7 points", () => {
+    expect(PLAYER_TWO_HANDICAP_HALF_POINTS).toBe(14);
   });
 
-  it("gives Player 1 a six-point lead and Player 2 a five-point deficit", () => {
-    expect(leaderAfterHandicap({ playerOne: 10, playerTwo: 4 })).toBe(PLAYER_ONE);
-    expect(leaderAfterHandicap({ playerOne: 10, playerTwo: 5 })).toBe(PLAYER_TWO);
+  it("gives Player 1 an eight-point lead, levels a seven-point one and outscores a six", () => {
+    expect(leaderAfterHandicap({ playerOne: 12, playerTwo: 4 })).toBe(PLAYER_ONE);
+    expect(leaderAfterHandicap({ playerOne: 11, playerTwo: 4 })).toBeNull();
+    expect(leaderAfterHandicap({ playerOne: 10, playerTwo: 4 })).toBe(PLAYER_TWO);
   });
 
   it("gives Player 2 an equal raw score", () => {
@@ -338,18 +339,19 @@ describe("leaderAfterHandicap", () => {
     expect(leaderAfterHandicap({ playerOne: 208, playerTwo: 208 })).toBe(PLAYER_TWO);
   });
 
-  it("can never draw with the standard handicap, because the half-point margin is always odd", () => {
+  it("draws with the standard handicap when Player 1 is exactly 7 ahead, the margin being always even", () => {
     for (const playerOne of [0, 1, 7, 75, 208, 1272]) {
       for (const playerTwo of [0, 1, 13, 168, 500]) {
         const margin = marginHalfPoints({ playerOne, playerTwo });
 
-        expect(Math.abs(margin) % 2).toBe(1);
-        expect(margin).not.toBe(0);
+        expect(Math.abs(margin) % 2).toBe(0);
         expect(leaderAfterHandicap({ playerOne, playerTwo })).toBe(
-          margin > 0 ? PLAYER_ONE : PLAYER_TWO,
+          margin === 0 ? null : margin > 0 ? PLAYER_ONE : PLAYER_TWO,
         );
       }
     }
+    expect(marginHalfPoints({ playerOne: 75, playerTwo: 68 })).toBe(0);
+    expect(leaderAfterHandicap({ playerOne: 75, playerTwo: 68 })).toBeNull();
   });
 });
 
@@ -365,14 +367,14 @@ describe("resultIfFull", () => {
     expect(result).not.toBeNull();
     expect(result?.scores).toEqual({ playerOne: 1272, playerTwo: 0 });
     expect(result?.winner).toBe(PLAYER_ONE);
-    expect(result?.marginHalfPoints).toBe(1272 * 2 - 11);
+    expect(result?.marginHalfPoints).toBe(1272 * 2 - 14);
   });
 
   it("reports the checkerboard winner from integer half-points", () => {
     const result = resultIfFull(checkerboard());
 
     expect(result?.scores).toEqual({ playerOne: 208, playerTwo: 168 });
-    expect(result?.marginHalfPoints).toBe(208 * 2 - (168 * 2 + 11));
+    expect(result?.marginHalfPoints).toBe(208 * 2 - (168 * 2 + 14));
     expect(result?.winner).toBe(PLAYER_ONE);
   });
 });

@@ -123,17 +123,17 @@ describe("scoring under another base", () => {
     const game = createGame({ boardSize: 3, handicapHalfPoints: 3, base: "1.5" });
     expect(game.variant).toEqual({ boardSize: 3, handicapHalfPoints: 3, base: "1.5" });
     expect(
-      createGame({ boardSize: 7, handicapHalfPoints: 11, base: STANDARD_BASE }).variant,
+      createGame({ boardSize: 7, handicapHalfPoints: 14, base: STANDARD_BASE }).variant,
     ).toEqual({
       boardSize: 7,
-      handicapHalfPoints: 11,
+      handicapHalfPoints: 14,
     });
     expect(normalizeVariant({ boardSize: 5, handicapHalfPoints: 16, base: "2" })).toEqual({
       boardSize: 5,
       handicapHalfPoints: 16,
     });
-    expect(isStandardVariant({ boardSize: 7, handicapHalfPoints: 11, base: "2" })).toBe(true);
-    expect(isStandardVariant({ boardSize: 7, handicapHalfPoints: 11, base: "e" })).toBe(false);
+    expect(isStandardVariant({ boardSize: 7, handicapHalfPoints: 14, base: "2" })).toBe(true);
+    expect(isStandardVariant({ boardSize: 7, handicapHalfPoints: 14, base: "e" })).toBe(false);
     expect(
       sameVariant(
         { boardSize: 3, handicapHalfPoints: 3 },

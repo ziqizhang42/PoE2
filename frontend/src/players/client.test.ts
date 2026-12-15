@@ -17,6 +17,7 @@ const PROFILE: PublicPlayerProfile = {
     draws: 0,
     ratedWins: 1,
     ratedLosses: 1,
+    ratedDraws: 0,
     ratedGames: 2,
     casualGames: 1,
     boardFullGames: 1,

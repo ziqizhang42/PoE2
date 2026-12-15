@@ -36,6 +36,13 @@
       "when": 1797108967447,
       "tag": "0004_game_bases",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797290309112,
+      "tag": "0005_standard_seven_points_and_rated_draws",
+      "breakpoints": true
     }
   ]
 }
