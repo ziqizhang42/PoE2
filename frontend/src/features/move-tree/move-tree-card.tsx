@@ -144,7 +144,7 @@ export function MoveTreeCard({
           ref={list}
           role="group"
           aria-label="Explored moves"
-          className="relative max-h-80 overflow-y-auto rounded-md border border-line bg-sunken/40 p-1.5 text-sm"
+          className="thin-scroll relative max-h-80 overflow-y-auto rounded-md border border-line bg-sunken/40 p-1.5 text-sm"
         >
           {rows.map((row) =>
             row.kind === "turn" ? (

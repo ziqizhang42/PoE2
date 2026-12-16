@@ -54,8 +54,12 @@ export function EngineAnalysisCard({
   return (
     <section className={`${CARD} relative ${SEARCH_TONE[tone]}`} aria-labelledby={titleId}>
       {style === "edge" ? <SearchProgressEdge motion={motion} /> : null}
-      {/* One row: the settings shown give way, cut short, before anything wraps. */}
-      <div className="relative mb-3 flex items-center justify-between gap-3 font-display text-sm font-semibold text-ink">
+      {/*
+       * One row: the settings shown give way, cut short, before anything wraps.
+       * With nothing under it, as with the engine off, it keeps no margin, so
+       * it sits in the middle of the card.
+       */}
+      <div className="relative mb-3 flex items-center justify-between gap-3 font-display text-sm font-semibold text-ink [&:has(+div:empty)]:mb-0">
         <div className="flex shrink-0 items-center gap-2">
           <h2 id={titleId}>Engine</h2>
           {controls?.toggle}

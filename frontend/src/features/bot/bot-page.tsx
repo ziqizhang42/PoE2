@@ -173,7 +173,12 @@ export function BotPage({
 
             <fieldset className="border-0 p-0">
               <legend className="mb-2 text-sm font-medium text-ink">Board</legend>
-              <BoardSizeChips idPrefix="bot" variant={variant} onChange={setVariant} />
+              <BoardSizeChips
+                idPrefix="bot"
+                variant={variant}
+                chipSize="md"
+                onChange={setVariant}
+              />
             </fieldset>
           </div>
 

@@ -18,7 +18,7 @@ export function RulesDialog({ onDismiss }: { readonly onDismiss: () => void }) {
     <Modal
       labelledBy="game-rules-title"
       width="wide"
-      panelClassName="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      panelClassName="thin-scroll max-h-[calc(100dvh-2rem)] overflow-y-auto"
       onDismiss={onDismiss}
     >
       <div className="flex items-start justify-between gap-4">
@@ -40,11 +40,7 @@ export function RulesDialog({ onDismiss }: { readonly onDismiss: () => void }) {
           <h3 className="font-display text-base font-semibold text-ink">Board and turns</h3>
           <ol className="mt-2 list-decimal space-y-2 pl-5">
             <li>
-              Start with an empty{" "}
-              <span className="num">
-                {BOARD_SIZE} × {BOARD_SIZE}
-              </span>{" "}
-              board. Player 1 takes the first turn.
+              Start with an empty {BOARD_SIZE}×{BOARD_SIZE} board. Player 1 takes the first turn.
             </li>
             <li>
               Players alternate placing one of their pieces on any empty square. Placed pieces never
@@ -64,8 +60,8 @@ export function RulesDialog({ onDismiss }: { readonly onDismiss: () => void }) {
               diagonal.
             </li>
             <li>
-              A run of <span className="italic">n</span> pieces is worth{" "}
-              <span className="num">2ⁿ⁻¹</span>. Do not also count shorter parts of the same run.
+              A run of <span className="italic">n</span> pieces is worth 2<sup>n−1</sup>. Do not
+              also count shorter parts of the same run.
             </li>
             <li>
               A piece in no run of two or more is worth <span className="num">1</span>. A piece can

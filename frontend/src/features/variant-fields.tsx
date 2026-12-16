@@ -74,14 +74,18 @@ export function VariantPicker({
   );
 }
 
-/** A chip for each board size; a new size starts at its own handicap, keeping the base. */
+/**
+ * A chip for each board size; a new size starts at its own handicap, keeping
+ * the base. The chips are small, unless they sit beside full-size ones.
+ */
 export function BoardSizeChips({
   idPrefix,
   variant,
   sizes = OFFERED_BOARD_SIZES,
   disabled = false,
+  chipSize = "sm",
   onChange,
-}: Omit<VariantPickerProps, "withBase">) {
+}: Omit<VariantPickerProps, "withBase"> & { readonly chipSize?: "sm" | "md" }) {
   return (
     <div className={`${CHIP_GROUP} justify-self-start`} role="radiogroup" aria-label="Board size">
       {sizes.map((size) => (
@@ -89,7 +93,7 @@ export function BoardSizeChips({
           key={size}
           type="radio"
           name={`${idPrefix}-size`}
-          size="sm"
+          size={chipSize}
           label={formatBoardSize(size)}
           checked={variant.boardSize === size}
           disabled={disabled}

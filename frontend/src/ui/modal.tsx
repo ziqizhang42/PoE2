@@ -50,7 +50,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/35 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-scrim p-4 backdrop-blur-[2px]"
       onPointerDown={(event) => {
         // Ignore drags that began inside the panel.
         if (event.target === event.currentTarget) {

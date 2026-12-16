@@ -91,7 +91,7 @@ export function AnalysisSettingsDialog({
     <Modal
       labelledBy={titleId}
       width="wide"
-      panelClassName="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      panelClassName="thin-scroll max-h-[calc(100dvh-2rem)] overflow-y-auto"
       onDismiss={onDismiss}
       {...(dialogId === undefined ? {} : { panelId: dialogId })}
     >

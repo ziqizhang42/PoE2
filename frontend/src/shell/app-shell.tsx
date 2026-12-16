@@ -5,6 +5,7 @@ import { ReadyCheckWatch } from "../features/game/ready-check-watch.tsx";
 import { SHELL } from "../ui/classes.ts";
 import { PagePending } from "./page-pending.tsx";
 import { PrefetchRoutes } from "./prefetch-routes.tsx";
+import { ScrollToTop } from "./scroll-to-top.tsx";
 import { SigningOutProvider } from "./signing-out-provider.tsx";
 import { TopBar } from "./top-bar.tsx";
 
@@ -20,6 +21,7 @@ export function AppShell() {
           Skip to content
         </a>
         <TopBar />
+        <ScrollToTop />
         <PrefetchRoutes />
         <main id="main" className={`${SHELL} flex-1`}>
           <Suspense fallback={<PagePending label="Loading…" />}>

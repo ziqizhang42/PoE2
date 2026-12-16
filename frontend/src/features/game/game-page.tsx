@@ -221,7 +221,8 @@ export function GamePage() {
             : { clockUnavailable })}
         />
 
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Bottom-aligned, so a resign's confirmation keeps its buttons in line with the rest. */}
+        <div className="flex flex-wrap items-end gap-3">
           <LinkButton to={LOBBY_PATH} variant="quiet" size="sm">
             Back to the lobby
           </LinkButton>

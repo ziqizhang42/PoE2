@@ -20,7 +20,7 @@ export const STACK = "grid content-start gap-4 [&>*]:min-w-0";
 export const TWO_UP = "grid items-start gap-6 py-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]";
 export const ASIDE_UP = "grid items-start gap-6 py-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]";
 
-export const TABLE_SCROLL = "-mx-2.5 overflow-x-auto px-2.5";
+export const TABLE_SCROLL = "thin-scroll -mx-2.5 overflow-x-auto px-2.5";
 export const TABLE = "w-full border-separate border-spacing-0 text-sm";
 export const TH =
   "px-0 pt-0 pr-3 pb-2.5 text-left text-xs font-medium whitespace-nowrap text-ink-3";

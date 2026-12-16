@@ -33,8 +33,9 @@ export function ScoreBlobs({
   const leader = leaderOf(marginHalfPoints(scores, handicapHalfPoints));
   const playerTwoTotal = scores.playerTwo * 2 + handicapHalfPoints;
 
+  // The gap leaves room between the blobs for the thinking ring and its glow.
   return (
-    <dl className="grid gap-2 sm:grid-cols-2">
+    <dl className="grid gap-3 sm:grid-cols-2">
       <Blob
         player={1}
         name={nameOne ?? "Player 1"}

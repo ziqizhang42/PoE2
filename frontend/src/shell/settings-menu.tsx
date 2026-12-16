@@ -101,7 +101,7 @@ function SettingsDialog({
       labelledBy={titleId}
       panelId={dialogId}
       width="medium"
-      panelClassName="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      panelClassName="thin-scroll max-h-[calc(100dvh-2rem)] overflow-y-auto"
       onDismiss={onDismiss}
     >
       <p className="mb-1 text-xs font-medium tracking-wide text-pen-2-text uppercase">Display</p>

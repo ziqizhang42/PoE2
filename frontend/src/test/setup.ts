@@ -11,6 +11,8 @@ import { MOVE_TREES_STORAGE_KEY } from "../features/move-tree/move-tree-storage.
 
 // jsdom has no pointer capture, which the strips under the board take on a press.
 Element.prototype.setPointerCapture ??= () => {};
+// Nor scrolling, which a new page does to start at its top.
+window.scrollTo = () => {};
 
 const INITIAL_TITLE = document.title;
 

@@ -24,7 +24,8 @@ export function BoardFrame({ size, labelled, sizeClass, children, overlay }: Boa
       }`}
     >
       {labelled ? (
-        <div className="grid" style={gridRows(size)} aria-hidden="true">
+        // Inset as the squares are, so each label centres on its rank or file.
+        <div className="grid py-[5px]" style={gridRows(size)} aria-hidden="true">
           {ranksOf(size).map((rank) => (
             <div key={rank} className="num flex items-center justify-center text-xs text-ink-3">
               {rank + 1}
@@ -45,7 +46,7 @@ export function BoardFrame({ size, labelled, sizeClass, children, overlay }: Boa
       {labelled ? (
         <>
           <div />
-          <div className="col-start-2 grid" style={gridColumns(size)} aria-hidden="true">
+          <div className="col-start-2 grid px-[5px]" style={gridColumns(size)} aria-hidden="true">
             {filesOf(size).map((col) => (
               <div key={col} className="num flex items-center justify-center text-xs text-ink-3">
                 {formatSquare({ row: 0, col }).slice(0, 1)}

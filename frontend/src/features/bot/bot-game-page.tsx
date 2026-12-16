@@ -160,7 +160,8 @@ function BotGameView({ gameId }: { readonly gameId: string }) {
           clockUnavailable={NO_CLOCK_GRAPH}
         />
 
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Bottom-aligned, so a resign's confirmation keeps its buttons in line with the rest. */}
+        <div className="flex flex-wrap items-end gap-3">
           <LinkButton to={BOT_PATH} variant="quiet" size="sm">
             New game
           </LinkButton>
