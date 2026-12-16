@@ -10,12 +10,13 @@ import {
   formatCandidateLines,
   gameAnalysisLimit,
   liveAnalysisLimit,
+  SEARCH_LABELS,
   searchLines,
   searchNet,
   type EngineSettings,
 } from "./analysis-settings.ts";
 import { useSearchProgressStyle } from "../display-settings/display-settings-context.ts";
-import { defaultNet, engineNet } from "./engine-nets.ts";
+import { engineNet } from "./engine-nets.ts";
 import type { SearchMotion } from "./search-motion.ts";
 import { SEARCH_TONE, SearchProgressContext } from "./search-progress-context.ts";
 import { SearchProgressEdge, SearchProgressLine } from "./search-progress.tsx";
@@ -53,16 +54,17 @@ export function EngineAnalysisCard({
   return (
     <section className={`${CARD} relative ${SEARCH_TONE[tone]}`} aria-labelledby={titleId}>
       {style === "edge" ? <SearchProgressEdge motion={motion} /> : null}
-      <div className="relative mb-3 flex flex-wrap items-center justify-between gap-3 font-display text-sm font-semibold text-ink">
-        <div className="flex items-center gap-2">
+      {/* One row: the settings shown give way, cut short, before anything wraps. */}
+      <div className="relative mb-3 flex items-center justify-between gap-3 font-display text-sm font-semibold text-ink">
+        <div className="flex shrink-0 items-center gap-2">
           <h2 id={titleId}>Engine</h2>
           {controls?.toggle}
         </div>
         {controls === undefined ? null : (
-          <div className="flex flex-wrap items-center justify-end gap-2 font-sans font-normal">
+          <div className="flex min-w-0 items-center justify-end gap-2 font-sans font-normal">
             {controls.actions ?? null}
-            <span className="hidden text-xs text-ink-3 sm:inline">
-              {settingsSummary(controls.settings)}
+            <span className="hidden min-w-0 truncate text-xs text-ink-3 sm:inline">
+              {searchSummary(controls.settings)}
             </span>
             <button
               type="button"
@@ -104,16 +106,15 @@ export function EngineAnalysisCard({
   );
 }
 
+/** The search and its net, always both, as the card shows them: "MCTS · mcts4/g000". */
+function searchSummary(settings: EngineSettings): string {
+  const net = engineNet(searchNet(settings), settings.search);
+  return `${SEARCH_LABELS[settings.search]} · ${net.label}`;
+}
+
+/** Every setting the card is searching with, for its settings button's title. */
 function settingsSummary(settings: EngineSettings): string {
   const live = formatAnalysisLimit(liveAnalysisLimit(settings), "short", settings.search);
   const game = formatAnalysisLimit(gameAnalysisLimit(settings), "short", settings.search);
-  // Minimax is the usual search and each search's strongest net its usual net, so only others are named.
-  const net = engineNet(searchNet(settings), settings.search);
-  const search = [
-    ...(settings.search === "mcts" ? ["MCTS"] : []),
-    ...(net.name === defaultNet(settings.search) ? [] : [net.label]),
-  ]
-    .map((part) => `${part} · `)
-    .join("");
-  return `${search}${formatCandidateLines(searchLines(settings))} · Live ${live} · Game ${game}/move`;
+  return `${searchSummary(settings)} · ${formatCandidateLines(searchLines(settings))} · Live ${live} · Game ${game}/move`;
 }

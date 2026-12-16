@@ -18,6 +18,8 @@ import {
  */
 export const ANALYSIS_SEARCHES: readonly Search[] = ["minimax", "mcts"];
 
+export const SEARCH_LABELS: Readonly<Record<Search, string>> = { minimax: "Minimax", mcts: "MCTS" };
+
 export function isAnalysisSearch(value: unknown): value is Search {
   return ANALYSIS_SEARCHES.some((search) => search === value);
 }

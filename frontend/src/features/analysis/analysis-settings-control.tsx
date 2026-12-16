@@ -35,6 +35,7 @@ import {
   HASH_SIZES_MB,
   isCandidateCount,
   MAX_ANALYSIS_TIME_MS,
+  SEARCH_LABELS,
   searchLines,
   searchNet,
   type AnalysisLimitKind,
@@ -344,8 +345,6 @@ function RestartEngineButton({ onRestart }: { readonly onRestart: () => void }) 
     </div>
   );
 }
-
-const SEARCH_LABELS: Record<Search, string> = { minimax: "Minimax", mcts: "MCTS" };
 
 const SEARCH_NOTES: Record<Search, string> = {
   minimax: "Reads every reply. Values moves in points.",

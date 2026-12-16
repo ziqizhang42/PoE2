@@ -18,6 +18,7 @@ import {
   DISPLAY_SETTINGS_STORAGE_KEY,
 } from "../display-settings/display-settings.ts";
 import { ANALYSIS_TIME_CHOICES, DEFAULT_ENGINE_SETTINGS } from "./analysis-settings.ts";
+import { DEFAULT_MCTS_NET, DEFAULT_NET } from "./engine-nets.ts";
 
 function runtime() {
   return createTestRuntime({
@@ -145,10 +146,11 @@ describe("analysis page", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(screen.queryByRole("dialog", { name: "Engine settings" })).not.toBeInTheDocument();
-    expect(screen.getByText("5 lines · Live 12 hr · Game 20 sec/move")).toBeInTheDocument();
+    // The card shows the search and its net; the rest is the settings button's title.
+    expect(screen.getByText(`Minimax · ${DEFAULT_NET}`)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Engine settings" })).toHaveAttribute(
       "title",
-      "Engine settings: 5 lines · Live 12 hr · Game 20 sec/move",
+      `Engine settings: Minimax · ${DEFAULT_NET} · 5 lines · Live 12 hr · Game 20 sec/move`,
     );
   });
 
@@ -327,7 +329,11 @@ describe("analysis page", () => {
       expect(
         screen.getByRole("img", { name: /Engine evaluation after each move/u }),
       ).toHaveAccessibleName(/engine expected result 62% for blue/u);
-      expect(screen.getByText(/^MCTS · 5 lines · ≥10% sims · /u)).toBeInTheDocument();
+      expect(screen.getByText(`MCTS · ${DEFAULT_MCTS_NET}`)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Engine settings" })).toHaveAttribute(
+        "title",
+        expect.stringMatching(/ · 5 lines · ≥10% sims · /u),
+      );
     } finally {
       restoreWorker();
     }
@@ -395,7 +401,10 @@ describe("analysis page", () => {
           ),
         );
       expect(markedRanks()).toEqual(new Set([1, 2]));
-      expect(screen.getByText(/^MCTS · 5 lines · ≥3% sims · /u)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Engine settings" })).toHaveAttribute(
+        "title",
+        expect.stringMatching(/ · 5 lines · ≥3% sims · /u),
+      );
 
       // Another share shows more of the same search, up to the count, without searching again.
       await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
@@ -410,7 +419,10 @@ describe("analysis page", () => {
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
       expect(await screen.findByRole("button", { name: /^Line 7, / })).toBeInTheDocument();
       expect(markedRanks()).toEqual(new Set([1, 2, 3, 4, 5, 6, 7]));
-      expect(screen.getByText(/^MCTS · all lines · ≥1% sims · /u)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Engine settings" })).toHaveAttribute(
+        "title",
+        expect.stringMatching(/ · all lines · ≥1% sims · /u),
+      );
 
       // And at any share, every move the engine gave, a7's 0.03% too.
       await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
@@ -418,7 +430,10 @@ describe("analysis page", () => {
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
       expect(await screen.findByRole("button", { name: /^Line 8, / })).toBeInTheDocument();
       expect(markedRanks()).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8]));
-      expect(screen.getByText(/^MCTS · all lines · Live /u)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Engine settings" })).toHaveAttribute(
+        "title",
+        expect.stringMatching(/ · all lines · Live /u),
+      );
       expect(worker.posted.filter((posted) => posted.type === "analyze")).toHaveLength(1);
     } finally {
       restoreWorker();
