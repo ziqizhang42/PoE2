@@ -65,6 +65,7 @@ import { formatClock, formatTimeControl } from "../time-control.ts";
 import { VariantChip } from "../variant-chip.tsx";
 import {
   evaluationsThrough,
+  gameAnalysisLinesShown,
   visibleAnalysisPointAt,
   type GameAnalysisState,
 } from "./game-analysis.ts";
@@ -246,6 +247,12 @@ export function ReplayView({
     () => engineStateLinesShown(branchEngine.state, { count: shownCount, share }),
     [branchEngine.state, shownCount, share],
   );
+  // On the game too: a position's own search there asks MCTS for every move.
+  const gameLines = useMemo(
+    () => gameAnalysisLinesShown(gameAnalysis.state, { count: shownCount, share }),
+    [gameAnalysis.state, shownCount, share],
+  );
+  const gameState = engineReady ? gameLines : analysisState;
   const branchState: EngineAnalysisState = !engineReady
     ? { status: "unavailable" }
     : branchFinished
@@ -253,7 +260,7 @@ export function ReplayView({
       : following && continuousPositionAnalysis
         ? AWAITING_SEARCH
         : branchLines;
-  const selectedPoint = onGame ? visibleAnalysisPointAt(analysis.state, ply) : null;
+  const selectedPoint = onGame ? visibleAnalysisPointAt(gameState, ply) : null;
   const selectedReport = onGame
     ? selectedPoint?.kind === "search"
       ? selectedPoint.report
@@ -442,7 +449,7 @@ export function ReplayView({
       <div className={STACK}>
         {onGame ? (
           <GameAnalysisPanel
-            state={analysis.state}
+            state={gameState}
             unit={unit}
             viewer={viewer}
             ply={ply}

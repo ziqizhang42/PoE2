@@ -2,7 +2,12 @@ import { PLAYER_ONE, PLAYER_TWO, type Player, type Square } from "@poe2/rules";
 
 import { terminalValue, type EngineUnit } from "../../board/engine-evaluation.ts";
 import type { PositionAnalysisSettings } from "../analysis/analysis-settings.ts";
-import { reportValue, type EngineAnalysisReport } from "../analysis/engine-analysis.ts";
+import {
+  linesShown,
+  reportValue,
+  type EngineAnalysisReport,
+  type ShownLines,
+} from "../analysis/engine-analysis.ts";
 import type { SearchMotion } from "../analysis/search-motion.ts";
 
 /** One completed evaluation, indexed by the replay position it describes. */
@@ -121,6 +126,35 @@ export function visibleAnalysisPointAt(
     return { kind: "search", ply, report: state.progress.report };
   }
   return analysisPointAt(state.points, ply);
+}
+
+/**
+ * The state with each search's report cut to the lines to show, as a
+ * position's own search on the game asks MCTS for every move, or the same
+ * state when none loses one. Only the first line gives a value, so the
+ * timeline is the same either way.
+ */
+export function gameAnalysisLinesShown(
+  state: GameAnalysisState,
+  shown: ShownLines,
+): GameAnalysisState {
+  const cutPoints = state.points.map((point) => {
+    if (point?.kind !== "search") {
+      return point;
+    }
+    const report = linesShown(point.report, shown);
+    return report === point.report ? point : { ...point, report };
+  });
+  const points = cutPoints.some((point, ply) => point !== state.points[ply])
+    ? cutPoints
+    : state.points;
+  if (state.status === "analyzing" && state.progress !== null) {
+    const report = linesShown(state.progress.report, shown);
+    return points === state.points && report === state.progress.report
+      ? state
+      : { ...state, points, progress: { ...state.progress, report } };
+  }
+  return points === state.points ? state : { ...state, points };
 }
 
 /**

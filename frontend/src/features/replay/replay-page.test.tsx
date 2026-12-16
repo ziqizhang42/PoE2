@@ -18,6 +18,8 @@ import {
 } from "../../test/fakes.ts";
 import { engineSuccess, EngineWorkerProbe, installEngineWorkerProbe } from "../../test/engine.ts";
 import { renderApp } from "../../test/render.tsx";
+import { chooseCandidateLines } from "../../test/candidate-lines.ts";
+import { DEFAULT_ENGINE_SETTINGS } from "../analysis/analysis-settings.ts";
 
 const FULL_GAME = allSquares().map(formatSquare);
 const MIDGAME = ["d4", "a1", "e4", "a2", "f4"];
@@ -70,6 +72,8 @@ function timedReplay(): GameReplay & { clockHistory: NonNullable<GameReplay["clo
     },
   };
 }
+
+type EngineMove = NonNullable<Parameters<typeof engineSuccess>[0]>;
 
 function treeMove(name: string): HTMLElement {
   return within(screen.getByRole("group", { name: "Explored moves" })).getByRole("button", {
@@ -431,6 +435,91 @@ describe("replay screen", () => {
       expect(within(dialog).getByRole("slider", { name: "Lines" })).toHaveAttribute("max", "4");
       expect(within(dialog).getByRole("slider", { name: "Live analysis" })).toHaveValue("0");
       expect(within(dialog).getByRole("slider", { name: "Game analysis" })).toHaveValue("0");
+    } finally {
+      restoreWorker();
+    }
+  });
+
+  it("lists MCTS's moves on the game by count and share of its simulations, as off it", async () => {
+    window.localStorage.setItem(
+      "poe2-engine-settings",
+      JSON.stringify({ ...DEFAULT_ENGINE_SETTINGS, search: "mcts", mctsLineShare: "3%" }),
+    );
+    runtime.gamesClient.fetchReplay.mockResolvedValue(gameReplay(MIDGAME));
+    const restoreWorker = installEngineWorkerProbe();
+
+    try {
+      await openReplay();
+      await userEvent.click(screen.getByRole("switch", { name: "Engine" }));
+      await waitFor(() => {
+        expect(EngineWorkerProbe.instances).toHaveLength(1);
+      });
+      const worker = EngineWorkerProbe.instances[0];
+      const command = worker?.posted[0];
+      if (worker === undefined || command?.type !== "analyze") {
+        throw new Error("The engine Worker did not receive an analysis request.");
+      }
+      // The position on the game asks for every move, as one off it does.
+      expect(command.request.multiPv).toBe(49);
+
+      const success = engineSuccess("e5", 9, { nodes: 100_000 });
+      const line = (move: EngineMove, visits: number) => ({
+        ...success.lines[0]!,
+        move,
+        equivalentMoves: [move],
+        principalVariation: [move],
+        winRate: 0.6,
+        visits,
+      });
+      act(() => {
+        worker.emit({ type: "started", requestId: command.requestId });
+        worker.emit({
+          type: "result",
+          requestId: command.requestId,
+          response: {
+            ...success,
+            lines: [
+              { ...line("e5", 80_000), rank: 1 },
+              { ...line("c3", 5_000), rank: 2 },
+              { ...line("f6", 2_000), rank: 3 },
+              { ...line("b2", 1_500), rank: 4 },
+              { ...line("b6", 1_500), rank: 5 },
+              { ...line("f2", 1_500), rank: 6 },
+              { ...line("g7", 1_200), rank: 7 },
+              { ...line("a7", 30), rank: 8 },
+            ],
+          },
+          elapsedMs: 1_000,
+        });
+      });
+
+      // f6 had 2% of the simulations, under the 3% asked for: off the list and the board.
+      expect(await screen.findByRole("button", { name: /^Line 2, / })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Line 3, / })).not.toBeInTheDocument();
+      const markedRanks = () =>
+        new Set(
+          Array.from(document.querySelectorAll<HTMLElement>("[data-engine-rank]"), (mark) =>
+            Number(mark.dataset["engineRank"]),
+          ),
+        );
+      expect(markedRanks()).toEqual(new Set([1, 2]));
+
+      // Another share shows more of the same search, up to the count.
+      await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
+      await chooseCandidateLines({ share: "any" });
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findByRole("button", { name: /^Line 5, / })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Line 6, / })).not.toBeInTheDocument();
+      expect(markedRanks()).toEqual(new Set([1, 2, 3, 4, 5]));
+
+      // And back down again.
+      await userEvent.click(screen.getByRole("button", { name: "Engine settings" }));
+      await chooseCandidateLines({ count: 2 });
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => {
+        expect(screen.queryByRole("button", { name: /^Line 3, / })).not.toBeInTheDocument();
+      });
+      expect(markedRanks()).toEqual(new Set([1, 2]));
     } finally {
       restoreWorker();
     }
