@@ -2,8 +2,9 @@
  * The bot's moves come from its own engine, apart from the analysis engine, so
  * the analysis settings never change how it plays. It searches on one thread
  * with the default table, and keeps what it searched from one move to the
- * next: minimax its table, and MCTS its tree, whose simulations below the new
- * position count towards the node limit.
+ * next: minimax its table, and MCTS its graph of positions (a tree with
+ * random playouts), whose simulations below the new position count towards
+ * the node limit.
  */
 
 import type { AnalysisRequest, AnalysisResponse } from "@poe2/engine-wasm";

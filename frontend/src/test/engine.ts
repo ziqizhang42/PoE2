@@ -14,7 +14,7 @@ import type {
 } from "../features/analysis/engine-worker-protocol.ts";
 
 /** The one fixture value coupled to the currently installed package contract. */
-export const TEST_ENGINE_VERSION: AnalysisSuccess["engineVersion"] = "0.20.0";
+export const TEST_ENGINE_VERSION: AnalysisSuccess["engineVersion"] = "0.21.0";
 export const TEST_ENGINE_API_VERSION: AnalysisSuccess["apiVersion"] = 1;
 
 export interface FakeEngineSearch {
