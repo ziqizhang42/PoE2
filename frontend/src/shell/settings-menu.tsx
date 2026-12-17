@@ -110,20 +110,22 @@ function SettingsDialog({
       </h2>
 
       <div className="mt-6 grid gap-3">
-        <SettingsSection title="Board hints" note="Off in rated games.">
+        <SettingsSection
+          title="Board hints"
+          note={
+            marks.squareGains && !settings.showAllGains
+              ? "Off in rated games. Hover over a square or focus it with the keyboard to see its gain."
+              : "Off in rated games."
+          }
+        >
           <Switch label="Run values" checked={marks.runValues} onChange={setRunValues} />
           <Switch label="Square gains" checked={marks.squareGains} onChange={setSquareGains} />
           {marks.squareGains ? (
-            <>
-              <Switch
-                label="Show all gains"
-                checked={settings.showAllGains}
-                onChange={(showAllGains) => change({ showAllGains })}
-              />
-              <p className={DIALOG_SECTION_NOTE}>
-                When off, hover over a square or focus it with the keyboard to see its gain.
-              </p>
-            </>
+            <Switch
+              label="Show all gains"
+              checked={settings.showAllGains}
+              onChange={(showAllGains) => change({ showAllGains })}
+            />
           ) : null}
         </SettingsSection>
 

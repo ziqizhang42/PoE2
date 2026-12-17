@@ -113,7 +113,12 @@ function Blob({
         {isViewer ? <span className="shrink-0 text-xs">you</span> : null}
       </dt>
       <dd className="m-0 mt-1.5 flex items-baseline justify-between gap-2">
-        <span className="num text-2xl leading-none font-medium tracking-tight">{total}</span>
+        <span
+          key={total}
+          className="score-total num text-2xl leading-none font-medium tracking-tight"
+        >
+          {total}
+        </span>
         {clock === undefined ? null : (
           <span className={`num shrink-0 text-xs leading-none ${running ? "font-semibold" : ""}`}>
             {clock}

@@ -12,7 +12,8 @@ export function Counter({ player, isSingleton, isLastMove }: CounterProps) {
     <span
       aria-hidden="true"
       data-player-color={player}
-      className={`relative z-3 block aspect-square w-[66%] rounded-full ${
+      data-latest={isLastMove || undefined}
+      className={`piece relative z-3 block aspect-square w-[66%] rounded-full ${
         player === 1 ? "bg-pen-1" : "bg-pen-2"
       }`}
     >

@@ -20,6 +20,7 @@ export interface PlyPlaybackOptions {
   readonly variant: Variant;
   readonly start: "beginning" | "end";
   readonly autoplay: boolean;
+  readonly intervalMs?: number;
 }
 
 export interface PlyPlayback {
@@ -69,8 +70,8 @@ export function usePlyPlayback(options: PlyPlaybackOptions): PlyPlayback {
       if (next >= last) {
         setPlaying(false);
       }
-    }, PLY_INTERVAL_MS);
-  }, [clock, playing, ply, last]);
+    }, options.intervalMs ?? PLY_INTERVAL_MS);
+  }, [clock, playing, ply, last, options.intervalMs]);
 
   const play = useCallback(() => {
     setPly((current) => (current >= last ? 0 : current));

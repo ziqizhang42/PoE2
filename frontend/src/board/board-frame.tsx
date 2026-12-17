@@ -35,7 +35,7 @@ export function BoardFrame({ size, labelled, sizeClass, children, overlay }: Boa
       ) : null}
 
       <div
-        className={`relative aspect-square min-w-0 rounded-lg bg-sunken p-[5px] ${
+        className={`board-tray relative aspect-square min-w-0 rounded-lg bg-sunken p-[5px] ${
           labelled ? "col-start-2" : ""
         }`}
       >

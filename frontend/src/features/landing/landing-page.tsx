@@ -18,15 +18,15 @@ export function LandingPage() {
 
   return (
     <div>
-      <section className="grid items-center gap-8 py-10 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.06fr)] lg:gap-12">
+      <section className="mx-auto grid max-w-[1180px] items-center gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:gap-x-12">
         <div>
-          <p className={EYEBROW}>Powers of Exponent 2</p>
+          <p className={`${EYEBROW} tracking-[0.12em] uppercase`}>Powers of Exponent 2</p>
           <h1 className={HERO}>
             Place a piece.
             <br />
             Grow a line.
             <br />
-            Double its worth.
+            <span className="text-pen-1">Double its worth.</span>
           </h1>
           <p className={LEDE}>
             A line of 3 scores 4 points. Extend it to 4 and it scores 8. Each straight line of

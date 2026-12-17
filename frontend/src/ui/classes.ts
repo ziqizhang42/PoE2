@@ -8,11 +8,11 @@ export const CARD_TITLE =
    3.1:1 against the light field. */
 export const EYEBROW = "mb-3 text-sm font-medium text-pen-2-text";
 export const HERO =
-  "mb-4 font-display text-2xl leading-tight font-medium tracking-tight sm:text-3xl";
+  "mb-6 font-display text-[clamp(2.25rem,4.6vw,4.5rem)] leading-[1.07] font-semibold tracking-[-0.045em]";
 export const H_XL = "mb-3 font-display text-xl font-medium tracking-tight sm:text-2xl";
 export const H_LG = "mb-2 font-display text-lg font-semibold tracking-tight";
 
-export const LEDE = "mb-4 max-w-[32em] text-lg leading-relaxed text-ink-2";
+export const LEDE = "mb-3 max-w-[27em] text-[1.125rem] leading-relaxed text-ink-2";
 export const NOTE = "max-w-[38em] text-sm leading-relaxed text-ink-2";
 export const HINT = "mt-3 text-xs leading-relaxed text-ink-3";
 
