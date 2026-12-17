@@ -63,6 +63,25 @@ describe("the landing page's demonstration", () => {
     expect(screen.queryByRole("gridcell")).not.toBeInTheDocument();
   });
 
+  it("starts fast and switches pace without losing the current move", async () => {
+    const user = userEvent.setup();
+    renderApp(runtime, "/");
+    await screen.findByRole("link", { name: "Sign in to play" });
+    const controls = within(demo());
+    const fast = controls.getByRole("button", { name: "Fast-forward", pressed: true });
+    expect(runtime.clock.pending()[0]?.delayMs).toBe(220);
+    tick(runtime);
+    await user.click(controls.getByRole("button", { name: "Play" }));
+    expect(runtime.clock.pending()).toHaveLength(1);
+    expect(runtime.clock.pending()[0]?.delayMs).toBe(1400);
+    tick(runtime);
+    await user.click(controls.getByRole("button", { name: "Pause" }));
+    expect(runtime.clock.pending()).toHaveLength(0);
+    await user.click(fast);
+    expect(runtime.clock.pending()[0]?.delayMs).toBe(220);
+    expect(controls.getByText(`move 2 / ${String(CELL_COUNT)}`)).toBeInTheDocument();
+  });
+
   it("can be paused from the first frame, not only replayed at the end", async () => {
     const user = userEvent.setup();
     renderApp(runtime, "/");

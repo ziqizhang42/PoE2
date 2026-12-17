@@ -55,7 +55,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   timelineAxis: DEFAULT_TIMELINE_LOOK.axis,
   timelineGridlines: DEFAULT_TIMELINE_LOOK.gridlines,
   candidateMarks: DEFAULT_CANDIDATE_MARKS,
-  candidateEvaluations: false,
+  candidateEvaluations: true,
   halfPoints: DEFAULT_HALF_POINT_STYLE,
   searchProgress: DEFAULT_SEARCH_PROGRESS_STYLE,
 };

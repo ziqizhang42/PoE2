@@ -2,10 +2,10 @@ export type ButtonVariant = "primary" | "surface" | "quiet" | "danger";
 export type ButtonSize = "md" | "sm";
 
 const BASE =
-  "button-control inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md font-semibold whitespace-nowrap transition-[transform,box-shadow,background-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pen-1 disabled:pointer-events-none disabled:opacity-55";
+  "button-control inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full font-semibold whitespace-nowrap transition-[transform,box-shadow,background-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pen-1 disabled:pointer-events-none disabled:opacity-55";
 
 const SIZES: Record<ButtonSize, string> = {
-  md: "px-5 py-2.5 text-sm",
+  md: "px-4 py-2.5 text-sm",
   sm: "px-3.5 py-2 text-xs",
 };
 

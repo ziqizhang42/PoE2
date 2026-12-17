@@ -206,11 +206,11 @@ describe("analysis page", () => {
       expect(square("e4")).toHaveTextContent("");
       expect(square("e4")).toHaveAccessibleName(/worth 1 point, engine candidate rank 1/u);
       expect(square("e5")).toHaveTextContent(/^\d+$/u);
-      expect(document.querySelector(".engine-candidate-ghost")).toHaveTextContent("1");
+      expect(document.querySelector(".engine-candidate-ghost")).toHaveTextContent("+2");
 
       await userEvent.click(screen.getByRole("button", { name: "Settings" }));
       await userEvent.click(screen.getByRole("switch", { name: "Engine move evaluations" }));
-      expect(document.querySelector(".engine-candidate-ghost")).toHaveTextContent("+2");
+      expect(document.querySelector(".engine-candidate-ghost")).toHaveTextContent("1");
       await userEvent.click(screen.getByRole("radio", { name: "Corner" }));
       // A corner badge has no room for an evaluation.
       expect(
@@ -228,7 +228,7 @@ describe("analysis page", () => {
     }
   });
 
-  it("shows the search running as a line, or as the edge or a ring once the settings ask", async () => {
+  it("shows the search running along the edge, or as a line or a ring once the settings ask", async () => {
     const restoreWorker = installEngineWorkerProbe();
 
     try {
@@ -253,18 +253,18 @@ describe("analysis page", () => {
           elapsedMs: 300,
         });
       });
-      const line = within(engineCard).getByTestId("search-progress");
-      expect(line).toHaveAttribute("data-style", "line");
-      expect(line).toHaveAttribute("data-search", "searching");
+      const edge = within(engineCard).getByTestId("search-progress");
+      expect(edge).toHaveAttribute("data-style", "edge");
+      expect(edge).toHaveAttribute("data-search", "searching");
       expect(within(engineCard).getByText("depth")).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("button", { name: "Settings" }));
       const styles = within(screen.getByRole("radiogroup", { name: "Search progress" }));
-      expect(styles.getByRole("radio", { name: "Line" })).toBeChecked();
-      await userEvent.click(styles.getByRole("radio", { name: "Edge" }));
+      expect(styles.getByRole("radio", { name: "Edge" })).toBeChecked();
+      await userEvent.click(styles.getByRole("radio", { name: "Line" }));
       expect(within(engineCard).getByTestId("search-progress")).toHaveAttribute(
         "data-style",
-        "edge",
+        "line",
       );
 
       // The ring holds the depth, so the depth chip goes.

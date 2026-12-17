@@ -12,7 +12,7 @@ import { SettingsMenu } from "./settings-menu.tsx";
 import { Wordmark } from "./wordmark.tsx";
 
 const LINK =
-  "rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap no-underline transition-colors sm:px-3";
+  "rounded-full px-2 py-1.5 text-sm font-medium whitespace-nowrap no-underline transition-colors sm:px-3";
 
 export function TopBar() {
   const session = useSession();

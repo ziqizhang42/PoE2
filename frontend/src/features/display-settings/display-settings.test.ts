@@ -21,7 +21,7 @@ function memoryStore(initial: Record<string, string> = {}): KeyValueStore & {
 }
 
 describe("browserDisplaySettingsStorage", () => {
-  it("starts with the board at its usual size, the ladder hidden, the timeline a line on a marked scale, engine moves as ghost pieces, halves as decimals, and searches as a line", () => {
+  it("starts with the board at its usual size, the ladder hidden, the timeline a line on a marked scale, evaluations on ghost pieces, decimal halves and edge progress", () => {
     expect(DEFAULT_DISPLAY_SETTINGS).toEqual({
       largeBoard: false,
       showAllGains: false,
@@ -30,9 +30,9 @@ describe("browserDisplaySettingsStorage", () => {
       timelineAxis: true,
       timelineGridlines: true,
       candidateMarks: "ghost",
-      candidateEvaluations: false,
+      candidateEvaluations: true,
       halfPoints: "decimal",
-      searchProgress: "line",
+      searchProgress: "edge",
     });
   });
 
@@ -48,7 +48,7 @@ describe("browserDisplaySettingsStorage", () => {
       timelineAxis: false,
       timelineGridlines: false,
       candidateMarks: "corner",
-      candidateEvaluations: true,
+      candidateEvaluations: false,
       halfPoints: "fraction",
       searchProgress: "ring",
     } as const;
@@ -56,7 +56,7 @@ describe("browserDisplaySettingsStorage", () => {
 
     expect(storage.read()).toEqual(chosen);
     expect(store.entries.get(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-      '{"largeBoard":true,"showAllGains":true,"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"corner","candidateEvaluations":true,"halfPoints":"fraction","searchProgress":"ring"}',
+      '{"largeBoard":true,"showAllGains":true,"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"corner","candidateEvaluations":false,"halfPoints":"fraction","searchProgress":"ring"}',
     );
   });
 

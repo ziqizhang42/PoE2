@@ -11,7 +11,7 @@ export const SEARCH_PROGRESS_STYLES: readonly SearchProgressStyle[] = [
   "off",
 ];
 
-export const DEFAULT_SEARCH_PROGRESS_STYLE: SearchProgressStyle = "line";
+export const DEFAULT_SEARCH_PROGRESS_STYLE: SearchProgressStyle = "edge";
 
 /** What stops a search: its time, or its count of positions (MCTS: the root's visits). */
 export type SearchLimit =

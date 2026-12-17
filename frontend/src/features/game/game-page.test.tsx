@@ -519,7 +519,7 @@ describe("GamePage", () => {
 
       expect(screen.getByRole("region", { name: /Exponent ladder/ })).toBeInTheDocument();
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"largeBoard":false,"showAllGains":false,"exponentLadder":true,"timelineChart":"line","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false,"halfPoints":"decimal","searchProgress":"line"}',
+        '{"largeBoard":false,"showAllGains":false,"exponentLadder":true,"timelineChart":"line","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":true,"halfPoints":"decimal","searchProgress":"edge"}',
       );
     });
 
@@ -551,7 +551,7 @@ describe("GamePage", () => {
       expect(strip().querySelector("polyline")).toBeNull();
       expect(strip().querySelectorAll(".lead-bar").length).toBeGreaterThan(0);
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"largeBoard":false,"showAllGains":false,"exponentLadder":false,"timelineChart":"bars","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false,"halfPoints":"decimal","searchProgress":"line"}',
+        '{"largeBoard":false,"showAllGains":false,"exponentLadder":false,"timelineChart":"bars","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":true,"halfPoints":"decimal","searchProgress":"edge"}',
       );
     });
 
