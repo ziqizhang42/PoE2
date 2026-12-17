@@ -113,6 +113,18 @@ function SettingsDialog({
         <SettingsSection title="Board hints" note="Off in rated games.">
           <Switch label="Run values" checked={marks.runValues} onChange={setRunValues} />
           <Switch label="Square gains" checked={marks.squareGains} onChange={setSquareGains} />
+          {marks.squareGains ? (
+            <>
+              <Switch
+                label="Show all gains"
+                checked={settings.showAllGains}
+                onChange={(showAllGains) => change({ showAllGains })}
+              />
+              <p className={DIALOG_SECTION_NOTE}>
+                When off, hover over a square or focus it with the keyboard to see its gain.
+              </p>
+            </>
+          ) : null}
         </SettingsSection>
 
         <SettingsSection title="Large board" note="Fills its column, as tall as the window allows.">

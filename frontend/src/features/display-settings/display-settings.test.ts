@@ -24,6 +24,7 @@ describe("browserDisplaySettingsStorage", () => {
   it("starts with the board at its usual size, the ladder hidden, the timeline a line on a marked scale, engine moves as ghost pieces, halves as decimals, and searches as a line", () => {
     expect(DEFAULT_DISPLAY_SETTINGS).toEqual({
       largeBoard: false,
+      showAllGains: false,
       exponentLadder: false,
       timelineChart: "line",
       timelineAxis: true,
@@ -41,6 +42,7 @@ describe("browserDisplaySettingsStorage", () => {
 
     const chosen = {
       largeBoard: true,
+      showAllGains: true,
       exponentLadder: true,
       timelineChart: "bars",
       timelineAxis: false,
@@ -54,7 +56,7 @@ describe("browserDisplaySettingsStorage", () => {
 
     expect(storage.read()).toEqual(chosen);
     expect(store.entries.get(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-      '{"largeBoard":true,"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"corner","candidateEvaluations":true,"halfPoints":"fraction","searchProgress":"ring"}',
+      '{"largeBoard":true,"showAllGains":true,"exponentLadder":true,"timelineChart":"bars","timelineAxis":false,"timelineGridlines":false,"candidateMarks":"corner","candidateEvaluations":true,"halfPoints":"fraction","searchProgress":"ring"}',
     );
   });
 

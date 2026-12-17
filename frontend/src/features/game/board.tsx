@@ -91,7 +91,7 @@ export function Board({ game, earlier = null, seat, gate, pendingSquare, onPlay 
     [yourTurn, drawn.squareGains, board, moves, base],
   );
   const canPlay = live && gate.allowed;
-  const { largeBoard } = useDisplaySettings().settings;
+  const { largeBoard, showAllGains } = useDisplaySettings().settings;
 
   return (
     <BoardFrame
@@ -154,7 +154,7 @@ export function Board({ game, earlier = null, seat, gate, pendingSquare, onPlay 
                       onPlay(square);
                     }
                   }}
-                  className={`relative flex min-h-0 min-w-0 items-center justify-center ${
+                  className={`group/square relative flex min-h-0 min-w-0 items-center justify-center ${
                     playable ? "cursor-pointer" : "cursor-default"
                   } focus-visible:z-10`}
                 >
@@ -185,7 +185,7 @@ export function Board({ game, earlier = null, seat, gate, pendingSquare, onPlay 
                   {piece === null && !isPending && gain !== undefined ? (
                     <span
                       aria-hidden="true"
-                      className={`num relative z-3 text-sm ${
+                      className={`pointer-events-none num relative z-3 text-sm ${showAllGains ? "" : "opacity-0 group-hover/square:opacity-100 group-focus-visible/square:opacity-100"} ${
                         gain === 1 ? "font-normal text-ink-3" : "font-semibold text-ink-2"
                       }`}
                     >

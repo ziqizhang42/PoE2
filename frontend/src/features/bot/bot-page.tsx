@@ -148,9 +148,17 @@ export function BotPage({
         </div>
 
         <section className={CARD} aria-labelledby="new-bot-game-title">
-          <h2 id="new-bot-game-title" className={CARD_TITLE}>
-            New game
-          </h2>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+            <h2
+              id="new-bot-game-title"
+              className="font-display text-lg font-semibold tracking-tight"
+            >
+              New game
+            </h2>
+            <Button variant="primary" onClick={start}>
+              Start game
+            </Button>
+          </div>
 
           <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-5">
             <fieldset className="border-0 p-0">
@@ -211,12 +219,6 @@ export function BotPage({
               setTimeError(null);
             }}
           />
-
-          <div className="mt-6 flex flex-wrap items-center gap-2">
-            <Button variant="primary" onClick={start}>
-              Start game
-            </Button>
-          </div>
         </section>
       </div>
 

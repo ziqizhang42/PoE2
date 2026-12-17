@@ -58,7 +58,8 @@ export function AnalysisBoard({
   const lastMove = game.moves.at(-1) ?? null;
   const focus = useBoardFocus(lastMove ?? centreSquare(size), size);
   const marks = useBoardMarks().chosen;
-  const { candidateMarks, candidateEvaluations, largeBoard } = useDisplaySettings().settings;
+  const { candidateMarks, candidateEvaluations, largeBoard, showAllGains } =
+    useDisplaySettings().settings;
   const base = variantBase(game.variant);
   const { runs, singletons } = useMemo(() => boardRuns(game.board, base), [game.board, base]);
   const runMarks = useMemo(
@@ -146,7 +147,7 @@ export function AnalysisBoard({
                       }
                     }
                   }}
-                  className={`relative flex min-h-0 min-w-0 items-center justify-center ${
+                  className={`group/square relative flex min-h-0 min-w-0 items-center justify-center ${
                     playable ? "cursor-pointer" : "cursor-default"
                   } focus-visible:z-10`}
                 >
@@ -170,7 +171,7 @@ export function AnalysisBoard({
                   {piece === null && gainShown ? (
                     <span
                       aria-hidden="true"
-                      className={`num relative z-3 text-sm ${
+                      className={`pointer-events-none num relative z-3 text-sm ${showAllGains ? "" : "opacity-0 group-hover/square:opacity-100 group-focus-visible/square:opacity-100"} ${
                         gain === 1 ? "font-normal text-ink-3" : "font-semibold text-ink-2"
                       }`}
                     >

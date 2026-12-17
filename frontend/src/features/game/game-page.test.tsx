@@ -519,7 +519,7 @@ describe("GamePage", () => {
 
       expect(screen.getByRole("region", { name: /Exponent ladder/ })).toBeInTheDocument();
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"largeBoard":false,"exponentLadder":true,"timelineChart":"line","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false,"halfPoints":"decimal","searchProgress":"line"}',
+        '{"largeBoard":false,"showAllGains":false,"exponentLadder":true,"timelineChart":"line","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false,"halfPoints":"decimal","searchProgress":"line"}',
       );
     });
 
@@ -551,7 +551,7 @@ describe("GamePage", () => {
       expect(strip().querySelector("polyline")).toBeNull();
       expect(strip().querySelectorAll(".lead-bar").length).toBeGreaterThan(0);
       expect(window.localStorage.getItem(DISPLAY_SETTINGS_STORAGE_KEY)).toBe(
-        '{"largeBoard":false,"exponentLadder":false,"timelineChart":"bars","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false,"halfPoints":"decimal","searchProgress":"line"}',
+        '{"largeBoard":false,"showAllGains":false,"exponentLadder":false,"timelineChart":"bars","timelineAxis":true,"timelineGridlines":true,"candidateMarks":"ghost","candidateEvaluations":false,"halfPoints":"decimal","searchProgress":"line"}',
       );
     });
 
@@ -705,6 +705,20 @@ describe("GamePage", () => {
       const settings = within(screen.getByRole("dialog", { name: "Settings" }));
       expect(settings.getByRole("switch", { name: "Run values" })).toBeChecked();
       expect(settings.getByRole("switch", { name: "Square gains" })).toBeChecked();
+    });
+
+    it("reveals gains on hover or keyboard focus until all gains are requested", async () => {
+      holding(runtime, playedGame(MIDGAME));
+      await openGame(runtime);
+
+      const gain = () => within(cell("d5")).getByText("2");
+      expect(gain()).toHaveClass(
+        "opacity-0",
+        "group-hover/square:opacity-100",
+        "group-focus-visible/square:opacity-100",
+      );
+      await flipInSettings("Show all gains");
+      expect(gain()).not.toHaveClass("opacity-0");
     });
 
     it("takes the gain out of the square's name as well as off the board", async () => {

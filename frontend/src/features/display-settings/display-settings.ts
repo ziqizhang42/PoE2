@@ -27,6 +27,8 @@ export const DISPLAY_SETTINGS_STORAGE_KEY = "poe2-display-settings";
 export interface DisplaySettings {
   /** Whether a board to play on fills its column, as tall as the window allows, rather than stopping at 560px. */
   readonly largeBoard: boolean;
+  /** Show gains on every empty square instead of only on hover or focus. */
+  readonly showAllGains: boolean;
   /** Whether the exponent ladder shows under the board. */
   readonly exponentLadder: boolean;
   /** How the strip of leads or evaluations under the board draws each move. */
@@ -47,6 +49,7 @@ export interface DisplaySettings {
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   largeBoard: false,
+  showAllGains: false,
   exponentLadder: false,
   timelineChart: DEFAULT_TIMELINE_LOOK.chart,
   timelineAxis: DEFAULT_TIMELINE_LOOK.axis,
@@ -91,6 +94,7 @@ function readSettings(value: unknown): DisplaySettings | null {
   };
   return {
     largeBoard: switchAt("largeBoard"),
+    showAllGains: switchAt("showAllGains"),
     exponentLadder: switchAt("exponentLadder"),
     timelineChart: timelineChart ?? DEFAULT_DISPLAY_SETTINGS.timelineChart,
     timelineAxis: switchAt("timelineAxis"),

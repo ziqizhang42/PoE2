@@ -78,16 +78,13 @@ type BlobProps = {
   readonly clock?: string;
 };
 
-/* Player 2's solid fill needs dark ink to meet contrast. */
-const FILLS: Record<Player, { lead: string; trail: string; glow: string }> = {
+const FILLS: Record<Player, { panel: string; glow: string }> = {
   1: {
-    lead: "bg-pen-1 text-on-fill",
-    trail: "bg-pen-1-soft text-pen-1-text",
+    panel: "bg-pen-1-soft text-pen-1-text",
     glow: "[--glow-ink:var(--pen-1)]",
   },
   2: {
-    lead: "bg-pen-2 text-on-pen-2",
-    trail: "bg-pen-2-soft text-pen-2-text",
+    panel: "bg-pen-2-soft text-pen-2-text",
     glow: "[--glow-ink:var(--pen-2)]",
   },
 };
@@ -107,7 +104,7 @@ function Blob({
 
   return (
     <div
-      className={`min-w-0 rounded-md px-3 py-2.5 ${leads ? fill.lead : fill.trail} ${
+      className={`min-w-0 rounded-md px-3 py-2.5 ${fill.panel} ${leads ? "ring-1 ring-current/50 ring-inset" : ""} ${
         thinking ? `thinking-glow ${fill.glow}` : ""
       }`}
     >

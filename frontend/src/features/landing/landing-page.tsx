@@ -29,8 +29,12 @@ export function LandingPage() {
             Double its worth.
           </h1>
           <p className={LEDE}>
-            Every straight run of your pieces is worth 2<sup>n−1</sup>, in four directions at once,
-            and pieces never move.
+            A line of 3 scores 4 points. Extend it to 4 and it scores 8. Each straight line of
+            <em> n</em> pieces is worth 2<sup>n−1</sup> points.
+          </p>
+          <p className={LEDE}>
+            One piece can score in four directions at once. Choose carefully, because pieces never
+            move.
           </p>
           <div className="mt-8 flex min-h-[42px] flex-wrap items-center gap-3">
             {!resolved ? null : signedIn ? (

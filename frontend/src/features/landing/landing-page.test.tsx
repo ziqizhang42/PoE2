@@ -84,9 +84,12 @@ describe("the landing page's demonstration", () => {
     expect(within(demo()).getByText(`move 0 / ${String(CELL_COUNT)}`)).toBeInTheDocument();
 
     tick(runtime);
+    expect(demo()).toHaveTextContent("a2 stands alone for 1 point.");
     tick(runtime);
 
     expect(within(demo()).getByText(`move 2 / ${String(CELL_COUNT)}`)).toBeInTheDocument();
+    for (let move = 3; move <= 7; move++) tick(runtime);
+    expect(demo()).toHaveTextContent("a3 makes a line of 3 worth 4 points.");
   });
 
   it("moves the lead strip along with the playback", async () => {
