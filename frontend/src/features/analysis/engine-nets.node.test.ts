@@ -105,22 +105,32 @@ describe("MCTS's net in the installed engine", () => {
   });
 
   it("gives a line for every move it visited when asked for all, and no more than that", async () => {
+    // No symmetry here, so a line a legal move.
+    const all = { moves: ["d4", "a1", "c4"], maxNodes: 20_000, multiPv: MCTS_LINES } as const;
     const engine = await createEngine({ search: "mcts" });
     try {
-      // No symmetry here, so a line a legal move.
-      const result = engine.analyze({
-        moves: ["d4", "a1", "c4"],
-        maxNodes: 20_000,
-        multiPv: MCTS_LINES,
-      });
+      const result = engine.analyze(all);
       if (!result.ok) {
         throw new Error(`The search failed: ${result.error.code}`);
       }
-      expect(result.lines).toHaveLength(46);
+      // Since the engine's 0.22.0 its net's search leaves most moves unvisited, but every
+      // simulation past the first, which judged the position itself, went down one of its lines.
+      expect(result.lines.length).toBeGreaterThan(MINIMAX_LINES);
+      expect(result.lines.reduce((sum, line) => sum + (line.visits ?? 0), 0)).toBe(
+        result.nodes - 1,
+      );
       const tooMany = engine.analyze({ moves: ["d4"], maxNodes: 100, multiPv: MCTS_LINES + 1 });
       expect(tooMany.ok ? null : tooMany.error.code).toBe("invalid_multi_pv");
     } finally {
       engine.dispose();
+    }
+    // Random playouts try every move, so they give one line for each of its 46.
+    const playouts = await createEngine({ search: "mcts", evaluator: "random-playouts" });
+    try {
+      const result = playouts.analyze(all);
+      expect(result.ok ? result.lines : null).toHaveLength(46);
+    } finally {
+      playouts.dispose();
     }
   });
 });

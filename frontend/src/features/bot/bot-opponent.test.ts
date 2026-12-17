@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_MCTS_NET, DEFAULT_NET, ENGINE_NETS, NO_NET } from "../analysis/engine-nets.ts";
+import {
+  DEFAULT_MCTS_NET,
+  DEFAULT_NET,
+  ENGINE_NETS,
+  NO_NET,
+  SEARCH_NETS,
+} from "../analysis/engine-nets.ts";
 import {
   DEFAULT_BOT_OPPONENT,
   describeOpponent,
@@ -137,6 +143,25 @@ describe("the bot's opponent", () => {
     expect(opponentMenace(DEFAULT_BOT_OPPONENT)).toBe(3);
     // The second net, a gate below the strongest.
     expect(opponentMenace({ ...DEFAULT_BOT_OPPONENT, net: ENGINE_NETS[1]?.name ?? "" })).toBe(2);
+  });
+
+  it("counts a weaker net's nodes as fewer by what the gates above it scored, not by their number", () => {
+    const mcts = withLimit(withSearch(DEFAULT_BOT_OPPONENT, "mcts"), {
+      kind: "nodes",
+      nodes: 3_000,
+    });
+    const menaces = SEARCH_NETS.mcts
+      .slice(0, -1)
+      .map(({ name }) => [name, opponentMenace({ ...mcts, net: name })]);
+    // Three gates won by 51% to 56% put mcts4/g000 about one and a half doublings below the
+    // strongest, still Ruthless at 3,000 simulations; its own 58% puts mcts2/g000 a step down.
+    expect(menaces).toEqual([
+      ["mcts5/g002", 3],
+      ["mcts5/g001", 3],
+      ["mcts5/g000", 3],
+      ["mcts4/g000", 3],
+      ["mcts2/g000", 2],
+    ]);
   });
 
   it("is least menacing with no net, two steps below the strongest", () => {

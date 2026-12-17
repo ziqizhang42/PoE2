@@ -20,6 +20,9 @@ import {
   type Search,
 } from "@poe2/engine-wasm";
 import mcts2G000Url from "@poe2/engine-wasm/nets/mcts2-g000.poe2net?url";
+import mcts4G000Url from "@poe2/engine-wasm/nets/mcts4-g000.poe2net?url";
+import mcts5G000Url from "@poe2/engine-wasm/nets/mcts5-g000.poe2net?url";
+import mcts5G001Url from "@poe2/engine-wasm/nets/mcts5-g001.poe2net?url";
 import run1G000Url from "@poe2/engine-wasm/nets/run1-g000.poe2net?url";
 import run1G001Url from "@poe2/engine-wasm/nets/run1-g001.poe2net?url";
 import run1G002Url from "@poe2/engine-wasm/nets/run1-g002.poe2net?url";
@@ -44,6 +47,11 @@ export interface EngineNet {
   readonly url: string | null;
   /** How strong it is, said where a net is chosen in the engine settings. */
   readonly strength: string;
+  /**
+   * The score, in percent, of the gate it won against the net below it, or
+   * null for a net that won none and for no net.
+   */
+  readonly gateScorePercent: number | null;
 }
 
 /** The nets offered for one search, strongest first; there is always one. */
@@ -57,6 +65,9 @@ const NET_FILES: Readonly<Record<string, string>> = {
   "./nets/run1-g002.poe2net": run1G002Url,
   "./nets/run1-g001.poe2net": run1G001Url,
   "./nets/run1-g000.poe2net": run1G000Url,
+  "./nets/mcts5-g001.poe2net": mcts5G001Url,
+  "./nets/mcts5-g000.poe2net": mcts5G000Url,
+  "./nets/mcts4-g000.poe2net": mcts4G000Url,
   "./nets/mcts2-g000.poe2net": mcts2G000Url,
 };
 
@@ -109,6 +120,7 @@ const NO_NET_CHOICES: Readonly<Record<Search, EngineNet>> = {
     sha256: null,
     url: null,
     strength: "Scores two placements past each line by the board alone, as before nets. Weakest.",
+    gateScorePercent: null,
   },
   // MCTS as it was through the engine's 0.16.0.
   mcts: {
@@ -118,6 +130,7 @@ const NO_NET_CHOICES: Readonly<Record<Search, EngineNet>> = {
     sha256: null,
     url: null,
     strength: "Plays each line out with random moves, as before nets. Weakest.",
+    gateScorePercent: null,
   },
 };
 
@@ -138,7 +151,18 @@ function offeredNets(
         return [];
       }
       const strength = strengthOf(manifest, net, index === 0);
-      return [{ name: net.name, label: net.name, evaluator, sha256: net.sha256, url, strength }];
+      const gateScorePercent = net.gate?.scorePercent ?? null;
+      return [
+        {
+          name: net.name,
+          label: net.name,
+          evaluator,
+          sha256: net.sha256,
+          url,
+          strength,
+          gateScorePercent,
+        },
+      ];
     }),
     ...(supported.includes(noNet.evaluator) ? [noNet] : []),
   ];
@@ -172,13 +196,16 @@ export interface LearnedHandicaps {
 /**
  * The handicaps each MCTS net learned from, which the package does not say,
  * so they are written here, and a test fails when the package ships an MCTS
- * net they leave out. `mcts4/g000` learned from games whose handicaps were
- * drawn from 4 to 10 points, so its expected results follow the handicap from
- * the first move. `mcts2/g000` learned at 5½ points, the engine's 7×7 default
- * through 0.17.0, and hardly moves in the opening, so under any other its
- * expected results are rough until late in the game.
+ * net they leave out. `mcts5`'s nets and `mcts4/g000` learned from games
+ * whose handicaps were drawn from 4 to 10 points, so their expected results
+ * follow the handicap from the first move. `mcts2/g000` learned at 5½ points,
+ * the engine's 7×7 default through 0.17.0, and hardly moves in the opening,
+ * so under any other its expected results are rough until late in the game.
  */
 export const MCTS_NET_HANDICAPS: Readonly<Record<string, LearnedHandicaps>> = {
+  "mcts5/g002": { fewest: 8, most: 20 },
+  "mcts5/g001": { fewest: 8, most: 20 },
+  "mcts5/g000": { fewest: 8, most: 20 },
   "mcts4/g000": { fewest: 8, most: 20 },
   "mcts2/g000": { fewest: 11, most: 11 },
 };

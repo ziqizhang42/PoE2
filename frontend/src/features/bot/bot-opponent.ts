@@ -2,7 +2,13 @@
 
 import type { Evaluator, MctsEvaluator, Search } from "@poe2/engine-wasm";
 
-import { DEFAULT_NET, defaultNet, engineNet, SEARCH_NETS } from "../analysis/engine-nets.ts";
+import {
+  DEFAULT_NET,
+  defaultNet,
+  engineNet,
+  SEARCH_NETS,
+  type EngineNet,
+} from "../analysis/engine-nets.ts";
 
 export type BotSearch = Search;
 
@@ -30,9 +36,10 @@ export interface BotOpponent {
 /**
  * Node limits offered for each search. Minimax counts positions, about four
  * million a second on a desktop, and needs about 50 to finish its first
- * depth. MCTS counts simulations: with its net, since the engine's 0.19.0,
- * about 600,000 a second, each worth about ten positions, so its stops start
- * lower; with random playouts about 1.1 million.
+ * depth. MCTS counts simulations: with its net about 600,000 a second (0.53
+ * to 0.62 million in Node with the engine's 0.22.0 and `mcts5/g002`), each
+ * worth about ten positions, so its stops start lower; with random playouts
+ * about 1.1 million.
  */
 export const NODE_STOPS: Readonly<Record<BotSearch, readonly number[]>> = {
   minimax: [
@@ -203,10 +210,10 @@ const MENACE_STEPS: readonly [number, number, number, number] = [100, 1_000, 10_
 /**
  * The minimax positions one node is worth, by how its search judges. MCTS's
  * nets made it much stronger: at a tenth of a second a move, natively, its
- * strongest scored 60% against minimax with its net while searching about a
- * seventh as many nodes, so a simulation is worth about ten positions, and
- * its first net 71% against random playouts, of which each is worth about a
- * tenth of one. No net costs
+ * strongest, `mcts5/g002` since the engine's 0.22.0, scored 68% against
+ * minimax with its net while searching about a tenth as many nodes, so a
+ * simulation is worth at least ten positions, and its first net 71% against
+ * random playouts, of which each is worth about a tenth of one. No net costs
  * minimax about two steps: the first net won 92% of its games against the
  * engine before nets.
  */
@@ -229,17 +236,44 @@ const COUNTED_PER_SECOND: Readonly<Record<Evaluator | MctsEvaluator, number>> = 
 };
 
 /**
- * Each net down a search's list, weaker than the one before it, counts its
- * nodes as this many times fewer: a gate it passed is worth about a doubling
- * of search.
+ * What a search given twice the nodes scores against itself, in percent: at
+ * a tenth of a second a move, natively, minimax given twice the time scored
+ * 55.6%. A gate a net won counts as the doublings of search that would score
+ * as much.
  */
-const NET_DISCOUNT = 2;
+const DOUBLING_SCORE_PERCENT = 55.6;
+
+/** A score's log-odds, in which the doublings of search it is worth add up. */
+function logOdds(percent: number): number {
+  return Math.log(percent / (100 - percent));
+}
+
+/**
+ * How many times fewer nodes a net down its search's list counts as than the
+ * strongest: a halving for each doubling of search the gates between them
+ * are worth, so a gate won by 51% costs little and one by 66% three
+ * halvings. A net above it that won no gate counts as one.
+ */
+function netDiscount(search: BotSearch, net: EngineNet): number {
+  const offered = SEARCH_NETS[search];
+  const doublings = offered
+    .slice(0, offered.indexOf(net))
+    .reduce(
+      (sum, { gateScorePercent }) =>
+        sum +
+        (gateScorePercent === null
+          ? 1
+          : logOdds(gateScorePercent) / logOdds(DOUBLING_SCORE_PERCENT)),
+      0,
+    );
+  return 2 ** doublings;
+}
 
 /**
  * How hard the bot is to beat: a step up at each of `MENACE_STEPS` its search
  * reaches, counted in minimax positions, and a time limit as the nodes it
- * would reach. A weaker net counts for less, by its place in its search's
- * list, strongest first, and no net least of all.
+ * would reach. A weaker net counts for less, by the gates between it and its
+ * search's strongest, and no net least of all.
  */
 export function opponentMenace(opponent: BotOpponent): Menace {
   const { limit } = opponent;
@@ -248,9 +282,9 @@ export function opponentMenace(opponent: BotOpponent): Menace {
     limit.kind === "nodes"
       ? limit.nodes
       : (limit.timeMs * COUNTED_PER_SECOND[net.evaluator]) / 1_000;
-  const rank = SEARCH_NETS[opponent.search].indexOf(net);
   const worth =
-    POSITIONS_PER_NODE[net.evaluator] / (net.sha256 === null ? 1 : NET_DISCOUNT ** rank);
+    POSITIONS_PER_NODE[net.evaluator] /
+    (net.sha256 === null ? 1 : netDiscount(opponent.search, net));
   return MENACE_STEPS.filter((start) => nodes * worth >= start).length as Menace;
 }
 

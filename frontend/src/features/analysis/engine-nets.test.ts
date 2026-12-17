@@ -58,6 +58,7 @@ describe("minimax's nets", () => {
       sha256: null,
       url: null,
       strength: "Scores two placements past each line by the board alone, as before nets. Weakest.",
+      gateScorePercent: null,
     });
     expect(engineNet(NO_NET).label).toBe("No net");
   });
@@ -69,10 +70,13 @@ describe("MCTS's nets", () => {
       SEARCH_NETS.mcts.slice(0, -1).map((net) => [net.name, net.url === null, net.strength]),
     ).toEqual([
       [
-        "mcts4/g000",
+        "mcts5/g002",
         true,
-        "Strongest, built in. Scored 58.3% vs mcts2/g000 over 264 holdout-v3 games.",
+        "Strongest, built in. Scored 51% vs mcts5/g001 over 1014 holdout-v3 games.",
       ],
+      ["mcts5/g001", false, "Scored 51.4% vs mcts5/g000 over 696 holdout-v3 games."],
+      ["mcts5/g000", false, "Scored 56.2% vs mcts4/g000 over 226 holdout-v3 games."],
+      ["mcts4/g000", false, "Scored 58.3% vs mcts2/g000 over 264 holdout-v3 games."],
       ["mcts2/g000", false, "Scored 75% vs random playouts over 108 holdout-v2 games."],
     ]);
   });
@@ -82,6 +86,7 @@ describe("MCTS's nets", () => {
       mctsNets.map((net) => net.name).toSorted(),
     );
     // 4 to 10 points, and 5½.
+    expect(MCTS_NET_HANDICAPS["mcts5/g002"]).toEqual({ fewest: 8, most: 20 });
     expect(MCTS_NET_HANDICAPS["mcts4/g000"]).toEqual({ fewest: 8, most: 20 });
     expect(MCTS_NET_HANDICAPS["mcts2/g000"]).toEqual({ fewest: 11, most: 11 });
   });
