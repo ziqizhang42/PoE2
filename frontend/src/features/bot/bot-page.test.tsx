@@ -188,6 +188,7 @@ describe("playing the bot", () => {
     expect(nets).toHaveTextContent(DEFAULT_MCTS_NET);
     expect(optionNames(nets)).toEqual([
       DEFAULT_MCTS_NET,
+      "mcts5/g002",
       "mcts5/g001",
       "mcts5/g000",
       "mcts4/g000",

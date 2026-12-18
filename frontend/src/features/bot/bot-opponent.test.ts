@@ -153,13 +153,14 @@ describe("the bot's opponent", () => {
     const menaces = SEARCH_NETS.mcts
       .slice(0, -1)
       .map(({ name }) => [name, opponentMenace({ ...mcts, net: name })]);
-    // Three gates won by 51% to 56% put mcts4/g000 about one and a half doublings below the
-    // strongest, still Ruthless at 3,000 simulations; its own 58% puts mcts2/g000 a step down.
+    // Four gates won by 51% to 56% put mcts4/g000 about two doublings below the
+    // strongest, one step below Ruthless at 3,000 simulations.
     expect(menaces).toEqual([
+      ["mcts9/g000", 3],
       ["mcts5/g002", 3],
       ["mcts5/g001", 3],
       ["mcts5/g000", 3],
-      ["mcts4/g000", 3],
+      ["mcts4/g000", 2],
       ["mcts2/g000", 2],
     ]);
   });

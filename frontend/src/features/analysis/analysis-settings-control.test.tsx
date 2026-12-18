@@ -205,6 +205,7 @@ describe("AnalysisSettingsDialog", () => {
     expect(mctsNets).toHaveTextContent(DEFAULT_MCTS_NET);
     expect(optionNames(mctsNets)).toEqual([
       DEFAULT_MCTS_NET,
+      "mcts5/g002",
       "mcts5/g001",
       "mcts5/g000",
       "mcts4/g000",
@@ -212,7 +213,7 @@ describe("AnalysisSettingsDialog", () => {
       "No net",
     ]);
     expect(mctsNets).toHaveAccessibleDescription(
-      "Strongest, built in. Scored 51% vs mcts5/g001 over 1014 holdout-v3 games.",
+      "Strongest, built in. Scored 52.5% vs mcts5/g002 over 376 holdout-v3 games.",
     );
     await chooseOption(mctsNets, "mcts2/g000");
     expect(mctsNets).toHaveAccessibleDescription(

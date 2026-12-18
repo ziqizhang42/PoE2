@@ -70,10 +70,11 @@ describe("MCTS's nets", () => {
       SEARCH_NETS.mcts.slice(0, -1).map((net) => [net.name, net.url === null, net.strength]),
     ).toEqual([
       [
-        "mcts5/g002",
+        "mcts9/g000",
         true,
-        "Strongest, built in. Scored 51% vs mcts5/g001 over 1014 holdout-v3 games.",
+        "Strongest, built in. Scored 52.5% vs mcts5/g002 over 376 holdout-v3 games.",
       ],
+      ["mcts5/g002", false, "Scored 51% vs mcts5/g001 over 1014 holdout-v3 games."],
       ["mcts5/g001", false, "Scored 51.4% vs mcts5/g000 over 696 holdout-v3 games."],
       ["mcts5/g000", false, "Scored 56.2% vs mcts4/g000 over 226 holdout-v3 games."],
       ["mcts4/g000", false, "Scored 58.3% vs mcts2/g000 over 264 holdout-v3 games."],

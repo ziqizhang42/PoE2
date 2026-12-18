@@ -22,6 +22,7 @@ import {
 import mcts2G000Url from "@poe2/engine-wasm/nets/mcts2-g000.poe2net?url";
 import mcts4G000Url from "@poe2/engine-wasm/nets/mcts4-g000.poe2net?url";
 import mcts5G000Url from "@poe2/engine-wasm/nets/mcts5-g000.poe2net?url";
+import mcts5G002Url from "@poe2/engine-wasm/nets/mcts5-g002.poe2net?url";
 import mcts5G001Url from "@poe2/engine-wasm/nets/mcts5-g001.poe2net?url";
 import run1G000Url from "@poe2/engine-wasm/nets/run1-g000.poe2net?url";
 import run1G001Url from "@poe2/engine-wasm/nets/run1-g001.poe2net?url";
@@ -65,6 +66,7 @@ const NET_FILES: Readonly<Record<string, string>> = {
   "./nets/run1-g002.poe2net": run1G002Url,
   "./nets/run1-g001.poe2net": run1G001Url,
   "./nets/run1-g000.poe2net": run1G000Url,
+  "./nets/mcts5-g002.poe2net": mcts5G002Url,
   "./nets/mcts5-g001.poe2net": mcts5G001Url,
   "./nets/mcts5-g000.poe2net": mcts5G000Url,
   "./nets/mcts4-g000.poe2net": mcts4G000Url,
@@ -196,13 +198,14 @@ export interface LearnedHandicaps {
 /**
  * The handicaps each MCTS net learned from, which the package does not say,
  * so they are written here, and a test fails when the package ships an MCTS
- * net they leave out. `mcts5`'s nets and `mcts4/g000` learned from games
+ * net they leave out. `mcts9/g000`, `mcts5`'s nets and `mcts4/g000` learned from games
  * whose handicaps were drawn from 4 to 10 points, so their expected results
  * follow the handicap from the first move. `mcts2/g000` learned at 5½ points,
  * the engine's 7×7 default through 0.17.0, and hardly moves in the opening,
  * so under any other its expected results are rough until late in the game.
  */
 export const MCTS_NET_HANDICAPS: Readonly<Record<string, LearnedHandicaps>> = {
+  "mcts9/g000": { fewest: 8, most: 20 },
   "mcts5/g002": { fewest: 8, most: 20 },
   "mcts5/g001": { fewest: 8, most: 20 },
   "mcts5/g000": { fewest: 8, most: 20 },

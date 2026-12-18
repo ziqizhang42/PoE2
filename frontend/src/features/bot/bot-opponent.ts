@@ -210,7 +210,7 @@ const MENACE_STEPS: readonly [number, number, number, number] = [100, 1_000, 10_
 /**
  * The minimax positions one node is worth, by how its search judges. MCTS's
  * nets made it much stronger: at a tenth of a second a move, natively, its
- * strongest, `mcts5/g002` since the engine's 0.22.0, scored 68% against
+ * strongest in 0.22.0, `mcts5/g002`, scored 68% against
  * minimax with its net while searching about a tenth as many nodes, so a
  * simulation is worth at least ten positions, and its first net 71% against
  * random playouts, of which each is worth about a tenth of one. No net costs
